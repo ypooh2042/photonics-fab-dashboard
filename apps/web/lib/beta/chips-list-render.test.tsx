@@ -27,6 +27,15 @@ vi.mock("./flows", () => ({
   listChipTags: () => [],
 }));
 
+it("qualifies the count only while final closure is on hold", async () => {
+  const facts = Array.from((await listing()).querySelectorAll(".record-facts"), (p) =>
+    p.textContent?.replaceAll("\u00a0", " "),
+  );
+  expect(facts).toEqual(expect.arrayContaining([
+    expect.stringContaining("1/1 스텝 완료"), expect.stringContaining("1/1 완료"),
+  ]));
+});
+
 async function listing() {
   const page = await BetaChipsPage();
   const html = renderToStaticMarkup(<LanguageProvider initialLang="ko">{page}</LanguageProvider>);

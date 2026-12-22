@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "최종 완료를 미뤄도 스텝 완료 표시는 남고, 내 공정에서 완료 처리를 다시 열 수 있습니다.",
+        en: "If you finish later, completed steps stay marked and you can resume closing the flow in My process.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "내 공정에서 공정 이름을 누르면 편집 화면이 열립니다.",
         en: "In My process, select a flow name to edit it.",
       },

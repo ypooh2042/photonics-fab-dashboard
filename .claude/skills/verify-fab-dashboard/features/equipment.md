@@ -224,10 +224,10 @@ column whose chip has `completed_at`, newest first, dated
   `measuredEquipmentId` (400), measured at u308.
 - **The closing popup.** Pressing a dot that fills the spine or 완료 처리
   under a held one (listing), or 공정 최종 완료 on the chip page, asks up to two questions in one
-  `.slot-pick-dialog`. First `미입력한 파라미터가 있습니다. 그래도 완료 처리할까요?`
+  `.slot-pick-dialog`. First `미입력 항목 확인`
   over `ol.completion-owed`, one item per step with an empty parameter, the
-  same boxes as the rail's `칸 미입력` on the chip page, with 확인 and 지금은
-  아니다. Then `측정한 실측값이 있으면 입력해 주세요.` with one
+  same boxes as the rail's `칸 미입력` on the chip page, with 실측값 입력으로
+  (다음 단계로 for equipment alone) and 나중에 하기. Then `측정한 실측값이 있으면 입력해 주세요.` with one
   `fieldset.completion-step` per step that has something to enter: a select
   named `equipment_<stepId>` where the step names no 장비 and its group holds a
   machine, opened at the one machine the step's choices fit (2b's check) or at

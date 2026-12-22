@@ -7,7 +7,7 @@ import { completionReviewOf, type CompletionReview } from "@/lib/beta/completion
 import { listEquipmentByGroup } from "@/lib/beta/equipment";
 import { machineViewOf } from "@/lib/beta/equipment-pick";
 import { listChipTags, listChips, namedMaterials, ownFlowSteps, type ChipSummary } from "@/lib/beta/flows";
-import { progressOf } from "@/lib/beta/flow-progress";
+import { asksToClose, progressOf } from "@/lib/beta/flow-progress";
 import { flowReadouts } from "@/lib/beta/flow-readout";
 import { formatLabTime } from "@/lib/beta/lab-time";
 import { listLayouts } from "@/lib/beta/layouts";
@@ -84,7 +84,9 @@ function factsOf(chip: ChipSummary, t: (key: DictKey) => string): string[] {
       ? t("betaChipsNoSteps")
       : withUnit(
           `${progress.doneThrough}/${progress.total}`,
-          t("betaChipsDone"),
+          t(asksToClose(progress.doneThrough, progress.total, chip.completedAt !== null)
+            ? "betaChipsStepsDone"
+            : "betaChipsDone"),
         ),
     /* D103. The created time is one fact and the space inside it is the first
        break the browser takes: driven at 400 before this, the run ended a line

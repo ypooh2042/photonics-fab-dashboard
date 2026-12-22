@@ -374,7 +374,7 @@ export default function ChipSpine({
               </p>
               <button
                 type="button"
-                className={`${actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })} capsule-small`}
+                className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
                 aria-label={`${rowName} · ${t("betaChipsCloseHeldPress")}`}
                 aria-haspopup="dialog"
                 disabled={busy}

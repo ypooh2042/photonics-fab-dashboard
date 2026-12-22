@@ -102,17 +102,19 @@ describe("the closing popup", () => {
 
   it("asks about the empty parameters first, as a list and nothing to type into", () => {
     const document = dialog({ owed: OWED, fills: [ETCH] });
-    expect(textOf(document.querySelector("h2"))).toBe("미입력한 파라미터가 있습니다. 그래도 완료 처리할까요?");
+    expect(textOf(document.querySelector("h2"))).toBe("미입력 항목 확인");
     expect([...document.querySelectorAll(".completion-owed > li > p")].map(textOf)).toEqual([
       "2. 식각 · SiN_DH",
       "식각 시간 (s) · 레지스트 (단계 2)",
     ]);
     expect(document.querySelector("input, select")).toBeNull();
-    expect(pressesOf(document)).toEqual(["확인", "지금은 아니다"]);
+    expect(pressesOf(document)).toEqual(["실측값 입력으로", "나중에 하기"]);
+    expect(textOf(document.body)).toContain("스텝 완료 표시는 유지됩니다.");
+    expect(pressesOf(dialog({ owed: OWED, fills: [DICE] }))).toEqual(["다음 단계로", "나중에 하기"]);
   });
 
   it("closes from the first question where nothing is left to fill in", () => {
-    expect(pressesOf(dialog({ owed: OWED }))).toEqual(["공정 최종 완료", "지금은 아니다"]);
+    expect(pressesOf(dialog({ owed: OWED }))).toEqual(["공정 최종 완료", "나중에 하기"]);
   });
 
   it("opens at the 실측값 where no parameter is empty, one fieldset per step", () => {
@@ -129,7 +131,7 @@ describe("the closing popup", () => {
     expect(textOf(coat.querySelector("p"))).toBe("PMMA · 4000 rpm");
     expect(coat.querySelector("input")?.getAttribute("placeholder")).toBe("400");
     expect(coat.querySelector("select")).toBeNull();
-    expect(pressesOf(document)).toEqual(["공정 최종 완료", "지금은 아니다"]);
+    expect(pressesOf(document)).toEqual(["공정 최종 완료", "나중에 하기"]);
   });
 
   it("lists each step with no 장비 with a select, 사용 불가 marked, the sole fit picked", () => {

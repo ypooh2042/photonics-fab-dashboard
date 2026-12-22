@@ -106,7 +106,7 @@ await page.goto(`${BASE}/chips`, { waitUntil: "networkidle" });
 await dot(3, "칩 다이싱").click();
 await page.waitForSelector("dialog[open]", { timeout: 5000 });
 const dialog = page.locator("dialog[open]");
-const onward = dialog.getByRole("button", { name: "확인", exact: true });
+const onward = dialog.getByRole("button", { name: /^(실측값 입력으로|다음 단계로)$/ });
 if (await onward.count()) await onward.click();
 verdict.dialogRows = await dialog.locator(".completion-step > legend").allTextContents();
 verdict.dialogSelects = await dialog

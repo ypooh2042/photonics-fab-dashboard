@@ -2251,6 +2251,11 @@
   min-inline-size: 0;
 }
 
+/* Keep 완료 처리 compact like the sort buttons but at their readable 14px. */
+.beta-root .spine-foot > .button-pearl-capsule {
+  padding-block: 2px;
+}
+
 .beta-root .spine-foot > .button-pearl-capsule,
 .beta-root .spine-foot > .spine-peek:not(:last-child) {
   flex: none;
@@ -7698,8 +7703,7 @@
   letter-spacing: var(--track-micro-legal);
 }
 
-/* +태그추가 beside those tags, `태그추가 버튼도 조그맣게`, and 완료 처리 under a held
-   flow's chain, asked for in the same word: the quiet capsule at the tags' 10px
+/* +태그추가 beside those tags, `태그추가 버튼도 조그맣게`, uses the quiet capsule at 10px
    with its padding cut to match. The 3px soft ring stays, because a
    thinner one all but disappeared in dark and the button then read as one more
    tag. Measured at 1440: 21px tall and 63px wide, from 36 and 83. */

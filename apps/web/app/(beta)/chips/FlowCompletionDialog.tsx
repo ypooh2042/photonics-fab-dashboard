@@ -21,11 +21,11 @@ import CompletionFillFields, { completionStepSays, storable } from "./Completion
  *
  * A QUESTION WITH NOTHING IN IT IS NOT ASKED. A flow missing no parameter opens
  * at the second, and one with nothing left to measure closes from the first,
- * whose button then says 공정 최종 완료 rather than 확인. A flow missing neither
+ * whose button then says 공정 최종 완료 instead of advancing. A flow missing neither
  * is asked the plain question the listing always asked.
  *
- * ONE DIALOG CHANGING ITS CONTENTS AND NOT TWO ELEMENTS, so Escape and 지금은
- * 아니다 leave the whole of it from either question and nothing is written until
+ * ONE DIALOG CHANGING ITS CONTENTS AND NOT TWO ELEMENTS, so Escape and 나중에 하기
+ * leave the whole of it from either question and nothing is written until
  * the last press. `showModal()` carries Escape, focus in and back out, and the
  * inert page behind; the element stays mounted while its contents do not,
  * because `showModal` is a method on it.
@@ -36,7 +36,7 @@ import CompletionFillFields, { completionStepSays, storable } from "./Completion
  * next time they look at the list. There is no remembered 보류 anywhere: the
  * listing says 완료 보류됨 of any flow marked to the end and not closed.
  *
- * 지금은 아니다 AND NOT 아니오. The designer is not saying the flow is
+ * 나중에 하기 AND NOT 아니오. The designer is not saying the flow is
  * unfinished. They are saying not yet, and the row's 완료 처리 and the chip's own
  * page carry the press for whenever they mean it.
  *
@@ -65,7 +65,7 @@ export default function FlowCompletionDialog({
   const headingId = useId();
 
   // Every way out goes through the element's own `close`, so Escape and
-  // 지금은 아니다 and 공정 최종 완료 are one transition rather than three.
+  // 나중에 하기 and 공정 최종 완료 are one transition rather than three.
   useEffect(() => {
     const element = dialog.current;
     if (element === null) return;
@@ -120,7 +120,7 @@ function CompletionBody({
   const goesOn = asksOwed && review.fills.length > 0;
   const measures = review.fills.some((ask) => ask.measure !== null);
 
-  /* The pressed 확인 has gone with the question it answered, and a focus left on
+  /* The advance button has gone with the question it answered, and a focus left on
      nothing reads the page from the top. The heading and not the first box, so
      the new question is what is heard and no phone raises a keyboard over it. */
   useEffect(() => {
@@ -154,7 +154,7 @@ function CompletionBody({
   return (
     <>
       <h2 className="tagline" id={headingId} ref={heading} tabIndex={owedRead ? -1 : undefined}>
-        {t(asksOwed ? "betaChipsCompleteOwedAsk" : measures ? "betaChipsCompleteMeasureAsk" : "betaChipsCompleteAsk")}
+        {t(goesOn ? "betaChipsReviewOwed" : asksOwed ? "betaChipsCompleteOwedAsk" : measures ? "betaChipsCompleteMeasureAsk" : "betaChipsCompleteAsk")}
       </h2>
       <p className="step-sum">{subject}</p>
       {asksOwed ? (
@@ -182,6 +182,7 @@ function CompletionBody({
         </>
       )}
       {failure === null ? null : <p className="notice notice-error">{t(failure.key)}</p>}
+      {owedRead ? null : <p className="step-sum">{t("betaChipsKeepMarks")}</p>}
       <div className="record-actions">
         {/* `aria-disabled` and never `disabled`, which is this surface's
             rule wherever a control's state can change under a reader: a
@@ -193,7 +194,7 @@ function CompletionBody({
           aria-disabled={busy || undefined}
           autoFocus={!owedRead}
           onClick={(event) => {
-            // The second click of a double press on 확인 lands on this button
+            // The second click of a double press to advance lands on this button
             // after it has become 공정 최종 완료, and would close the flow over
             // boxes nobody has seen.
             if (busy || event.detail > 1) return;
@@ -201,7 +202,9 @@ function CompletionBody({
             else void close();
           }}
         >
-          {t(goesOn ? "confirm" : busy ? "betaChipsCompleting" : "betaChipsComplete")}
+          {t(goesOn
+            ? measures ? "betaChipsToMeasures" : "betaChipsToNext"
+            : busy ? "betaChipsCompleting" : "betaChipsComplete")}
         </button>
         <button
           type="button"

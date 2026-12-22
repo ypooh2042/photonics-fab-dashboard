@@ -1154,6 +1154,7 @@ export const dictionary = {
   // The spine. The count says where the flow stands in one glance; the segments
   // are what move it.
   betaChipsProgress: { ko: "진행도", en: "Progress" },
+  betaChipsStepsDone: { ko: "스텝 완료", en: "steps done" },
   betaChipsDone: { ko: "완료", en: "done" },
   betaChipsNoSteps: { ko: "스텝 없음", en: "no steps" },
   betaChipsCurrentStep: { ko: "지금 여기", en: "you are here" },
@@ -1188,6 +1189,13 @@ export const dictionary = {
   },
   // The two questions a flow with something still empty is asked first. 1차 lists
   // the empty parameters, 2차 takes the 실측값.
+  betaChipsReviewOwed: { ko: "미입력 항목 확인", en: "Review missing parameters" },
+  betaChipsToMeasures: { ko: "실측값 입력으로", en: "Enter measurements" },
+  betaChipsToNext: { ko: "다음 단계로", en: "Next step" },
+  betaChipsKeepMarks: {
+    ko: "나중에 해도 스텝 완료 표시는 유지됩니다.",
+    en: "If you finish later, completed steps stay marked.",
+  },
   betaChipsCompleteOwedAsk: {
     ko: "미입력한 파라미터가 있습니다. 그래도 완료 처리할까요?",
     en: "Some parameters are still empty. Close the flow anyway?",
@@ -1198,7 +1206,7 @@ export const dictionary = {
   },
   // The other answer. 아니오 would be answering a different question: the
   // designer is not saying the flow is unfinished, they are saying not yet.
-  betaChipsCompleteNotNow: { ko: "지금은 아니다", en: "Not now" },
+  betaChipsCompleteNotNow: { ko: "나중에 하기", en: "Do this later" },
   betaErrFlowNotFinished: {
     ko: "아직 완료 표시가 없는 스텝이 있어서 최종 완료 처리할 수 없습니다. 척추를 끝까지 채운 뒤에 다시 시도하세요.",
     en: "Some step still carries no mark, so the flow cannot be closed. Fill the spine to the end and try again.",
