@@ -481,7 +481,7 @@ export default function BookingPanel({
  * cleared line and the commit, which is the whole truth about it. The union is
  * what makes that the shape of the code rather than a run of null checks.
  */
-function Verdict({
+export function Verdict({
   preflight,
   t,
   lang,
@@ -507,8 +507,8 @@ function Verdict({
           A warning silences it, and not because a warning is nearly a refusal.
           `조건을 모두 만족합니다.` is a claim about the rules, and a layout that
           breaks one does not satisfy them: printing both sentences would be the
-          panel contradicting itself in two colours. The booking still goes
-          through, which the warning's own sentence says. */}
+          panel contradicting itself in two colours. While nothing refuses it the
+          booking still goes through, which the warning's own sentence says. */}
       {isClear(preflight) && warnings.length === 0 ? (
         <p className="book-ok">{t("betaBookClear")}</p>
       ) : null}
@@ -529,10 +529,15 @@ function Verdict({
           The box shape is the refusal's, which is the point rather than a
           saving: `.book-block` and `.book-rules` are what a designer already
           reads a rule and its two numbers in. `지금 안받아주는 이유를 띄워주는
-          것처럼.` */}
+          것처럼.`
+
+          THE SENTENCE THAT SAYS IT IS ACCEPTED ANYWAY IS DRAWN WITH THE BUTTON
+          AND NEVER WITHOUT IT. A warning can stand beside a refusal, which is a
+          different fact about the same pairing, and then there is no button and
+          the sentence would be promising a booking the block above refuses. */}
       {warnings.map((warning) => (
         <BookingWarningBox key={warning.kind} warning={warning} t={t}>
-          {` ${t("betaBookWarnAcceptedAnyway")}`}
+          {isClear(preflight) ? ` ${t("betaBookWarnAcceptedAnyway")}` : null}
         </BookingWarningBox>
       ))}
 

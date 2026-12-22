@@ -56,8 +56,26 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         date: "2026-12-23",
+        ko: "의뢰 상세: 예약한 노광의 빔 전류가 그 슬롯의 전류로 나옵니다. 전에는 설계자가 저장해 둔 계획값이 나와, 슬롯과 다른 전류로 읽힐 수 있었습니다. 내 공정의 공정 정보 보기와 공정 편집의 왼쪽 스텝 목록도 같은 값을 보여 줍니다.",
+        en: "Commissioned requests: a booked exposure's beam current is now its slot's current. It used to be the planned value the designer had saved, which could read as a different current from the slot's. The flow view in My process and the step list on the left of the flow editor show the same value.",
+      },
+      {
+        kind: "fixed",
+        date: "2026-12-23",
         ko: "관리자 전용 계정 관리에서 이름이 같으면 삭제 확인과 장비 담당자 이름 옆에 로그인 ID가 표시됩니다. 화면 읽기 프로그램도 버튼과 입력 칸이 어느 계정의 것인지 읽어 줍니다.",
         en: "On the admin-only Accounts page, login IDs now distinguish people with the same name in deletion prompts and equipment owner details. Screen readers identify the account for each button and input.",
+      },
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "공정 편집: 예약이 막힌 슬롯을 확인할 때 '그래도 예약은 접수됩니다'라고 말하지 않습니다.",
+        en: "Flow editor: checking a slot that refuses the booking no longer says the booking is accepted all the same.",
+      },
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "공정 편집: 슬롯을 아직 잡지 않은 의뢰 노광에 저장된 전류가 있으면, 그 전류는 계획값이고 노광 시간은 그 값으로 계산한 예상이라고 알려 줍니다.",
+        en: "Flow editor: a commissioned exposure with no slot yet that holds a saved current now says the current is a plan and the exposure time is an estimate from it.",
       },
       {
         kind: "fixed",

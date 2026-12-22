@@ -6,6 +6,7 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { hasBlankTypedChoice, listedIdOf, typedChoice, type Choice } from "@/lib/beta/choice";
 import type { PostFailure } from "@/lib/beta/client";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
+import { beamCurrentSource } from "@/lib/beta/exposure-current";
 import { estimateStepExposure } from "@/lib/beta/exposure-estimate";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import {
@@ -1326,17 +1327,10 @@ export default function StepDetail({
       ) : null}
       {/* The same sentences in the same place for the same reason, which is what
           makes the locked box below read as a decision rather than as a disabled
-          control. Still a pair here: the figure in it is the slot's, so the
-          sentence says whose it is, and with no slot booked there is no figure
-          and the sentence says that instead. */}
+          control. Three here and not a pair, because the box below may hold a
+          figure no slot has confirmed; `beamCurrentSource` holds the rule. */}
       {beamCurrentLocked ? (
-        <p className="step-sum">
-          {t(
-            slotBeamCurrentNa === null
-              ? "betaFlowBeamCurrentSlotUnknown"
-              : "betaFlowBeamCurrentFromSlot",
-          )}
-        </p>
+        <p className="step-sum">{t(beamCurrentSource(slotBeamCurrentNa, toSave.params))}</p>
       ) : null}
       {/* Above the boxes, beside the line that says a film fixed a thickness and
           the one that says no slot has fixed a chip size yet, because all of

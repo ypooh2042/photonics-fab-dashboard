@@ -14,7 +14,7 @@ import { fixedThicknessForStep, listedSubstrateForStep } from "@/lib/beta/catalo
 import { AccountError } from "@/lib/beta/errors";
 import { listEquipmentByGroup } from "@/lib/beta/equipment";
 import { plannedLinesOf } from "@/lib/beta/flow-readout";
-import { namedMaterials, type FlowStep } from "@/lib/beta/flows";
+import { namedMaterials, slotCurrentsOf, type FlowStep } from "@/lib/beta/flows";
 import { owedBoxesOf, owedSays } from "@/lib/beta/step-debt";
 import { stepLocks } from "@/lib/beta/step-locks";
 import { frameClass } from "@/lib/beta/page-frame";
@@ -72,6 +72,9 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
   const named = namedMaterials(held.flow.steps);
+  /* Over the whole flow and not this booking's own slot, because a chip can hold
+     a second body booked into a run at another current. */
+  const slotCurrents = slotCurrentsOf([held.flow.chip.id]);
   const machineNames = new Map<number, string>(
     listEquipmentByGroup().flatMap((listing) =>
       listing.machines.map((machine) => [machine.id, machine.name] as const),
@@ -151,8 +154,8 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
    * chip's commissions is booked into, and nothing on this page writes a box.
    *
    * The beam current is the subject slot's for the steps this booking commits
-   * and null for the rest, because this page is keyed on one booking and knows
-   * no other slot. For the same reason as above it changes no verdict.
+   * and null for the rest, which for the same reason as above changes no
+   * verdict. The figures the flow below prints come off `slotCurrents` instead.
    */
   const owedNames = (step: FlowStep): readonly string[] => {
     const materials: StepMaterials = step.plannedMaterials;
@@ -375,7 +378,14 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
                   )}
                 </h3>
                 <HeldStepFacts
-                  facts={plannedLinesOf(step, machineNames, named, lang, t)}
+                  facts={plannedLinesOf(
+                    step,
+                    slotCurrents.get(step.id) ?? null,
+                    machineNames,
+                    named,
+                    lang,
+                    t,
+                  )}
                   owed={owed}
                   note={step.note}
                   lang={lang}

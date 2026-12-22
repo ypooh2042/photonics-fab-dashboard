@@ -35,6 +35,7 @@ import {
 import { etchMeasurementOf } from "@/lib/beta/etch-measurement";
 import { fitFor, type EtchFitSummary } from "@/lib/beta/etch-fit";
 import { exposureKindOf } from "@/lib/beta/exposure-alignment";
+import { paramsAsRun } from "@/lib/beta/exposure-current";
 import { FACT_SEPARATOR, factRun, unbroken } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import { blocksOf, flowBands, labelsBand, movedBlockTo, type FlowBlock } from "@/lib/beta/flow-blocks";
@@ -362,7 +363,12 @@ function setStepBody(stepId: number, wire: Draft): Record<string, unknown> {
  * JavaScript's `\s` includes U+00A0, so every documented handle above
  * answers unchanged. Unit 188 measured that on this rail after the change.
  */
-function railSummary(step: StepView, lang: Lang, t: (key: DictKey) => string): string {
+function railSummary(
+  step: StepView,
+  slotBeamCurrentNa: number | null,
+  lang: Lang,
+  t: (key: DictKey) => string,
+): string {
   const machine = step.equipment === null ? [] : [step.equipment.name];
   const materials = catalogsOf(step.stepType)
     .map((catalogKey) => step.materials[catalogKey])
@@ -371,10 +377,11 @@ function railSummary(step: StepView, lang: Lang, t: (key: DictKey) => string): s
   // THROUGH THE SAME DEFAULTING LAYER THE FORM READS, which is what D275 was
   // about. `maskType` drops an unlisted value to `undefined` on purpose, so the
   // default lives in one place and a reader that skips `defaultedParams` prints
-  // a gap where the form prints the answer.
+  // a gap where the form prints the answer. `paramsAsRun` is under it for a booked
+  // exposure, whose box in the form holds the slot's current and not the stored one.
   const values = summarize(
     step.stepType,
-    defaultedParams(step.stepType, step.plannedParams),
+    defaultedParams(step.stepType, paramsAsRun(step.stepType, step.plannedParams, slotBeamCurrentNa)),
     t,
     nameNestedChoice(step.nestedMaterials, lang, t),
   );
@@ -896,10 +903,6 @@ export default function FlowEditor({
    */
   function owedOf(step: StepView): readonly OwedBox[] {
     const materials = storedMaterials(step);
-    const booking =
-      step.commissionId === null
-        ? step.booking
-        : (bookedCommissions.get(step.commissionId) ?? null);
     return owedBoxesOf({
       stepType: step.stepType,
       params: step.plannedParams,
@@ -914,10 +917,19 @@ export default function FlowEditor({
           listedIdOf(materials.film),
         ),
         listedSubstrateUm: listedSubstrateForStep(step.stepType, materials.substrate, detailsByOption),
-        slotBeamCurrentNa: booking?.window.slot.beamCurrentNa ?? null,
+        slotBeamCurrentNa: slotCurrentOf(step),
       }),
       detailsByOption,
     });
+  }
+
+  /** The current of the slot this step is booked into, by itself or through its body, or null for none. */
+  function slotCurrentOf(step: StepView): number | null {
+    const booking =
+      step.commissionId === null
+        ? step.booking
+        : (bookedCommissions.get(step.commissionId) ?? null);
+    return booking?.window.slot.beamCurrentNa ?? null;
   }
 
   // One entry per rail row, carrying the block it belongs to. The bands above
@@ -1587,7 +1599,7 @@ export default function FlowEditor({
           <div className="rail-scroll" data-testid="rail-scroll" ref={railRef}>
             {rows.map((row, index) => {
               const step = row.step;
-              const summary = railSummary(step, lang, t);
+              const summary = railSummary(step, slotCurrentOf(step), lang, t);
               const owed = owedOf(step);
               const band = bands[index];
               const dragged = drag !== null && row.blockIndex === drag.from;

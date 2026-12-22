@@ -802,6 +802,34 @@ export function ownFlowSteps(caller: ActiveCaller): ReadonlyMap<ChipId, readonly
   return byChip;
 }
 
+/**
+ * The beam current of the slot each booked step of these chips is in, by step. A
+ * step no booking reaches has no entry, and neither has one in a window that
+ * runs no beam.
+ *
+ * A member of a commission is reached through its body's booking, by
+ * `progressByChip`'s own joins and for its reasons, so every member of a booked
+ * body has an entry; `paramsAsRun` is what knows only the exposure uses it. One
+ * statement for the whole list, because the listing asks about every chip the
+ * designer has. It asks no permission: every caller has already read the flows
+ * it names.
+ *
+ * A closed slot still answers, because the booking in it stands.
+ */
+export function slotCurrentsOf(chipIds: readonly ChipId[]): ReadonlyMap<FlowStepId, number> {
+  const rows = getDb()
+    .prepare(
+      `SELECT s.id, sl.beam_current_na
+         FROM flow_steps s
+         LEFT JOIN bookings cb ON cb.commission_id = s.commission_id
+         LEFT JOIN bookings sb ON sb.flow_step_id = s.id
+         JOIN slots sl ON sl.id = COALESCE(cb.slot_id, sb.slot_id)
+        WHERE s.chip_id IN (SELECT value FROM json_each(?)) AND sl.beam_current_na IS NOT NULL`,
+    )
+    .all(JSON.stringify(chipIds)) as { id: number; beam_current_na: number }[];
+  return new Map(rows.map((row) => [row.id as FlowStepId, row.beam_current_na]));
+}
+
 /** One chip with its flow in order, which is the editor's whole read. */
 export function readChipFlow(caller: ActiveCaller, id: ChipId): ChipFlow {
   const db = getDb();

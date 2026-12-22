@@ -2672,12 +2672,14 @@ export const dictionary = {
     ko: "의뢰 공정이라 칩 크기는 슬롯이 정합니다. 아직 슬롯을 잡지 않아 정해진 크기가 없습니다.",
     en: "This is commissioned work, so the slot sets the chip size. No slot is booked yet, so no size is decided.",
   },
-  // A PAIR FOR THE OTHER BOX THE FACILITY DECIDES, worded the same way on
+  // THREE FOR THE OTHER BOX THE FACILITY DECIDES, worded the same way on
   // purpose: `빔 전류는 슬롯으로 인해 고정되는 파라미터이므로 슬롯에 예약되어야
   // 선택되는 값(수정불가)이 되어야 하고`. One reader learns one idiom for `this
-  // number is not yours to type, and here is who decided it`. It is a pair and
-  // the chip size's is not, because the owner asked for that one sentence gone
-  // and said nothing about this box.
+  // number is not yours to type, and here is who decided it`. The booked half is
+  // here and the chip size's is not, because the owner asked for that one
+  // sentence gone and said nothing about this box. The third is for a box that
+  // still holds a stored figure while no slot has decided, whose figure and
+  // whose time would otherwise read as settled. exposure-current.ts picks.
   betaFlowBeamCurrentFromSlot: {
     ko: "의뢰 공정이라 빔 전류는 슬롯이 정합니다. 예약한 슬롯이 내는 전류입니다.",
     en: "This is commissioned work, so the slot sets the beam current. This is what the booked slot runs at.",
@@ -2685,6 +2687,10 @@ export const dictionary = {
   betaFlowBeamCurrentSlotUnknown: {
     ko: "의뢰 공정이라 빔 전류는 슬롯이 정합니다. 아직 슬롯을 잡지 않아 정해진 전류가 없습니다.",
     en: "This is commissioned work, so the slot sets the beam current. No slot is booked yet, so no current is decided.",
+  },
+  betaFlowBeamCurrentPlanned: {
+    ko: "의뢰 공정이라 빔 전류는 슬롯이 정합니다. 아직 슬롯을 잡지 않아 아래 전류는 저장된 계획값이고, 시간은 그 값으로 계산한 예상입니다.",
+    en: "This is commissioned work, so the slot sets the beam current. No slot is booked yet, so the current below is the stored plan and the time is an estimate from it.",
   },
   betaFlowFieldCleaningDurationMin: { ko: "세정 시간 (분)", en: "Cleaning time (min)" },
   betaFlowFieldSoftBakeS: { ko: "소프트 베이크 시간 (s)", en: "Soft bake time (s)" },

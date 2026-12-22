@@ -3,9 +3,10 @@ import { nameCatalogChoice } from "./catalog-details";
 import { listEquipmentByGroup } from "./equipment";
 import { etchResultLine } from "./etch-measurement";
 import { measuredEtches } from "./etch-records";
+import { paramsAsRun } from "./exposure-current";
 import { withUnit } from "./fact-run";
 import { describeLines, labelled } from "./flow-fields";
-import { namedMaterials, ownFlowSteps, type ChipId, type FlowStep } from "./flows";
+import { namedMaterials, ownFlowSteps, slotCurrentsOf, type ChipId, type FlowStep } from "./flows";
 import { materialName, materialViewsOf } from "./material-view";
 import { measuredBoxesOf, offeredMeasurement, resistThicknessesIn } from "./measured-fields";
 import type { ActiveCaller } from "./session";
@@ -37,9 +38,14 @@ type Translator = (key: DictKey) => string;
  *
  * `named` has to hold every catalog row the step names, its stages' materials
  * included, or a stage prints as an entry nobody can name.
+ *
+ * `slotBeamCurrentNa` is the current of the slot the step is booked into, off
+ * `slotCurrentsOf`, or null for none. It has no default, so a page that forgets
+ * to ask fails tsc rather than printing a current the machine will not run at.
  */
 export function plannedLinesOf(
   step: FlowStep,
+  slotBeamCurrentNa: number | null,
   machineNames: ReadonlyMap<number, string>,
   named: ReadonlyMap<CatalogOptionId, CatalogOption>,
   lang: Lang,
@@ -54,7 +60,7 @@ export function plannedLinesOf(
       }),
     ].filter((name) => name !== ""),
     step.stepType,
-    step.plannedParams,
+    paramsAsRun(step.stepType, step.plannedParams, slotBeamCurrentNa),
     t,
     nameCatalogChoice([...named.values()], lang, t),
   );
@@ -124,8 +130,10 @@ export function flowReadouts(
       (record) => [record.stepId, etchResultLine(record.measurement, t)] as const,
     ),
   );
+  const flows = ownFlowSteps(caller);
+  const slotCurrents = slotCurrentsOf([...flows.keys()]);
   return new Map(
-    [...ownFlowSteps(caller)].map(([chipId, steps]) => {
+    [...flows].map(([chipId, steps]) => {
       const named = namedMaterials(steps);
       const nameOf = (id: number) => {
         const option = named.get(id as CatalogOptionId);
@@ -142,7 +150,7 @@ export function flowReadouts(
             position: step.position,
             process: t(STEP_REGISTRY[step.stepType].label),
             done: step.done,
-            planned: plannedLinesOf(step, machineNames, named, lang, t),
+            planned: plannedLinesOf(step, slotCurrents.get(step.id) ?? null, machineNames, named, lang, t),
             measured: measured.length === 0 || measuredOn === undefined ? measured : [measuredOn, ...measured],
             etchLine: etchLines.get(step.id) ?? null,
             note: step.note,
