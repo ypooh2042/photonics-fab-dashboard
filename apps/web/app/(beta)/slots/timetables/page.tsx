@@ -70,8 +70,10 @@ export default async function BetaSlotTimetablesPage() {
           PlaceNowButton.tsx says why a pressed button is not the page read
           scripts/place-slots.ts argues against. Every reader of this page holds
           the grant already, because the page answers notFound without it. */}
-      <PlaceNowButton />
-      <p className="meta">{t("betaTimetablePlaceHint")}</p>
+      <div className="timetable-placement">
+        <PlaceNowButton />
+        <p className="meta">{t("betaTimetablePlaceHint")}</p>
+      </div>
 
       {board.runs.map((run) => (
         <TimetableCard

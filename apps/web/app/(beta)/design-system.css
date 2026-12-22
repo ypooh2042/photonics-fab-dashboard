@@ -8212,6 +8212,22 @@
   max-inline-size: 100%;
 }
 
+.beta-root .timetable-placement {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/* Keep the live region mounted without an empty grid row before the first press. */
+.beta-root .timetable-placement > [role="status"]:empty {
+  position: absolute;
+}
+
+.beta-root .timetable-card {
+  padding: var(--space-lg) 0 0;
+  border-block-start: 1px solid var(--color-hairline);
+  gap: var(--space-md);
+}
+
 /* THE PLACED SLOTS ONE SAVE WOULD LEAVE HOLDING THE OLD FIGURES, ONE LINE EACH.
    TimetableCard.tsx says what the run is and why each line is a link.
 

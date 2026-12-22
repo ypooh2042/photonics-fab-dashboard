@@ -319,7 +319,7 @@ export default function TimetableCard({
     // Without it the browser's bubble fires first on the boxes it does refuse,
     // in its own UI language, and stays silent about the two rules it cannot
     // see: the half-hour grid and a number box that threw away what was typed.
-    <form className="product-tile-light" onSubmit={submit} noValidate>
+    <form className="product-tile-light timetable-card" onSubmit={submit} noValidate>
       <h2 className="tagline">{t(timetable.labelKey)}</h2>
 
       <div className={FIELD_PACK}>

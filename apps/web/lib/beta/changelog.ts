@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "정기 run 일정에서 배치 안내를 버튼 바로 아래에 두고 일정마다 구분선을 넣었습니다.",
+        en: "The placement hint now sits under its button, with a divider before each recurring run.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "공정 항목 관리에서 레지스트의 미지정 값과 기본 처리 방식을 짧게 표시합니다.",
         en: "Process items now show shorter notes on missing resist settings and their defaults.",
       },
