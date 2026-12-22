@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-22",
     lines: [
       {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "내 공정 플로우에서 화면이 좁을 때 예약된 슬롯과 닫힌 슬롯의 날짜가 두 줄로 나뉘던 문제를 고쳤습니다.",
+        en: "In My process flows, dates for booked and closed slots now stay on one line even on narrow screens.",
+      },
+      {
         kind: "changed",
         date: "2026-12-22",
         ko: "사이트 주소에서 /beta가 빠졌습니다. 예전 주소로 들어와도 새 주소로 넘어갑니다.",

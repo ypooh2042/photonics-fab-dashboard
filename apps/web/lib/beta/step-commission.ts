@@ -170,7 +170,10 @@ export function slotLabelKeyOf(stepType: SlotStepType, placedBy: SlotTimetableKe
  * as it was.
  */
 export interface SlotNote {
+  /** The full accessible phrase. The band wraps only its date in <time>. */
   readonly text: string;
+  readonly labDate: string | null;
+  readonly tail: string;
   /**
    * Whether this step is still waiting on somebody.
    *
@@ -193,7 +196,7 @@ export interface SlotNote {
  * The tail of the withdrawn note.
  *
  * TWO WORDS BESIDE THE BOOKED ARM'S TWO, which is what lets the composition
- * above bind the whole fact with `unbroken` and keeps the band one line at 400.
+ * below bind the verdict with `unbroken` while the machine name can wrap.
  * The band reads `2026-12-15 CVD 슬롯 닫힘` where the booked line reads
  * `2026-12-15 CVD 슬롯 예약됨`.
  *
@@ -236,7 +239,8 @@ const WITHDRAWN_TAIL_KEY: DictKey = "betaChipsSlotWithdrawn";
  * THE WITHDRAWN TAIL IS BOUND TOO, SINCE `betaChipsSlotWithdrawn` LANDED. u195
  * left a whole sentence in `WITHDRAWN_TAIL_KEY` as a placeholder and said
  * `unbroken` goes back on the day a short key arrives. It arrived, so it is
- * back, and the whole fact is bound end to end again.
+ * back. The joins leave the ISO hyphens breakable, so the band keeps the
+ * date together in markup without changing the characters used for search.
  *
  * The reason the placeholder could not carry it is worth keeping, because it is
  * the bound that decides this key's length. `unbroken` on a sentence rewrites
@@ -248,17 +252,16 @@ export function slotNote(slot: SlotStanding, t: (key: DictKey) => string): SlotN
   switch (slot.at) {
     case "none":
       return null;
-    case "unbooked":
-      return { text: t("betaChipsUnslotted"), warn: true };
+    case "unbooked": {
+      const text = t("betaChipsUnslotted");
+      return { text, labDate: null, tail: text, warn: true };
+    }
     case "booked":
-      return {
-        text: `${slot.labDate}${NBSP}${t(slot.slotLabelKey)}${NBSP}${unbroken(t("betaChipsSlotBooked"))}`,
-        warn: false,
-      };
-    case "withdrawn":
-      return {
-        text: `${slot.labDate}${NBSP}${t(slot.slotLabelKey)}${NBSP}${unbroken(t(WITHDRAWN_TAIL_KEY))}`,
-        warn: true,
-      };
+    case "withdrawn": {
+      const warn = slot.at === "withdrawn";
+      const verdict = t(warn ? WITHDRAWN_TAIL_KEY : "betaChipsSlotBooked");
+      const tail = `${NBSP}${t(slot.slotLabelKey)}${NBSP}${unbroken(verdict)}`;
+      return { text: slot.labDate + tail, labDate: slot.labDate, tail, warn };
+    }
   }
 }

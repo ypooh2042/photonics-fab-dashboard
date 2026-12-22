@@ -419,7 +419,8 @@ export default function ChipSpine({
               <>
                 {FACT_SEPARATOR}
                 <span className={peekLine.note.warn ? "fact-warn" : undefined}>
-                  {peekLine.note.text}
+                  {peekLine.note.labDate === null ? null : <time>{peekLine.note.labDate}</time>}
+                  {peekLine.note.tail}
                 </span>
               </>
             )}

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
 import ChipSpine, { type SpineStep } from "@/app/(beta)/chips/ChipSpine";
 import type { Lang } from "@/lib/i18n";
+import { labToday } from "./lab-time";
 import { NO_SLOT } from "./step-commission";
 
 /** What the line under a flow's chain says at rest, read off rendered markup. */
@@ -43,6 +44,8 @@ function spineOf(steps: readonly SpineStep[], chipClosed: boolean, lang: Lang = 
   const document = new JSDOM(`<!doctype html><body>${html}</body>`).window.document;
   return {
     line: document.querySelector(".spine-peek")?.textContent ?? null,
+    date: document.querySelector(".spine-peek time")?.textContent,
+    dotName: document.querySelector(".spine-step")?.getAttribute("aria-label"),
     lineInk: document.querySelector(".spine-peek > .fact-ok")?.textContent ?? null,
     heldInk: document.querySelector(".spine-peek > .fact-warn")?.textContent ?? null,
     close: document.querySelector("button:not(.spine-step)")?.textContent ?? null,
@@ -51,6 +54,24 @@ function spineOf(steps: readonly SpineStep[], chipClosed: boolean, lang: Lang = 
 }
 
 describe("the line under a flow's chain at rest", () => {
+  it.each(["booked", "withdrawn"] as const)("keeps only the %s date together without changing either name", (at) => {
+    const labDate = labToday();
+    const slot = { at, labDate, slotLabelKey: "betaSlotsTimetableCvdOxideLp" } as const;
+    const step: SpineStep = {
+      ...stepsDoneThrough(0)[0],
+      stepType: "cvd",
+      standing: { runBy: "designer", slot },
+    };
+    const spine = spineOf([step], false);
+
+    const verdict = at === "booked" ? "예약됨" : "닫힘";
+    const note = `${labDate}\u00a0LP Oxide 500nm 증착\u00a0슬롯\u00a0${verdict}`;
+    expect(spine.line).toContain(note);
+    expect(spine.groupName).toContain(note);
+    expect(spine.dotName).toContain(note);
+    expect(spine.date).toBe(labDate);
+  });
+
   it("says 칩 제작 완료 in the ok ink on a closed flow, and the group's name says it too", () => {
     const spine = spineOf(stepsDoneThrough(3), true);
     expect(spine.line).toBe("칩 제작 완료");

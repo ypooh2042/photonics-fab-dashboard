@@ -2230,6 +2230,12 @@
   color: var(--color-body);
 }
 
+/* D354. Keep ISO hyphens intact for copying. The longer machine name
+   beside the date still needs its own breaks on narrow rows. */
+.beta-root .spine-peek time {
+  white-space: nowrap;
+}
+
 /* What stands under the chain: the line above, and on a flow marked to the end
    and not closed, 완료 보류됨 and its 완료 처리 in front of it. The step a dot
    names gives way to those two, so the row keeps its height. */
