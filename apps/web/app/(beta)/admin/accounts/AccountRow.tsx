@@ -16,6 +16,7 @@ import type { MachineDesignation, RosterEntry } from "@/lib/beta/equipment-desig
 import { displayNameFor } from "@/lib/beta/person-name";
 import { STEP_TYPE_RULES, type SlotStepType } from "@/lib/beta/slot-step-types";
 import type { DictKey } from "@/lib/i18n";
+import type { AccountNames } from "./account-names";
 
 const STATUS_KEY: Readonly<Record<AccountSummary["status"], DictKey>> = {
   pending: "betaAdminStatusPending",
@@ -32,16 +33,23 @@ type Prompted = {
   readonly revealed: boolean;
 };
 
-/** Which field of the command the typed line becomes, and the box's name. */
-const TYPED_FIELD: Readonly<
-  Record<StatusCommandType, "note" | "temporaryPassword" | "confirmPhrase">
-> = {
+type TypedField = "note" | "temporaryPassword" | "confirmPhrase";
+
+/** Which field of the command the typed line becomes, and the box's `name`. */
+const TYPED_FIELD: Readonly<Record<StatusCommandType, TypedField>> = {
   approve: "note",
   decline: "note",
   suspend: "note",
   reactivate: "note",
   reset_password: "temporaryPassword",
   delete: "confirmPhrase",
+};
+
+/** What the box is called to somebody who cannot see which row it is in. */
+const FIELD_LABEL: Readonly<Record<TypedField, DictKey>> = {
+  note: "betaAdminReasonField",
+  temporaryPassword: "betaFieldPassword",
+  confirmPhrase: "betaAdminPhraseField",
 };
 
 function bodyFor(command: StatusCommandType, typed: string): Record<string, unknown> {
@@ -53,10 +61,13 @@ function bodyFor(command: StatusCommandType, typed: string): Record<string, unkn
 
 export default function AccountRow({
   account,
+  names,
   isSelf,
   designations,
 }: {
   account: AccountSummary;
+  /** What this row's controls call the person, settled over the whole list by account-names.ts. */
+  names: AccountNames;
   isSelf: boolean;
   /**
    * What this row can do about each machine, which the page works out once over
@@ -102,17 +113,18 @@ export default function AccountRow({
    * `<name> · <verb>` grammar the layout shelf, the slot cards and the catalog
    * rows all write, so this is the roster joining it rather than a new rule.
    *
-   * THE DISPLAY NAME AND NOT THE LOGIN ID, though the name line above spends
-   * both. `lib/beta/unique-names.ts` is this surface's answer to a list whose
-   * own facts repeat, and its rule is that a fact in every name is noise in
-   * every name: only a colliding row takes a tiebreaker off the ladder. Two
-   * accounts sharing a display name is that case, and it cannot be settled from
-   * inside a row, because the ladder is climbed over the whole list and this
-   * component is handed one account. Nor can the page climb it: `page.tsx` is a
-   * server component and this name follows the client language toggle, so a
-   * name resolved up there goes stale the first time a reader presses EN.
+   * THE DISPLAY NAME, AND THE LOGIN ID ONLY WHERE TWO ACCOUNTS SHARE ONE, though
+   * the name line above always spends both. `lib/beta/unique-names.ts` is this
+   * surface's answer to a list whose own facts repeat, and its rule is that a
+   * fact in every name is noise in every name. That cannot be settled from
+   * inside a row, so the page settles it and hands down both languages;
+   * account-names.ts says why both. This was D277, and a row naming itself from
+   * `account` alone is how pressing `김하나 · 삭제` came to retire the other one.
    */
-  const named = (verb: string) => `${name} · ${verb}`;
+  const named = (verb: string) => `${names[lang]} · ${verb}`;
+  /** The same for what an open question draws, which says the command too: a box, its eye and two answers. */
+  const namedFor = (command: StatusCommandType) => (part: string) =>
+    named(`${t(ROW_ACTION[command].label)} · ${part}`);
   /**
    * The machines this row cannot take, grouped by whoever holds them.
    *
@@ -193,6 +205,10 @@ export default function AccountRow({
               <input
                 ref={inputRef}
                 name={TYPED_FIELD[prompted.command]}
+                /* D279. There is no visible caption to point at, and without a
+                   name the walk falls through to the placeholder, which every
+                   armed row shares and the phrase box does not have. */
+                aria-label={namedFor(prompted.command)(t(FIELD_LABEL[TYPED_FIELD[prompted.command]]))}
                 type={takesPassword && !prompted.revealed ? "password" : "text"}
                 value={prompted.value}
                 autoComplete="off"
@@ -206,7 +222,11 @@ export default function AccountRow({
                 onChange={(event) => setPrompted({ ...prompted, value: event.target.value })}
               />
               {takesPassword ? (
-                <PasswordRevealButton revealed={prompted.revealed} onToggle={toggleReveal} />
+                <PasswordRevealButton
+                  revealed={prompted.revealed}
+                  onToggle={toggleReveal}
+                  named={namedFor(prompted.command)}
+                />
               ) : null}
             </div>
             {/* THE COMMAND IS IN THE ANSWER'S NAME AS WELL AS THE PERSON, which
@@ -229,7 +249,7 @@ export default function AccountRow({
               })}
               type="button"
               disabled={busy}
-              aria-label={named(`${t(ROW_ACTION[prompted.command].label)} · ${t("betaAdminConfirm")}`)}
+              aria-label={namedFor(prompted.command)(t("betaAdminConfirm"))}
               onClick={() => void send(bodyFor(prompted.command, prompted.value))}
             >
               {busy ? t("betaWorking") : t("betaAdminConfirm")}
@@ -237,7 +257,7 @@ export default function AccountRow({
             <button
               className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
               type="button"
-              aria-label={named(`${t(ROW_ACTION[prompted.command].label)} · ${t("betaAdminCancel")}`)}
+              aria-label={namedFor(prompted.command)(t("betaAdminCancel"))}
               onClick={() => setPrompted(null)}
             >
               {t("betaAdminCancel")}

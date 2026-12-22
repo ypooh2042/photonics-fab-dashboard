@@ -234,6 +234,10 @@ export const dictionary = {
     ko: "사유 (상대방에게 그대로 보입니다)",
     en: "Reason, shown to that person as typed",
   },
+  // What the one box an armed row draws is called, after the person and the
+  // command. The third box is a password and takes betaFieldPassword.
+  betaAdminReasonField: { ko: "사유", en: "Reason" },
+  betaAdminPhraseField: { ko: "확인 문구", en: "Confirmation phrase" },
   betaAdminDeleteWarning: {
     ko: "로그인 ID와 비밀번호, 운영 권한, 저장된 레이아웃이 지워집니다. 이름과 공정 이력은 연구실 기록으로 남습니다. 아래 문구를 그대로 입력하세요.",
     en: "This clears the login ID, the password, the capability and the stored layouts. The name and the process history stay as the lab's record. Type the phrase below exactly.",

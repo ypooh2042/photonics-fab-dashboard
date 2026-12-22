@@ -7,7 +7,7 @@ import { EyeIcon } from "./glyphs";
 /**
  * The eye that shows what was typed into a password box. It is not inside
  * PasswordField because the admin list puts the same control on an input it
- * renders itself, a controlled box with no label in a row of buttons.
+ * renders itself, a controlled box with no caption in a row of buttons.
  */
 
 /**
@@ -43,9 +43,20 @@ export function usePasswordReveal(revealed: boolean, onToggle: () => void) {
 export function PasswordRevealButton({
   revealed,
   onToggle,
+  named = (verb) => verb,
 }: {
   readonly revealed: boolean;
   readonly onToggle: () => void;
+  /**
+   * How the caller names a control, for a page that draws this one more than
+   * once. D278: the admin list can have two of these open in two people's rows,
+   * and both answered to `비밀번호 표시`. A form about the reader's own password
+   * passes nothing and the eye keeps its plain name.
+   *
+   * The caller's grammar over this file's verb, rather than a finished label,
+   * because only this file knows which of the two verbs is true right now.
+   */
+  readonly named?: (verb: string) => string;
 }) {
   const { t } = useLanguage();
   return (
@@ -55,7 +66,7 @@ export function PasswordRevealButton({
       type="button"
       className="field-reveal"
       aria-pressed={revealed}
-      aria-label={t(revealed ? "betaFieldPasswordHide" : "betaFieldPasswordShow")}
+      aria-label={named(t(revealed ? "betaFieldPasswordHide" : "betaFieldPasswordShow"))}
       onClick={onToggle}
     >
       <EyeIcon slashed={revealed} />

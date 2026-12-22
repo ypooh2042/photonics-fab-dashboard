@@ -8,6 +8,7 @@ import { frameClass } from "@/lib/beta/page-frame";
 import { RECORD_LIST } from "@/lib/beta/record-shape";
 import AdminMenu from "../../AdminMenu";
 import AccountRow from "./AccountRow";
+import { nameAccounts } from "./account-names";
 
 export default async function BetaAdminAccountsPage() {
   // listAccounts takes an AdminCaller, and the only way to get one is this
@@ -15,10 +16,13 @@ export default async function BetaAdminAccountsPage() {
   // office check and still compiles.
   const admin = await requireAdmin("/admin/accounts");
   const accounts = listAccounts(admin);
+  // D277. Named over the whole list before it is split, because whether a
+  // display name is one person's is a fact about everybody.
+  const rows = nameAccounts(accounts);
   // A retired row is history rather than a queue to work through, so it leaves
   // the list the admin acts on entirely.
-  const current = accounts.filter((account) => account.status !== "deleted");
-  const past = accounts.filter((account) => account.status === "deleted");
+  const current = rows.filter(({ account }) => account.status !== "deleted");
+  const past = rows.filter(({ account }) => account.status === "deleted");
   // D126. Worked out once over the whole roster, because whether CVD is free is
   // a fact about everybody and a row holds only its own slice of that.
   // Over `accounts` and not `current`, so a machine a retired row still names
@@ -41,10 +45,11 @@ export default async function BetaAdminAccountsPage() {
       <AdminMenu current={ACCOUNTS_HREF} lang={lang} />
       {accounts.length === 0 ? <p className="notice">{t("betaAdminEmpty")}</p> : null}
       <div className={RECORD_LIST}>
-        {current.map((account) => (
+        {current.map(({ account, names }) => (
           <AccountRow
             key={account.userId}
             account={account}
+            names={names}
             isSelf={account.userId === admin.userId}
             designations={designationsFor(account, holders)}
           />
@@ -55,10 +60,11 @@ export default async function BetaAdminAccountsPage() {
           <h2 className="tagline">{t("betaAdminPastMembers")}</h2>
           <p className="meta">{t("betaAdminPastMembersIntro")}</p>
           <div className={RECORD_LIST}>
-            {past.map((account) => (
+            {past.map(({ account, names }) => (
               <AccountRow
                 key={account.userId}
                 account={account}
+                names={names}
                 isSelf={false}
                 designations={designationsFor(account, holders)}
               />
