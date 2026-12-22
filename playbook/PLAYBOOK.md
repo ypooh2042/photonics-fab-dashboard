@@ -68,7 +68,7 @@ ORCA orchestration worker-start --environment local \
 ```
 
 - **`--base-branch`를 빼지 않는다.** 기본값은 `origin/master`라서 아직 푸시하지 않은 커밋이 빠진다.
-- **`--setup run`을 빼지 않는다.** `orca.yaml`의 설치가 승인 대기로 건너뛰어지고 게이트가 전부 죽는다.
+- **`--setup run`을 붙여도 설치가 건너뛰어질 수 있다.** `orca.yaml`은 소유자가 Orca 앱에서 한 번 승인해야 돈다. 영수증의 `warning`에 `setup skipped`가 있으면 워커가 `scripts/setup-worktree.sh`를 직접 돌린다(`AGENTS.md` 3절). `gates.sh`도 설치가 없으면 그렇게 알려 준다.
 - 이어받는 워커는 `--worktree name:<이름>`으로 같은 곳에 띄우고 `--name`, `--base-branch`, `--setup`을 뺀다.
 - 읽기만 하는 검토자는 검토할 워크트리에 그대로 띄운다.
 - 여럿을 동시에 띄울 때는 한 셸 명령에서 `&`로 띄운다. 형식은 `ORCA skills get orchestration --reference references/parallel-start.md`에 있다.
@@ -126,3 +126,6 @@ git -C ~/fab-dashboard push origin master
 ## 8. 해 보고 배운 것
 
 새 줄은 위에 더한다. 규칙이 된 것은 해당 절로 옮기고 여기서 지운다.
+
+- 2026-12-23. 빈 워크트리에서 게이트 다섯을 동시에 돌렸더니 테스트가 11개, 6개 실패했고 대부분 시간 초과였다. 이 PC는 운영 사이트와 다른 프로젝트의 계산을 같이 돌린다. 줄을 세운 뒤 같은 코드가 통과했다. 워커가 시간 초과를 보고하면 코드를 의심하기 전에 `uptime`을 본다.
+- 2026-12-23. 검토자 둘에게는 같은 데이터가 든 인스턴스를 따로 준다. 한쪽을 채운 뒤 `.backup`과 `.restore`로 다른 쪽에 옮기면 다시 채우지 않아도 된다.

@@ -203,12 +203,17 @@ cmd_start() {
     NODE_ENV=production
   )
   if [ "$build" != 1 ]; then
-    # Serving the already-built real apps/web, whose own .env.local is in play,
-    # and there the escaped form is the one that authenticates.
-    appenv+=(
-      VIEWER_PASSWORD_HASH="$(printf '%s' "$vh" | sed 's/\$/\\$/g')"
-      ADMIN_PASSWORD_HASH="$(printf '%s' "$ah" | sed 's/\$/\\$/g')"
-    )
+    # Serving an already-built apps/web in place. Next expands `$` in the values
+    # it was handed only when it finds an env file to load, so the escaped form is
+    # the one that authenticates beside an .env.local and the one that fails
+    # without. The main checkout has that file and a worktree does not: measured
+    # on 2026-12-23, every login on an unbuilt worktree instance answered 401.
+    local vhs="$vh" ahs="$ah"
+    if [ -n "$(find "$APP" -maxdepth 1 -name '.env*' ! -name '.env.example' -print -quit)" ]; then
+      vhs="$(printf '%s' "$vh" | sed 's/\$/\\$/g')"
+      ahs="$(printf '%s' "$ah" | sed 's/\$/\\$/g')"
+    fi
+    appenv+=(VIEWER_PASSWORD_HASH="$vhs" ADMIN_PASSWORD_HASH="$ahs")
   fi
 
   # --fork is load-bearing: a backgrounded command is not a process group leader
