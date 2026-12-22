@@ -33,6 +33,7 @@ function said(
       busy={false}
       fixOf={(block) => fixes[block.kind] ?? null}
       onFix={() => {}}
+      exposurePosition={null}
       commit={null}
     />,
   );

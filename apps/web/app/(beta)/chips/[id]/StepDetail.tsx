@@ -236,6 +236,7 @@ export default function StepDetail({
   layoutId,
   fixOf,
   onFix,
+  exposurePosition,
   onBeforeBooking,
   onBookingChanged,
   onEdit,
@@ -309,6 +310,8 @@ export default function StepDetail({
   /** Where a refused booking is put right, and the way there. */
   fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
+  /** Where the exposure being booked stands now, or null for a step booked on its own. */
+  exposurePosition: number | null;
   /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. Answers with the steps it could not save. */
   onBeforeBooking: () => Promise<readonly UnsavedStep[]>;
   onBookingChanged: () => void;
@@ -1736,6 +1739,7 @@ export default function StepDetail({
           busy={busy}
           fixOf={fixOf}
           onFix={onFix}
+          exposurePosition={exposurePosition}
           onBeforeSend={onBeforeBooking}
           onChanged={onBookingChanged}
         />

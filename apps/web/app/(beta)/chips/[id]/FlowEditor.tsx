@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import {
   bookingFixOf,
+  exposureIn,
   prepBefore,
   readByBooking,
   type BookingFix,
@@ -2172,6 +2173,7 @@ export default function FlowEditor({
                 })
               }
               onFix={goFix}
+              exposurePosition={exposureIn(selectedBlock?.members ?? [])?.position ?? null}
               // A booking prices its minutes off the values on the row, so the
               // waiting keystroke goes first and one that could not go is
               // answered with. Without this a designer who types a dose and

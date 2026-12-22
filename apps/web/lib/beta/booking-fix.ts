@@ -89,13 +89,18 @@ export const UNSAVED_KEYS: Readonly<Record<UnsavedStep["why"], DictKey>> = {
   failed: "betaBookUnsavedFailed",
 };
 
+/** The step of a body that is exposed, or null for a body that is one standalone step. */
+export function exposureIn<S extends FixStep>(body: readonly S[]): S | null {
+  return body.find((step) => step.stepType === "ebeam_litho") ?? null;
+}
+
 /**
  * The steps whose stored values a booking of `body` is judged by: its own, and
  * the prep step its exposure's substrate thickness is read from.
  */
 export function readByBooking<S extends FixStep>(flow: readonly S[], body: readonly S[]): readonly S[] {
-  const exposure = body.find((step) => step.stepType === "ebeam_litho");
-  const prep = exposure === undefined ? null : prepBefore(flow, exposure.position);
+  const exposure = exposureIn(body);
+  const prep = exposure === null ? null : prepBefore(flow, exposure.position);
   return prep === null ? body : [prep, ...body];
 }
 
@@ -104,12 +109,16 @@ export function readByBooking<S extends FixStep>(flow: readonly S[], body: reado
  *
  * Null as well when that place is the step already open, because its boxes are
  * on the pane the refusal is on and a button there would go nowhere.
+ *
+ * THE EXPOSURE IS THE BODY'S OWN AND NEVER THE STEP AT `block.position`. That is
+ * where it stood when the slot was judged, and a step moved since has put
+ * another one there: the button opened the etch.
  */
 export function bookingFixOf(
   block: BookingBlock,
   { flow, body, openStepId }: {
     readonly flow: readonly FixStep[];
-    /** The steps this booking covers, whose exposure is what the thickness is asked for. */
+    /** The steps this booking covers, whose exposure is what a dose, a layer and the thickness are asked for. */
     readonly body: readonly FixStep[];
     readonly openStepId: number | null;
   },
@@ -118,15 +127,15 @@ export function bookingFixOf(
     case "layout_missing":
       return { kind: "choose_layout" };
     case "thickness_missing": {
-      const exposure = body.find((step) => step.stepType === "ebeam_litho");
-      if (exposure === undefined) return null;
+      const exposure = exposureIn(body);
+      if (exposure === null) return null;
       const prep = prepBefore(flow, exposure.position);
       return prep === null ? placeForPrep(flow, body) : { kind: "open_prep", stepId: prep.id };
     }
     case "dose_missing":
     case "no_exposed_layer": {
-      const exposure = flow.find((step) => step.position === block.position);
-      if (exposure === undefined || exposure.id === openStepId) return null;
+      const exposure = exposureIn(body);
+      if (exposure === null || exposure.id === openStepId) return null;
       return { kind: "open_exposure", stepId: exposure.id };
     }
     default:

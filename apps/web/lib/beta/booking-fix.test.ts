@@ -75,6 +75,14 @@ describe("where a refused booking is put right", () => {
     }
   });
 
+  it("still opens the exposure of the body once a move has given its old position to another step", () => {
+    // Judged with the cleaning in front, where the exposure stood third. The etch stands third now.
+    const flow = flowOf(...BODY, "cleaning");
+    for (const kind of ["dose_missing", "no_exposed_layer"] as const) {
+      expect(fixFor({ kind, position: 3 }, flow, 0, 101)).toEqual({ kind: "open_exposure", stepId: 102 });
+    }
+  });
+
   it("goes to the layout when the chip has none", () => {
     expect(fixFor({ kind: "layout_missing" }, flowOf(...BODY), 0)).toEqual({ kind: "choose_layout" });
   });

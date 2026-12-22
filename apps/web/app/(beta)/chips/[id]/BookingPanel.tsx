@@ -113,6 +113,7 @@ export default function BookingPanel({
   busy: editorBusy,
   fixOf,
   onFix,
+  exposurePosition,
   onBeforeSend,
   onChanged,
 }: {
@@ -133,6 +134,8 @@ export default function BookingPanel({
   /** Where a refusal is put right, worked out by the editor because only it can see the whole flow. */
   fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
+  /** Where the exposure this books stands now, or null for a standalone step. */
+  exposurePosition: number | null;
   /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. Answers with the steps this booking reads whose edits did not save. */
   onBeforeSend: () => Promise<readonly UnsavedStep[]>;
   onChanged: () => void;
@@ -513,6 +516,7 @@ export default function BookingPanel({
           busy={busy}
           fixOf={fixOf}
           onFix={onFix}
+          exposurePosition={exposurePosition}
           /* The commit sits inside the verdict, directly under the line that
              clears it and above the figures that support it. Measured at 1440
              with it after the figures: a designer read `조건을 모두
@@ -565,6 +569,7 @@ export function Verdict({
   busy,
   fixOf,
   onFix,
+  exposurePosition,
   commit,
 }: {
   preflight: BookingPreflight;
@@ -573,6 +578,7 @@ export function Verdict({
   busy: boolean;
   fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
+  exposurePosition: number | null;
   commit: ReactNode;
 }) {
   const { hold, coveredSteps, blocks, warnings } = preflight;
@@ -596,7 +602,15 @@ export function Verdict({
         <p className="book-ok">{t("betaBookClear")}</p>
       ) : null}
       {blocks.map((block) => (
-        <Block key={block.kind} block={block} fix={fixOf(block)} busy={busy} onFix={onFix} t={t} />
+        <Block
+          key={block.kind}
+          block={block}
+          fix={fixOf(block)}
+          busy={busy}
+          onFix={onFix}
+          exposurePosition={exposurePosition}
+          t={t}
+        />
       ))}
 
       {/* BETWEEN THE ANSWER AND THE BUTTON, on purpose. The one thing this box
@@ -685,6 +699,7 @@ function Block({
   fix,
   busy,
   onFix,
+  exposurePosition,
   t,
 }: {
   block: BookingBlock;
@@ -692,6 +707,7 @@ function Block({
   fix: BookingWayOn | null;
   busy: boolean;
   onFix: (fix: BookingFix) => void;
+  exposurePosition: number | null;
   t: (key: DictKey) => string;
 }) {
   const deadEnd = fix !== null && isDeadEnd(fix) ? fix : null;
@@ -709,7 +725,8 @@ function Block({
       ) : null}
       {block.kind === "dose_missing" ? (
         <p className="book-figures">
-          {t("betaFlowStepWord")} {block.position}
+          {/* Where the exposure is now. The block's own number is where it was when the slot was judged. */}
+          {t("betaFlowStepWord")} {exposurePosition ?? block.position}
         </p>
       ) : null}
       {/* Which ceiling, then the pair behind it. `kind` names the exposure kind

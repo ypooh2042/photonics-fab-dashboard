@@ -63,6 +63,27 @@ describe("the way on from a refused booking", () => {
     expect(stage.posts().at(-1)).toMatchObject({ type: "add_step", stepType: "chip_prep", atPosition: 2 });
   });
 
+  it("opens the exposure and names its number as they stand after a move", async () => {
+    const [cleaning, coat, exposure, etch] = commissionAfter("cleaning").steps;
+    const staged: Staged = {
+      ...commissionAfter("cleaning"),
+      openStepId: coat.id,
+      blocks: [{ kind: "dose_missing", position: 3 }],
+    };
+    stage.show(staged);
+    await stage.pickFirstSlot();
+    const figures = () => stage.page().querySelector(".book-block .book-figures")?.textContent;
+    expect(figures()).toBe(`${ko("betaFlowStepWord")} 3`);
+
+    stage.show({
+      ...staged,
+      steps: [coat, exposure, etch, cleaning].map((step, at) => ({ ...step, position: at + 1 })),
+    });
+    expect(figures()).toBe(`${ko("betaFlowStepWord")} 2`);
+    await stage.press(ko("betaBookFixOpenExposure"));
+    expect(stage.page().querySelector(".step-title h1")?.textContent).toBe(ko("betaStepEbeamLitho"));
+  });
+
   it("opens the layout list for a chip that has none", async () => {
     stage.show({
       ...commissionAfter("chip_prep"),
