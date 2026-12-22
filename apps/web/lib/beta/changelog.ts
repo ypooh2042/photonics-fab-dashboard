@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-23",
     lines: [
       {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "새 공정 플로우를 만들면 바로 편집 화면에서 스텝을 추가할 수 있습니다.",
+        en: "Creating a process flow opens its editor so you can add steps right away.",
+      },
+      {
         kind: "fixed",
         date: "2026-12-23",
         ko: "내 공정 맨 아래에서도 삭제 경고와 삭제 확인, 취소 버튼이 함께 보입니다.",

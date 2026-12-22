@@ -5006,11 +5006,19 @@
    keys move inside it. Nothing here reimplements either, which is why the
    radio is visible rather than hidden behind a styled box: a chosen card whose
    control is invisible is a card whose state lives only in a colour. */
+.beta-root .field-pack > .substrate-choice {
+  display: grid;
+  gap: var(--space-xxs);
+  flex: 0 1 max-content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .beta-root .mode-choice {
   display: grid;
   gap: var(--space-xxs);
   grid-template-columns: auto 1fr;
-  align-items: start;
+  align-items: center;
   padding: var(--space-sm);
   border: 1px solid var(--color-hairline);
   border-radius: var(--rounded-sm);

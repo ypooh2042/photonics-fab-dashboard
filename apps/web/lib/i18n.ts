@@ -1079,8 +1079,7 @@ export const dictionary = {
   // this form needs and the step form does not.
   //
   // The subject is named, unlike betaChipsModeUnanswered's 둘 중 하나를 고르세요,
-  // and the reason is that both can show at once: two bare 고르세요 under one
-  // button say nothing about which box is waiting.
+  // so the hint stays clear beside the layout field.
   betaChipsSubstrateUnanswered: {
     ko: "기판을 고르세요.",
     en: "Pick a substrate.",

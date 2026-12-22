@@ -19,7 +19,7 @@ A chip is asked at creation whether its electron-beam work is commissioned, and 
 
 ## How to get to it (user POV)
 
-A designer signs in and opens `/chips`. `추가` opens the new-chip form, which now asks `전자빔 공정은 어디서 하나요` as two choices: `직접 공정` and `의뢰 공정`. Nothing is preselected and `공정 플로우 추가` stays dim with a sentence under it until one is chosen. Neither choice carries an explanation any more; the owner had those deleted. `/chips/<id>` then says which answer the chip holds in a badge beside its name. On a commissioned chip the add tray carries a sentence above the eleven step types saying that pressing `전자빔리소그래피` creates three steps, and it does: the coat, the exposure and the etch arrive as one body and the pane opens on the coating with the slot picker under it. Selecting any of the three shows one panel for the whole body: the warning if no slot is named, the slot cards if any e-beam window is open, and the verdict under the chosen one. On a self-run chip the same press adds one exposure and nothing else, and the sentence is not there.
+A designer signs in and opens `/chips`. `새 공정 플로우 · 추가` opens the new-chip form, which now asks `전자빔 공정은 어디서 하나요` as two choices: `직접 공정` and `의뢰 공정`. Nothing is preselected and `공정 플로우 추가` stays dim until a mode and a substrate are chosen. Each unanswered question has a hint below it. Submitting opens the new editor. Neither choice carries an explanation any more; the owner had those deleted. `/chips/<id>` then says which answer the chip holds in a badge beside its name. On a commissioned chip the add tray carries a sentence above the eleven step types saying that pressing `전자빔리소그래피` creates three steps, and it does: the coat, the exposure and the etch arrive as one body and the pane opens on the coating with the slot picker under it. Selecting any of the three shows one panel for the whole body: the warning if no slot is named, the slot cards if any e-beam window is open, and the verdict under the chosen one. On a self-run chip the same press adds one exposure and nothing else, and the sentence is not there.
 
 ## Driving it with control-fab
 
@@ -32,7 +32,7 @@ services/gds-analyzer/venv/bin/python .claude/skills/verify-fab-dashboard/fixtur
 .claude/skills/verify-fab-dashboard/fixtures/commission-scene.sh
 ```
 
-- **The question, and the disabled submit.** `control-fab drive click /chips 추가 <out.png> <jar>` opens the form; the `fieldset.mode-ask` holds the legend, the hint and the two choices. A `POST /api/beta/flows '{"type":"create_chip","name":"칩","layoutId":null}'` with no `ebeamMode` answers `400`, because the field is required and has no default.
+- **The question, and the disabled submit.** `control-fab drive click <base>/chips "새 공정 플로우 · 추가" <out.png> <jar>` opens the form; the `fieldset.mode-ask` holds the legend, the hint and the two choices. A `POST /api/beta/flows '{"type":"create_chip","name":"칩","layoutId":null}'` with no `ebeamMode` answers `400`, because the field is required and has no default.
 - **Stored, not inferred.** `control-fab sql "SELECT id, COALESCE(layout_id,'-'), ebeam_mode FROM chips;"` is the whole proof. The scene gives chip 1 a layout and `commissioned`, chip 2 the same layout and `self_run`. Neither pairing was representable before 0010.
 - **The headline refusal, which from unit 42 is read off the press rather than off a control's presence.** Drive the same two presses on each chip and read the rows back:
   `control-fab drive colors <base>/chips/<id> '{"rail":".rail-scroll"}' "스텝 추가,전자빔리소그래피" <out.png> <jar> - '{}' 1440`.

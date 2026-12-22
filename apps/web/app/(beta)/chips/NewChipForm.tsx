@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
@@ -71,6 +71,14 @@ export default function NewChipForm({
   const { t } = useLanguage();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  const heading = useRef<HTMLDivElement>(null);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (!adding && returning.current) {
+      returning.current = false;
+      heading.current?.querySelector("button")?.focus();
+    }
+  }, [adding]);
   const [name, setName] = useState("");
   const [layoutId, setLayoutId] = useState("");
   /* The sentence under the layout box is a fact about the account rather than a
@@ -126,24 +134,19 @@ export default function NewChipForm({
       substrate,
     });
 
-    setBusy(false);
     if (!result.ok) {
+      setBusy(false);
       setFailure(result.failure);
       return;
     }
-    // Cleared only on success, so a refused chip is still in the box and the
-    // designer can read the message against what they actually typed.
-    setName("");
-    setLayoutId("");
-    setEbeamMode(null);
-    setSubstrate(undefined);
-    setAdding(false);
+    // Invalidate the list before leaving so Back includes the newly created flow.
     router.refresh();
+    router.push(`/chips/${result.data.chip.id}`);
   }
 
   return (
     <>
-      <div className="list-head">
+      <div className="list-head" ref={heading}>
         <h1 className="display-md">{t("betaChipsHeading")}</h1>
         {adding ? null : (
           <AddButton
@@ -161,6 +164,7 @@ export default function NewChipForm({
             <span>{t("betaChipsFieldName")}</span>
             <input
               name="name"
+              autoFocus
               type="text"
               maxLength={120}
               required
@@ -201,6 +205,7 @@ export default function NewChipForm({
                 </label>
               ))}
             </div>
+            {ebeamMode === null ? <p className="meta">{t("betaChipsModeUnanswered")}</p> : null}
           </fieldset>
 
           <label className={layoutBox.className}>
@@ -250,27 +255,22 @@ export default function NewChipForm({
               for this catalog. It is not passed through that function here
               because this box is not a step's materials box: this form holds no
               step type and the catalog is written down one line above. */}
-          <ChoiceField
-            name="substrate"
-            label="betaCatalogSubstrate"
-            value={substrate}
-            options={substrates}
-            offersBlank={false}
-            editable
-            busy={busy}
-            onChange={setSubstrate}
-          />
+          <div className="substrate-choice">
+            <ChoiceField
+              name="substrate"
+              label="betaCatalogSubstrate"
+              value={substrate}
+              options={substrates}
+              offersBlank={false}
+              editable
+              busy={busy}
+              onChange={setSubstrate}
+            />
+            {/* ChoiceField supplies its own hint when the typed answer is blank. */}
+            {substrate === undefined ? <p className="meta">{t("betaChipsSubstrateUnanswered")}</p> : null}
+          </div>
 
           {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
-          {/* A disabled control with no sentence beside it is a dead end: the
-              reader sees a dimmed button and has to work out which box it is
-              waiting on. */}
-          {ebeamMode === null ? (
-            <p className="notice notice-warn">{t("betaChipsModeUnanswered")}</p>
-          ) : null}
-          {unanswered ? (
-            <p className="notice notice-warn">{t("betaChipsSubstrateUnanswered")}</p>
-          ) : null}
 
           <div className="record-actions">
             <button
@@ -285,6 +285,7 @@ export default function NewChipForm({
               disabled={busy}
               onPress={() => {
                 setFailure(null);
+                returning.current = true;
                 setAdding(false);
               }}
             />
