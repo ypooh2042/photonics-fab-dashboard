@@ -1010,6 +1010,12 @@
    just used and must stay readable and focusable; this is one that was never
    available.
 
+   `[data-idle]` IS THE THIRD CASE AND A CONTROL ASKS FOR IT BY NAME. The slot
+   picker's 확인 has to hold focus and has nothing to confirm until a row is
+   chosen: solid blue there, it took a press and did nothing. It keeps
+   `aria-disabled` for the focus and says the rest itself, so no other
+   `aria-disabled` primary on the surface goes faint with it.
+
    WHERE THIS RULE SITS IS LOAD-BEARING AND THE FIRST PLACEMENT WAS WRONG.
    `.beta-root .button-primary.action-danger` is the same specificity as this
    selector, so written here the later rule won the fill and the ink and only
@@ -3747,7 +3753,7 @@
    above, which shares its specificity. The comment that argues it is beside
    `.button-primary` itself, where a reader looking for the primary's states
    will find it. */
-.beta-root .button-primary:disabled {
+.beta-root .button-primary:is(:disabled, [data-idle="true"]) {
   background-color: transparent;
   box-shadow: inset 0 0 0 1px var(--color-control-border);
   color: var(--color-ink-muted-48);
@@ -6706,11 +6712,11 @@
    for the screen reader, so the arrow is drawn from the same declaration
    instead of from a parallel one. The glyph points left at rest, so down is a
    quarter turn anticlockwise and up is a quarter turn the other way. */
-.beta-root .button-disclosure[aria-expanded="false"] svg {
+.beta-root :is(.button-disclosure, .slot-pick-row-name)[aria-expanded="false"] svg {
   transform: rotate(-90deg);
 }
 
-.beta-root .button-disclosure[aria-expanded="true"] svg {
+.beta-root :is(.button-disclosure, .slot-pick-row-name)[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
 
@@ -7160,6 +7166,27 @@
 
 .beta-root .slot-pick-row-name:hover {
   background-color: var(--color-surface-pearl);
+}
+
+/* A row that opens says so at its far end, with the disclosure's chevron. The
+   layout picker's rows share this class, open nothing and carry neither the
+   attribute nor the glyph. The arrow turns with no easing, because the
+   conditions it announces arrive in the same frame. What opens under a row starts where its name does,
+   which is this button's own inline padding in from the row's edge. */
+.beta-root .slot-pick-row-name[aria-expanded] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.beta-root .slot-pick-row-name > svg {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.beta-root .slot-pick-row-name[aria-expanded] ~ * {
+  padding-inline-start: var(--space-xs);
 }
 
 /* The chosen row, marked on the row and not only by the open detail under it.

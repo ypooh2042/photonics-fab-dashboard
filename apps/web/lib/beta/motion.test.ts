@@ -355,8 +355,10 @@ describe("prefers-reduced-motion", () => {
   const SURVIVES_REDUCE: Readonly<Record<string, string>> = {
     ".beta-root:has(.global-nav-tray:popover-open) .global-nav-tray-toggle > svg":
       "the bar's chevron saying the tray is open",
-    '.beta-root .button-disclosure[aria-expanded="false"] svg': "the caret saying a disclosure is shut",
-    '.beta-root .button-disclosure[aria-expanded="true"] svg': "the caret saying a disclosure is open",
+    '.beta-root :is(.button-disclosure, .slot-pick-row-name)[aria-expanded="false"] svg':
+      "the caret saying a disclosure, or a row of the slot picker, is shut",
+    '.beta-root :is(.button-disclosure, .slot-pick-row-name)[aria-expanded="true"] svg':
+      "the caret saying a disclosure, or a row of the slot picker, is open",
     ".beta-root .notice-move-up svg": "one chevron glyph drawn pointing up, which nothing animates",
     ".beta-root .notice-move-down svg": "the same glyph pointing down, which nothing animates",
   };

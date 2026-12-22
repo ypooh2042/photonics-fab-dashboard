@@ -17,6 +17,7 @@ import { RECORD } from "@/lib/beta/record-shape";
 import { nameSlotsOfPick } from "@/lib/beta/slot-pick-naming";
 import { formatBeamCurrent, type SlotStepType } from "@/lib/beta/slot-step-types";
 import type { DictKey } from "@/lib/i18n";
+import { ChevronLeftIcon } from "../../glyphs";
 
 /**
  * Where a designer chooses the window, which is a dialog and no longer a run of
@@ -152,11 +153,17 @@ export default function SlotPickerDialog({
             {/* `aria-disabled` and never `disabled`: a `disabled` element cannot
                 hold focus, so a reader who reaches this control before choosing
                 a row would be dropped to the document the moment a row changed
-                its state. */}
+                its state.
+
+                `data-idle` is what draws it faint while no row is chosen, and it
+                is this dialog's own word rather than a style on `aria-disabled`,
+                because most of the surface marks a spent button with that and
+                keeps it blue. */}
             <button
               type="button"
               className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
               aria-disabled={pending === null || undefined}
+              data-idle={pending === null || undefined}
               onClick={() => {
                 if (pending === null) return;
                 onConfirm(pending);
@@ -258,36 +265,41 @@ function SlotRow({
           onSelect();
         }}
       >
-        <span className="body-strong">{lead}</span>
-        {/* THE SEPARATOR IS A TEXT NODE AND NOT A JOIN, which is the half of
-            D325 a shared string does not reach on its own. The lead fact
-            carries `body-strong`, so this run is elements and there is nothing
-            to call `.join` on. What the constant buys is the bytes, and they
-            still carry the rule across the markup: the U+00A0 it opens with
-            lands between the previous `<span>`'s last glyph and the mark, and
-            an inline box boundary is not a break opportunity, so the mark
-            cannot leave the fact it follows. The plain space it closes with is
-            the one place this run may break.
+        <span>
+          <span className="body-strong">{lead}</span>
+          {/* THE SEPARATOR IS A TEXT NODE AND NOT A JOIN, which is the half of
+              D325 a shared string does not reach on its own. The lead fact
+              carries `body-strong`, so this run is elements and there is nothing
+              to call `.join` on. What the constant buys is the bytes, and they
+              still carry the rule across the markup: the U+00A0 it opens with
+              lands between the previous `<span>`'s last glyph and the mark, and
+              an inline box boundary is not a break opportunity, so the mark
+              cannot leave the fact it follows. The plain space it closes with is
+              the one place this run may break.
 
-            It is also what keeps `aria-label` above holding the row's visible
-            text character for character, because slot-pick-naming.ts joins the
-            name out of these same facts with this same constant. */}
-        {/* KEYED BY POSITION BECAUSE A FACT IS CONTENT AND NOT AN IDENTITY,
-            which is D330. This was `key={fact}`, and that spelling claims two
-            facts on one row can never read the same. Nothing holds that claim
-            up: the row states a process name, a time, an owner and then
-            whichever tiebreakers `uniqueNames` appended, and no rule anywhere
-            says a tiebreaker cannot one day read like one of them. It is
-            unreachable today, which is why this is one token and not a round.
-            The list is derived fresh per render in a fixed order and nothing
-            inserts into or reorders it, which is the case React's own guidance
-            keeps the index for. */}
-        {rest.map((fact, at) => (
-          <Fragment key={at}>
-            {FACT_SEPARATOR}
-            <span>{fact}</span>
-          </Fragment>
-        ))}
+              It is also what keeps `aria-label` above holding the row's visible
+              text character for character, because slot-pick-naming.ts joins the
+              name out of these same facts with this same constant. */}
+          {/* KEYED BY POSITION BECAUSE A FACT IS CONTENT AND NOT AN IDENTITY,
+              which is D330. This was `key={fact}`, and that spelling claims two
+              facts on one row can never read the same. Nothing holds that claim
+              up: the row states a process name, a time, an owner and then
+              whichever tiebreakers `uniqueNames` appended, and no rule anywhere
+              says a tiebreaker cannot one day read like one of them. It is
+              unreachable today, which is why this is one token and not a round.
+              The list is derived fresh per render in a fixed order and nothing
+              inserts into or reorders it, which is the case React's own guidance
+              keeps the index for. */}
+          {rest.map((fact, at) => (
+            <Fragment key={at}>
+              {FACT_SEPARATOR}
+              <span>{fact}</span>
+            </Fragment>
+          ))}
+        </span>
+        {/* The disclosure's own chevron, turned by the same `aria-expanded`
+            rule. None on a row that will not open. */}
+        {blocked ? null : <ChevronLeftIcon />}
       </button>
       {/* THE REFUSAL AND THE PAIR BEHIND IT, WHICH IS WHAT IS LEFT OF D117.
           That row was written against the list this dialog replaced, where the
