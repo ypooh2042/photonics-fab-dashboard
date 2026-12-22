@@ -21,7 +21,7 @@
 //
 //   FAB_VERIFY_PORT=8107 FAB_VERIFY_PLAYWRIGHT=<playwright-core/index.js> \
 //     node .claude/skills/verify-fab-dashboard/fixtures/pane-tail.mjs \
-//       /chips/1 .flow-detail <jar> 1440 "5 식각 · 170 · 300 · 50 · 500 · 5"
+//       /chips/1 .flow-detail <jar> 1440 "5 식각 · 레지스트 · 200 nm · 55 s"
 import fs from "node:fs";
 import path from "node:path";
 

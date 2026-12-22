@@ -299,7 +299,7 @@ Substitute your own port and jar for the literals below.
   not enabled` after thirty seconds. Drive the narrowing on a chip whose steps
   are the designer's own; in the commission scene that is chip 2.
 - **A rail row's accessible name is not its text content.** `4 전자빔리소그래피 ·
-  300 · 100` has a space after the position that the row's text content does
+  300 µC/cm² · 100 s · 일반 노광` has a space after the position that the row's text content does
   not. Read the name from `drive reach` or `drive press`, which compute it the
   way the browser does, and never from `drive buttons`.
 - **A step row's name changes as the step is filled in**, because the rail

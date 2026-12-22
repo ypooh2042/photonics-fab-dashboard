@@ -108,7 +108,7 @@ Preconditions:
   name at all: match the row head by regex, as `exposure-group-probe.mjs` does,
   or use chip 8, whose exposure is its first step and is what a fresh load
   opens. Measured on the two-group card: the row is
-  `2 전자빔리소그래피 · 1200 1/0 · 300 2/0`.
+  `2 전자빔리소그래피 · 1200 µC/cm² 1/0 · 300 µC/cm² 2/0 · 일반 노광`.
 - **Autosave carries the card, and `fixtures/exposure-group-probe.mjs` is what
   drives it.** No scene of `autosave-probe.mjs` reaches these boxes, because
   that probe types into a field name written into it and these only exist after
@@ -153,11 +153,11 @@ Preconditions:
 
 ## Gotchas
 
-- **A rail row's accessible name is not what `drive buttons` prints.** `drive buttons` reads text content and gives `4전자빔리소그래피 · 300`; the name `getByRole` matches is `4 전자빔리소그래피 · 300`, with a space after the position. A booked step's name additionally carries its band label, `4 슬롯 예약됨 · 전자빔리소그래피 · 300`, so booking a step changes the handle every later command has to use. For a commission the label sits on the first row of the run, which is the coating.
+- **A rail row's accessible name is not what `drive buttons` prints.** `drive buttons` reads text content and gives `4전자빔리소그래피 · 300 µC/cm² · 일반 노광`; the name `getByRole` matches is `4 전자빔리소그래피 · 300 µC/cm² · 일반 노광`, with a space after the position. A booked commission changes two handles. The band label goes on the first row of the run, behind that step's name, so the coating reads `2 레지스트 도포 · 슬롯 예약됨 · …`; and the exposure's row prints the slot's current, whatever the step stored, as in `3 전자빔리소그래피 · 300 µC/cm² · 5 nA · 일반 노광`. Every later command has to use the new names.
 - **`drive colors` needs two click labels to read a verdict without committing.** It fills the fields *between* the openers and the last label, so a single label fills before the click rather than after. Passing the same step row twice selects it, then fills, then re-selects it, which is harmless because the panel's state is keyed on the step and survives.
 - **That trick does not work at 400.** The first click flips `.flow-shell` to `data-pane="detail"`, which hides the rail, so the second press of the same rail label can never land. Drive that one case with a short Playwright script instead.
 - **`drive colors` takes a width, but it is the eighth argument and was added late.** Without it the verb opened every page at the default width while still writing whatever `out` was called: a refusal shot named 400 came out byte-identical to the one named 1440, and only comparing the two file sizes said so.
 - **`control-fab start` rebuilds the database.** Every rebuild to pick up a code change destroys the scene. Re-run `booking-scene.sh`.
 - **`seed-admin` needs the account to exist first.** It installs the office on a user row; it does not create one. Sign the admin up through `/api/beta/account/signup` before calling it.
-- **Filling a parameter box changes the rail label it is in.** The rail summarises a step's values, so filling a dose renames the row from `8 전자빔리소그래피 · 값 없음` to `8 전자빔리소그래피 · 300`, and a later click on the old label times out. Since unit 173 the name carries the debt badge in front of that summary as well, so both spellings gain a `· <k> 칸 미입력` until every box the step owes is answered. Read the whole name off `drive buttons`.
+- **Filling a parameter box changes the rail label it is in.** The rail summarises a step's values, so filling a dose renames the row from `8 전자빔리소그래피 · 일반 노광` to `8 전자빔리소그래피 · 300 µC/cm² · 일반 노광`, and a later click on the old label times out. Since unit 173 the name carries the debt badge in front of that summary as well, so both spellings gain a `· <k> 칸 미입력` until every box the step owes is answered. Read the whole name off `drive buttons`.
 - **The estimate is shown even when a rule failed.** That is deliberate, so a designer learns what the exposure would cost while they fix the layout, but it means a refused screen still carries a minutes figure and should not be read as a pass.

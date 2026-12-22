@@ -2363,9 +2363,22 @@ export function describeLines(
 
 /**
  * A one-line summary of what is filled in, for the rail, where nineteen of
- * these have to fit on one screen. Value-only and unit-less, because the rail
- * has room for numbers and not for their names, and the detail pane beside it
- * is where a number is labelled.
+ * these have to fit on one screen. Each figure has its unit and not its name:
+ * the row is one line in a 340px rail and the ellipsis would leave a named line
+ * nothing but its first figure, and the detail pane beside it is where a number
+ * is labelled.
+ *
+ * IT WAS UNIT-LESS TOO UNTIL D218, on the argument that the unit is in the box's
+ * caption a press away. That made `240 · 2 · 60` a line to be decoded against
+ * the pane, step by step, which is the reading the rail exists to save.
+ *
+ * What the units do not settle is two figures of one unit on one line, a chip's
+ * 22 mm by 20 mm or a coat's spin and bake seconds. Those are told apart by the
+ * order the form asks them in, as before.
+ *
+ * A YES OR A NO IS LEFT OUT. `아니오 · 아니오` under a coat says two things were
+ * refused and not which, and its question is the name this line has no room for.
+ * `yesNoAnswers` below is for the row that holds nothing else.
  *
  * An empty string is the honest answer for a step nobody has filled in, and the
  * rail says so in the reader's own language rather than having this invent an
@@ -2380,8 +2393,34 @@ export function summarize(
   nameChoice: ChoiceNamer,
 ): string {
   return written(stepType, params, t, nameChoice)
+    .filter((entry) => entry.yesNo !== true)
     .map((entry) => entry.value)
     .join(FACT_SEPARATOR);
+}
+
+/**
+ * The yes and no answers `summarize` leaves out, each behind its question, for a
+ * rail row that would otherwise say the step holds nothing.
+ *
+ * GIVE IT THE STORED BAG AND NOT THE DEFAULTED ONE. A coat nobody has touched
+ * has 아니오 on two of its questions because the form opens there, and that row
+ * is empty; a stored 아니오 is something the step records.
+ */
+export function yesNoAnswers(
+  stepType: StepType,
+  params: Record<string, unknown>,
+  t: (key: DictKey) => string,
+): string {
+  // No yes or no names a catalog entry, so there is nothing for a namer to do.
+  return written(stepType, params, t, () => "")
+    .filter((entry) => entry.yesNo === true)
+    .map((entry) => labelled(t(entry.label), entry.value))
+    .join(FACT_SEPARATOR);
+}
+
+/** Whether a pick's answers are yes and no, which say nothing without the question. */
+function asksYesNo(picks: readonly FieldPick[]): boolean {
+  return picks.every((pick) => pick.value === "yes" || pick.value === "no");
 }
 
 /** A label whose last thing is a parenthesised unit, which is how this surface spells one. */
@@ -2436,7 +2475,7 @@ export function labelled(label: string, value: string): string {
 
 /**
  * The figure with its unit and without its name, for a line that has already
- * said what the figures are.
+ * said what the figures are, or that has no room to.
  *
  * D158. A stage's figures printed as bare numbers while every figure outside a
  * stage on the same line carried a unit: `세정 단계 아세톤 5 초음파 → DI water
@@ -2604,9 +2643,9 @@ function sayFigure(
  *
  * The rail has nineteen of these to fit on one screen and gets the line above.
  * /steps/<type> has one condition per row on a page whose whole job is
- * explaining the step, and `240 · 2 · 100 · 60` explains nothing: it is four
- * numbers whose names are a section further down the page. The units come out
- * of the labels and go after the figures, which `labelled` above says why.
+ * explaining the step, and four figures whose names are a section further down
+ * the page explain nothing. The units come out of the labels and go after the
+ * figures, which `labelled` above says why.
  *
  * A named answer prints the answer and not the parameter, because `증착 방식
  * 리프트오프` is the labelled value and `증착 방식 kind` is not.
@@ -2629,18 +2668,18 @@ export function describe(
  * One parameter as the walk below reads it, in the two forms the two lines
  * print.
  *
- * `detail` IS ABSENT ON EVERY ENTRY THE TWO LINES AGREE ABOUT, which is all but
- * one of them. A figure outside a stage is a bare number in both lines and
- * takes its unit from `labelled` when the name goes in front of it, so there is
- * nothing for a second string to hold. A stage's figures are already joined
- * into one value by the time either line sees them, so the units have to go on
- * before the join, and that is the entry this field exists for.
+ * `detail` IS ABSENT ON EVERY ENTRY THE TWO LINES AGREE ABOUT, and two kinds
+ * differ. A figure outside a stage carries its unit in `value` and is bare in
+ * `detail`, because `labelled` puts the unit on when the name goes in front. A
+ * stage's figures are already joined into one value by the time either line sees
+ * them, so `detail` is the join in which `sayFigure` has named the ones that
+ * share a unit, which the rail has no room for.
  */
 interface Written {
   readonly label: DictKey;
-  /** What the rail prints, which is value-only and unit-less for the reason `summarize` gives. */
+  /** What the rail prints: the figure and its unit with no name, for the reason `summarize` gives. */
   readonly value: string;
-  /** What a page with room prints, where it differs. Absent means `value` reads for both. */
+  /** What a page that prints names puts behind this one, where it differs. Absent means `value` reads for both. */
   readonly detail?: string;
   /**
    * The stages behind `detail`, one entry each, for the line that numbers them
@@ -2650,16 +2689,11 @@ interface Written {
   readonly stages?: readonly string[];
   /** Whether saying the value already names the parameter, so no caption goes in front of it. */
   readonly named: boolean;
+  /** Whether the answer is a yes or a no, which a line without names leaves out. */
+  readonly yesNo?: boolean;
 }
 
-/**
- * The exposure groups as one line, with the caller saying how a dose is
- * written.
- *
- * One walk for both forms, so the rail's bare figure and the described line's
- * figure-with-unit cannot come to disagree about which groups a step holds or
- * how its layers are joined.
- */
+/** The exposure groups as one line, with the caller saying how a dose is written. The rail and the described line print the same one. */
 function exposureLine(groups: readonly unknown[], sayDose: (dose: string) => string): string {
   return groups
     .map((group) => {
@@ -2695,9 +2729,7 @@ function exposureLine(groups: readonly unknown[], sayDose: (dose: string) => str
  * lands in a rail row's accessible name and every drive verb splits on commas.
  * One mark is `unbroken` so a letter never ends a line without its centre.
  */
-function alignMarksLine(
-  params: Record<string, unknown>,
-): { readonly value: string; readonly detail: string } | null {
+function alignMarksLine(params: Record<string, unknown>): string | null {
   const alignment = alignmentOf(params);
   if (alignment.kind === "plain") return null;
   const marks = MARKER_LETTERS.flatMap((letter) => {
@@ -2705,10 +2737,7 @@ function alignMarksLine(
     return at === undefined ? [] : [`${letter} ${at.xUm} ${at.yUm}`];
   });
   if (marks.length === 0) return null;
-  return {
-    value: marks.map(unbroken).join(FACT_SEPARATOR),
-    detail: marks.map((mark) => unbroken(withUnit(mark, "µm"))).join(FACT_SEPARATOR),
-  };
+  return marks.map((mark) => unbroken(withUnit(mark, "µm"))).join(FACT_SEPARATOR);
 }
 
 /**
@@ -2776,7 +2805,7 @@ function gdsLayerText(entry: unknown): string {
  * page's line cannot disagree about which parameters a step has written down or
  * what a spin stage reads as. The two differ only in whether each entry's name
  * is printed, and, for the one entry that holds figures of its own, in whether
- * those carry their units.
+ * two that share a unit are named.
  */
 function written(
   stepType: StepType,
@@ -2808,15 +2837,14 @@ function written(
            a row named `… · 240 1/0, 2/0` is a row nothing in the harness can
            click.
 
-           THE DOSE TAKES ITS UNIT IN THE DESCRIBED LINE, which is D158 reaching
+           THE DOSE TAKES ITS UNIT IN BOTH LINES, which is D158 reaching
            a list kind the row did not name. Found by opening the operator's
            holdings page, where `노광 도즈 240 1/0` sat two lines under a clean
            that now says `70 °C`, and µC/cm² is already declared on the dose
            box's own caption. The group's label carries no parenthesis, so
            nothing here says the unit twice. The layer is not a quantity and
            takes none. */
-        value: exposureLine(value, (dose) => dose),
-        detail: exposureLine(value, (dose) => figured(t("betaFlowFieldDoseUcCm2"), dose)),
+        value: exposureLine(value, (dose) => figured(t("betaFlowFieldDoseUcCm2"), dose)),
         named: false,
       });
       continue;
@@ -2864,13 +2892,13 @@ function written(
          this line lands in a rail row's accessible name and every drive verb
          splits a run of controls on commas.
 
-         WRITTEN TWICE OVER THE SAME WALK, once with the units and once without.
-         The two lines differ inside the value here rather than around it: a
-         stage's figures are joined into one string before either line sees it,
-         so a unit added afterwards would have nowhere to land. The rail stays
-         unit-less for the reason `summarize` gives, and the page with room gets
-         the units D158 measured missing. */
-      const stageList = (withUnits: boolean): readonly string[] =>
+         WRITTEN TWICE OVER THE SAME WALK, once with `sayFigure`'s names and once
+         without. The two lines differ inside the value here rather than around
+         it: a stage's figures are joined into one string before either line sees
+         it, so a unit or a name added afterwards would have nowhere to land. Both
+         carry the units D158 measured missing. Only the page with room names two
+         figures that share one, for the reason `summarize` gives. */
+      const stageList = (withNames: boolean): readonly string[] =>
         value
           .map((stage) => {
             const held = (stage ?? {}) as Readonly<Record<string, unknown>>;
@@ -2890,7 +2918,11 @@ function written(
               return [{ box, said: String(figure) }];
             });
             const figures = written.map(({ box, said }) =>
-              said === null ? t(box.label) : withUnits ? sayFigure(box, said, written, t) : said,
+              said === null
+                ? t(box.label)
+                : withNames
+                  ? sayFigure(box, said, written, t)
+                  : figured(t(box.label), said),
             );
             return [...named, ...figures].join(" ");
           });
@@ -2919,16 +2951,12 @@ function written(
        * the name its designer gave it, so a 파라미터 caption in front of the run
        * would be the line naming a name.
        *
-       * ONE STRING FOR BOTH LINES, SO THE RAIL KEEPS THE UNITS, and that is a
+       * ONE STRING FOR BOTH LINES, SO THE RAIL KEEPS THE NAMES, and that is a
        * departure from `summarize`'s own rule rather than an oversight of it.
-       * The rail is unit-less because every other unit on this surface lives in
-       * a field's caption, so a reader who needs one looks at the box or at the
-       * described line, which takes it off the label. This unit lives in the
-       * value: there is no caption anywhere that carries it, so dropping it
-       * leaves `온도 400` with nothing on the page that says degrees, and the
-       * figure stops meaning anything. D158's sentence is that in a fab tool a
-       * missing unit is not a matter of taste, and this is the one place on the
-       * rail where supplying it is the only way to say the figure at all.
+       * Every other name on this surface is a field's caption, so a reader who
+       * needs one looks at the box. These names are the designer's own and live
+       * in the value, and a quantity may have no unit at all, so `반복 횟수 3`
+       * without its name would be a bare 3 with nothing saying what it counts.
        */
       parts.push({ label: field.label, value: said, named: true });
       continue;
@@ -2936,7 +2964,7 @@ function written(
     if (field.kind === "alignMarks") {
       const said = alignMarksLine(params);
       if (said === null) continue;
-      parts.push({ label: field.label, value: said.value, detail: said.detail, named: false });
+      parts.push({ label: field.label, value: said, named: false });
       continue;
     }
     if (field.kind === "pick") {
@@ -2946,6 +2974,7 @@ function written(
           label: field.label,
           value: chosen.longForm === undefined ? t(chosen.label) : `${t(chosen.label)} (${chosen.longForm})`,
           named: false,
+          yesNo: asksYesNo(field.picks),
         });
       }
       continue;
@@ -2961,7 +2990,8 @@ function written(
       if (value === true) parts.push({ label: field.label, value: t(field.label), named: true });
       continue;
     }
-    parts.push({ label: field.label, value: String(value), named: false });
+    const said = String(value);
+    parts.push({ label: field.label, value: figured(t(field.label), said), detail: said, named: false });
   }
   return parts;
 }

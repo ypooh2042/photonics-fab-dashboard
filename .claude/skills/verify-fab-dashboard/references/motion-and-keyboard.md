@@ -71,7 +71,7 @@ supposed to cross. So this verb now takes the press-first run last as well, like
 the eight measuring verbs, and until it did, a region that exists only after a
 press could not be reached at all. Measured on chip 1's flow editor with `scope`
 of `.flow-detail`: without it every run reported the two destinations of whatever
-step a fresh load picks, and pressing `4 전자빔리소그래피 · 300` first gives six,
+step a fresh load picks, and pressing `4 전자빔리소그래피 · 300 µC/cm² · 일반 노광` first gives six,
 `슬롯 고르기` among them, which is the slot picker's own open control and the one
 D138 says no keyboard walk could reach.
 

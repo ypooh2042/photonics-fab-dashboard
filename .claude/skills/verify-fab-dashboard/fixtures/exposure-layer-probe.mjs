@@ -32,7 +32,7 @@
 //
 //   FAB_VERIFY_PORT=8099 FAB_VERIFY_PLAYWRIGHT=<playwright-core/index.js> \
 //     node .claude/skills/verify-fab-dashboard/fixtures/exposure-layer-probe.mjs \
-//       tick /chips/5 "2 전자빔리소그래피 · 300" "1/0,2/0,3/0" doseUcCm2=300
+//       tick /chips/5 "2 전자빔리소그래피 · 300 µC/cm² · 일반 노광" "1/0,2/0,3/0" doseUcCm2=300
 //
 // The layer keys are `layer/datatype`, which is the select's own option value.
 // The fifth argument is the step's one dose as `<box name>=<value>`, typed key

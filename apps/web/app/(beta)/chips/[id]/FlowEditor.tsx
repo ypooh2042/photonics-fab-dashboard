@@ -39,7 +39,7 @@ import { paramsAsRun } from "@/lib/beta/exposure-current";
 import { FACT_SEPARATOR, factRun, unbroken } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import { blocksOf, flowBands, labelsBand, movedBlockTo, type FlowBlock } from "@/lib/beta/flow-blocks";
-import { defaultedParams, summarize } from "@/lib/beta/flow-fields";
+import { defaultedParams, summarize, yesNoAnswers } from "@/lib/beta/flow-fields";
 import { offeredMeasurement } from "@/lib/beta/measured-fields";
 import { materialName, nameNestedChoice, type MaterialView } from "@/lib/beta/material-view";
 import { clampRail, railCeiling, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN } from "@/lib/beta/rail-width";
@@ -385,8 +385,12 @@ function railSummary(
     t,
     nameNestedChoice(step.nestedMaterials, lang, t),
   );
-  const parts = values === "" ? [...machine, ...materials] : [...machine, ...materials, values];
-  return parts.join(FACT_SEPARATOR);
+  const parts = [...machine, ...materials, values].filter((part) => part !== "");
+  // `summarize` leaves out a yes and a no, so a coat that records only those would
+  // be told it holds nothing. Off the stored bag, which `yesNoAnswers` says why.
+  return parts.length === 0
+    ? yesNoAnswers(step.stepType, step.plannedParams, t)
+    : parts.join(FACT_SEPARATOR);
 }
 
 /**
@@ -1631,7 +1635,10 @@ export default function FlowEditor({
                   onClick={() => pick(step)}
                 >
                   <span className="step-pos">{step.position}</span>
-                  <span className="step-line">
+                  {/* The tooltip is what the ellipsis cuts. On this span and not
+                      the button, where it would be read out after a name that
+                      already holds every word of it. */}
+                  <span className="step-line" title={summary === "" ? undefined : summary}>
                     <span className="step-name">{t(STEP_REGISTRY[step.stepType].label)}</span>
                     {/* HOW MANY BOXES THIS STEP IS STILL ASKING FOR, which is
                         the question the rail could not answer and the designer

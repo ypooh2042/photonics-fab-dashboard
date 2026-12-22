@@ -192,10 +192,10 @@ describe("a booked exposure's beam current is its slot's", () => {
   it("in the editor's rail, and the stored figure on the unbooked body and the self-run chip", async () => {
     const rows = await railOf(commissioned);
     expect(rows).toHaveLength(12);
-    expect(rows[1]).toContain("240 · 5 · 60");
-    expect(rows[4]).toContain("240 · 2 · 60");
-    expect(rows[7]).toContain("240 · 10 · 60");
-    expect((await railOf(selfRun))[0]).toContain("240 · 2 · 60");
+    expect(rows[1]).toContain("240 µC/cm² · 5 nA · 60 s");
+    expect(rows[4]).toContain("240 µC/cm² · 2 nA · 60 s");
+    expect(rows[7]).toContain("240 µC/cm² · 10 nA · 60 s");
+    expect((await railOf(selfRun))[0]).toContain("240 µC/cm² · 2 nA · 60 s");
   });
 
   it("without writing the slot's figure into the step", () => {

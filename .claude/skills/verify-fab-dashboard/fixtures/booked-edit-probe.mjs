@@ -26,7 +26,7 @@
 //
 //   FAB_VERIFY_PORT=8107 FAB_VERIFY_PLAYWRIGHT=<playwright-core/index.js> \
 //     node .claude/skills/verify-fab-dashboard/fixtures/booked-edit-probe.mjs \
-//       edits /chips/1 "4 전자빔리소그래피 · 300"
+//       edits /chips/1 "4 전자빔리소그래피 · 300 µC/cm² · 5 nA · 일반 노광"
 //
 // What the row holds is read separately with `control-fab sql`, deliberately: a
 // probe that checked its own write against its own memory would pass on a page

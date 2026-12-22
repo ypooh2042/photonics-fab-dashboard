@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "공정 편집: 왼쪽 스텝 목록의 숫자에 단위가 붙고, 무엇의 답인지 알 수 없던 예·아니오는 빠졌습니다. 줄이 길어 잘리면 마우스를 올려 전체를 볼 수 있습니다.",
+        en: "Flow editor: the figures in the step list on the left now carry their units, and a yes or no with no question beside it is gone. Point at a line that is cut off to read all of it.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "모든 페이지에서 제목 위의 빈 자리를 줄여 내용이 더 위에서 시작합니다.",
         en: "Every page starts higher up, with less empty space above its heading.",
       },

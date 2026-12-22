@@ -23,6 +23,7 @@ import {
   stageFacts,
   stageFieldsOf,
   summarize,
+  yesNoAnswers,
   widthOf,
   type ChoiceNamer,
   type RenderField,
@@ -447,9 +448,17 @@ describe("the parameter drawn beside a catalog's own box", () => {
 });
 
 /**
+ * U+00A0, which `labelled` and `figured` put between a figure and its unit so
+ * the two never land on different lines. D177. Written as an escape in these
+ * expectations, because the two spaces are indistinguishable in source and an
+ * assertion nobody can read is an assertion nobody maintains.
+ */
+const NB = "\u00a0";
+
+/**
  * The rail's one line per step. It has to fit nineteen of these on a screen, so
- * it carries values and not their names, and it has to stay readable for a step
- * nobody has filled in yet.
+ * it carries each figure with its unit and not with its name, and it has to stay
+ * readable for a step nobody has filled in yet.
  */
 describe("the one-line summary a rail row shows", () => {
   const t = (key: Parameters<typeof summarize>[2] extends (key: infer K) => string ? K : never) =>
@@ -476,11 +485,13 @@ describe("the one-line summary a rail row shows", () => {
         t,
         unresolved,
       ),
-    ).toBe(`90${FACT_SEPARATOR}110${FACT_SEPARATOR}60${FACT_SEPARATOR}45`);
+    ).toBe(
+      `90${NB}mJ/cm²${FACT_SEPARATOR}110${NB}°C${FACT_SEPARATOR}60${NB}s${FACT_SEPARATOR}45${NB}s`,
+    );
   });
 
   it("skips a field nobody filled in rather than leaving a gap for it", () => {
-    expect(summarize("chip_prep", { chipHeightMm: 8 }, t, unresolved)).toBe("8");
+    expect(summarize("chip_prep", { chipHeightMm: 8 }, t, unresolved)).toBe(`8${NB}mm`);
     // The parameter list is the second field a custom step has, so a step with
     // only its name is the gap. A stored `note`, which this type used to record,
     // contributes nothing because STORED_STEP_PARAMS no longer knows the key.
@@ -489,7 +500,7 @@ describe("the one-line summary a rail row shows", () => {
 
   /** An etch's whole line is its time, which is what the owner asked the step to be. */
   it("reads an etch as its one typed value", () => {
-    expect(summarize("etch", { durationS: 170 }, t, unresolved)).toBe("170");
+    expect(summarize("etch", { durationS: 170 }, t, unresolved)).toBe(`170${NB}s`);
   });
 
   /**
@@ -512,7 +523,9 @@ describe("the one-line summary a rail row shows", () => {
         t,
         (choice) => (choice.kind === "typed" ? choice.text : named(choice)),
       ),
-    ).toBe("프라임 3000 150 60 → 레지스트 5000 180 300");
+    ).toBe(
+      `프라임 3000${NB}rpm 150${NB}°C 60${NB}s → 레지스트 5000${NB}rpm 180${NB}°C 300${NB}nm`,
+    );
   });
 
   /**
@@ -542,10 +555,10 @@ describe("the one-line summary a rail row shows", () => {
       { metal: { kind: "typed" as const, text: "Au" }, rateAPerS: 5, powerW: 200 },
     ];
     expect(summarize("metal_deposition", { method: "ebeam", stages }, t, unresolved)).toBe(
-      `Evaporation (e-beam or thermal)${FACT_SEPARATOR}Ti 0.5 → Au 5`,
+      `Evaporation (e-beam or thermal)${FACT_SEPARATOR}Ti 0.5${NB}Å/s → Au 5${NB}Å/s`,
     );
     expect(summarize("metal_deposition", { method: "sputter", stages }, t, unresolved)).toBe(
-      `Sputter${FACT_SEPARATOR}Ti 150 → Au 200`,
+      `Sputter${FACT_SEPARATOR}Ti 150${NB}W → Au 200${NB}W`,
     );
     // Nobody has said which machine, so no figure has a box and the line says
     // the metals and nothing else rather than guessing one of the two.
@@ -584,7 +597,9 @@ describe("the one-line summary a rail row shows", () => {
         t,
         (choice) => (choice.kind === "typed" ? choice.text : "?"),
       ),
-    ).toBe("colloidal silica 100um pad 120 500 → colloidal silica 10um pad 60 0.3");
+    ).toBe(
+      `colloidal silica 100um pad 120${NB}s 500${NB}nm → colloidal silica 10um pad 60${NB}s 0.3${NB}nm`,
+    );
   });
 
   /**
@@ -602,7 +617,55 @@ describe("the one-line summary a rail row shows", () => {
         t,
         (choice) => (choice.kind === "typed" ? choice.text : "?"),
       ),
-    ).toBe("ceria ? 90");
+    ).toBe(`ceria ? 90${NB}s`);
+  });
+
+  /**
+   * Over every box that takes a number on every step type, in its own stage or
+   * out of one, so a box added without a unit in its caption fails here rather
+   * than printing a figure nobody can read. The one number the rail still prints
+   * bare is a custom step's own quantity with no unit, which carries a name.
+   */
+  it("leaves no figure on any step type without its unit", () => {
+    const takesNumber = (box: RenderField) => box.kind === "integer" || box.kind === "decimal";
+    const bare = STEP_TYPES.flatMap((stepType) => [
+      ...fieldsOf(stepType)
+        .filter(takesNumber)
+        .map((box) => [`${stepType}.${box.key}`, summarize(stepType, { [box.key]: 7 }, t, unresolved)]),
+      ...[null, ...DEPOSITION_METHODS].flatMap((method) =>
+        stageFieldsOf(stepType, method)
+          .filter(takesNumber)
+          .map((box) => [
+            `${stepType}.stages.${box.key}`,
+            summarize(stepType, { method, [RECIPE_STAGES_KEY]: [{ [box.key]: 7 }] }, t, unresolved),
+          ]),
+      ),
+    ]).filter(([, line]) => !new RegExp(`7${NB}\\S`).test(line));
+    expect(bare).toEqual([]);
+  });
+
+  /**
+   * `아니오 · 아니오` under a coat says two things were refused and not which, so a
+   * yes or a no needs its question beside it and the rail has no room for one.
+   * What the yes opens still prints.
+   */
+  it("leaves out a yes and a no, and keeps what a yes opened", () => {
+    expect(summarize("resist_coating", { dehydrationBake: "no", rfAshing: "no" }, t, unresolved)).toBe("");
+    expect(
+      summarize("resist_coating", { dehydrationBake: "yes", dehydrationBakeC: 180, rfAshing: "no" }, t, unresolved),
+    ).toBe(`180${NB}°C`);
+    expect(summarize("etch", { maskType: "resist", hardBake: "no", durationS: 170 }, t, unresolved)).toBe(
+      `${dictionary.betaFlowMaskTypeResist.en}${FACT_SEPARATOR}170${NB}s`,
+    );
+    expect(describeStep("resist_coating", { rfAshing: "no" }, t, unresolved)).toBe(`RF${NB}ashing No`);
+  });
+
+  it("says the yes and the no under their questions for a step that holds nothing else", () => {
+    expect(yesNoAnswers("resist_coating", { dehydrationBake: "no", rfAshing: "yes" }, t)).toBe(
+      `Dehydration${NB}bake No${FACT_SEPARATOR}RF${NB}ashing Yes`,
+    );
+    expect(yesNoAnswers("resist_coating", {}, t)).toBe("");
+    expect(yesNoAnswers("etch", { maskType: "resist" }, t)).toBe("");
   });
 
   it("survives a stored stage missing a number, because a draft may be half typed", () => {
@@ -620,14 +683,6 @@ describe("the one-line summary a rail row shows", () => {
  * that they stay the same walk: the same parameters, in the same order, reading
  * the same way, with the names printed.
  */
-/**
- * U+00A0, which `labelled` and `figured` put between a figure and its unit so
- * the two never land on different lines. D177. Written as an escape in these
- * expectations, because the two spaces are indistinguishable in source and an
- * assertion nobody can read is an assertion nobody maintains.
- */
-const NB = "\u00a0";
-
 describe("the described line a reference page shows", () => {
   const t = (key: Parameters<typeof summarize>[2] extends (key: infer K) => string ? K : never) =>
     dictionary[key].en;
@@ -760,19 +815,19 @@ describe("the described line a reference page shows", () => {
   });
 
   /**
-   * THE RAIL IS DELIBERATELY UNCHANGED BY ALL OF THE ABOVE, which is the half
-   * of D158 that is a non-change. `summarize` is value-only because nineteen
-   * rows share one 340px rail, and the detail pane beside it is where a number
-   * is labelled. The two lines now differ inside a stage as well as around it,
-   * so the pair is asserted on one input rather than left to two tests in
-   * different describes.
+   * THE RAIL TAKES THE UNITS AND NOT THE NAMES, inside a stage as well as around
+   * it. Nineteen rows share one 340px rail, so a name in front of each figure
+   * would leave the ellipsis nothing but the first of them, and a figure with no
+   * unit is one nobody can read (D218).
    */
-  it("leaves the rail's own line unit-less for the same stages", () => {
+  it("gives the same stages their units on the rail's own line", () => {
     const stages = [
       { cleaning_chemistry: { kind: "typed" as const, text: "Acetone" }, durationMin: 5, ultrasonic: true },
       { cleaning_chemistry: { kind: "typed" as const, text: "DI water" }, durationMin: 2 },
     ];
-    expect(summarize("cleaning", { stages }, t, unresolved)).toBe("Acetone 5 Ultrasonic → DI water 2");
+    expect(summarize("cleaning", { stages }, t, unresolved)).toBe(
+      `Acetone 5${NB}min Ultrasonic → DI water 2${NB}min`,
+    );
   });
 
   /**
@@ -798,9 +853,8 @@ describe("the described line a reference page shows", () => {
     expect(describeStep("ebeam_litho", { exposures }, t, unresolved)).toBe(
       `Exposure${NB}doses 240${NB}µC/cm²${NB}1/0${FACT_SEPARATOR}450${NB}µC/cm²${NB}2/0${NB}+${NB}99/0`,
     );
-    // The rail keeps the bare figure, which is the same split the stages take.
     expect(summarize("ebeam_litho", { exposures }, t, unresolved)).toBe(
-      `240${NB}1/0${FACT_SEPARATOR}450${NB}2/0${NB}+${NB}99/0`,
+      `240${NB}µC/cm²${NB}1/0${FACT_SEPARATOR}450${NB}µC/cm²${NB}2/0${NB}+${NB}99/0`,
     );
   });
 
@@ -1021,6 +1075,7 @@ describe("the described line a reference page shows", () => {
   });
 
   it("writes down exactly the parameters the summary does, for every step type", () => {
+    const entriesIn = (line: string) => (line === "" ? 0 : line.split(FACT_SEPARATOR).length);
     const filled = {
       chipWidthMm: 10,
       chipHeightMm: 8,
@@ -1073,8 +1128,10 @@ describe("the described line a reference page shows", () => {
       name: "anneal",
     };
     for (const stepType of STEP_TYPES) {
-      expect(describeStep(stepType, filled, t, unresolved).split(FACT_SEPARATOR), stepType).toHaveLength(
-        summarize(stepType, filled, t, unresolved).split(FACT_SEPARATOR).length,
+      // The rail leaves out the yes and no answers, which are the whole difference.
+      const rail = [summarize(stepType, filled, t, unresolved), yesNoAnswers(stepType, filled, t)];
+      expect(rail.reduce((sum, line) => sum + entriesIn(line), 0), stepType).toBe(
+        entriesIn(describeStep(stepType, filled, t, unresolved)),
       );
     }
   });
@@ -2142,20 +2199,14 @@ describe("the line a custom step's own parameters print", () => {
   });
 
   /**
-   * THE RAIL KEEPS THE UNITS HERE AND NOWHERE ELSE, which flow-fields.ts's own
-   * arm says why: every other unit on this surface lives in a field's caption,
-   * so the rail can drop it and a reader looks at the box. This one lives in the
-   * value, so dropping it leaves `유지 온도 400` with nothing anywhere on the page
-   * saying degrees.
+   * The rail prints a custom step's NAMES too, which it does for no other step:
+   * these are the designer's own words and no box on the page captions them.
    */
-  it("keeps the unit on the rail's own line, which no other figure does", () => {
+  it("keeps the name and the unit on the rail's own line", () => {
     const step = { name: "어닐링", quantities: [{ name: "유지 온도", value: 400, unit: "°C" }] };
     expect(summarize("custom", step, t, unresolved)).toBe(
       `어닐링${FACT_SEPARATOR}유지${NB}온도 400${NB}°C`,
     );
-    // The etch's seconds are the comparison: its caption carries `(s)` and the
-    // rail prints the figure bare.
-    expect(summarize("etch", { durationS: 170 }, t, unresolved)).toBe("170");
   });
 
   /** The prefix sits against the symbol, because `n` then `A` is `nA`. */
