@@ -237,6 +237,7 @@ export default function StepDetail({
   fixOf,
   onFix,
   exposurePosition,
+  bookingReads,
   onBeforeBooking,
   onBookingChanged,
   onEdit,
@@ -312,6 +313,8 @@ export default function StepDetail({
   onFix: (fix: BookingFix) => void;
   /** Where the exposure being booked stands now, or null for a step booked on its own. */
   exposurePosition: number | null;
+  /** The values that booking is judged by, for BookingPanel to compare. */
+  bookingReads: string;
   /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. Answers with the steps it could not save. */
   onBeforeBooking: () => Promise<readonly UnsavedStep[]>;
   onBookingChanged: () => void;
@@ -1748,6 +1751,7 @@ export default function StepDetail({
           fixOf={fixOf}
           onFix={onFix}
           exposurePosition={exposurePosition}
+          valuesRead={bookingReads}
           onBeforeSend={onBeforeBooking}
           onChanged={onBookingChanged}
         />

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BookingBlock } from "./booking-verdict";
-import { BODY_MADE_AT, flowStage, ko, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, refusal, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
 
-/** The verdict on screen is the one for the slot that is chosen. */
+/** The verdict on screen is the one for the slot that is chosen, at the values the boxes hold, or there is none. */
 
 await vi.hoisted(async () => {
   const { JSDOM } = await import("jsdom");
@@ -87,5 +87,85 @@ describe("the answer for a slot picked before the one now chosen", () => {
     expect(card().textContent).toContain(ko("betaBookChecking"));
     await stage.settle(() => land.get(2)?.());
     expect(offersCommit()).toBe(true);
+  });
+});
+
+describe("a verdict whose ground has gone", () => {
+  const exposureAt = (doseUcCm2: number): Staged => ({
+    ...BODY,
+    steps: BODY.steps.map((step) =>
+      step.id === EXPOSURE_ID
+        ? { ...step, plannedParams: { exposures: [{ doseUcCm2 }], alignment: "plain" } }
+        : step,
+    ),
+  });
+
+  it("goes once the dose it was read at is changed, and says to pick the slot again", async () => {
+    stage.show({ ...BODY, blocks: [{ kind: "thickness_missing" }] });
+    await stage.pickFirstSlot();
+    expect(card().querySelector(".book-block")).not.toBeNull();
+    await stage.type("doseUcCm21", "600");
+    expect(card().querySelector(".book-block")).toBeNull();
+    expect(card().textContent).toContain(ko("betaBookValuesChanged"));
+  });
+
+  it("stays through the save and the refresh of a value typed before the slot was picked", async () => {
+    stage.show(BODY);
+    await stage.type("doseUcCm21", "600");
+    await stage.pickFirstSlot();
+    expect(stage.posts().map((post) => post.type)).toEqual(["set_step", "preflight"]);
+    expect(offersCommit()).toBe(true);
+    stage.show(exposureAt(600));
+    expect(offersCommit()).toBe(true);
+  });
+
+  it("goes when a refresh brings a dose another page saved", async () => {
+    stage.show(BODY);
+    await stage.pickFirstSlot();
+    stage.show(exposureAt(600));
+    expect(offersCommit()).toBe(false);
+  });
+
+  it("stays when only the memo changes, which no booking reads", async () => {
+    stage.show(BODY);
+    await stage.pickFirstSlot();
+    await stage.type("stepNote", "천천히");
+    expect(offersCommit()).toBe(true);
+  });
+
+  it("goes when a refresh no longer offers the slot", async () => {
+    stage.show(BODY);
+    await stage.pickFirstSlot();
+    stage.show({ ...BODY, slots: [] });
+    expect(offersCommit()).toBe(false);
+    expect(card().textContent).not.toContain(ko("betaBookClear"));
+    expect(card().textContent).not.toContain(ko("betaBookValuesChanged"));
+  });
+
+  it("goes when the server refuses the booking it cleared", async () => {
+    stage.show(BODY);
+    await stage.pickFirstSlot();
+    stage.answerWith((body) => (body.type === "book" ? refusal("stale_state") : null));
+    await stage.press(ko("betaBookCommit"));
+    expect(offersCommit()).toBe(false);
+    expect(card().textContent).toContain(ko("betaErrStaleState"));
+  });
+});
+
+describe("the marker for an unsaved edit", () => {
+  it("clears when the row says the same with the keys of a dose in another order", async () => {
+    const layers = [{ layer: 1, datatype: 0 }];
+    const withDose = (dose: Record<string, unknown>): Staged => ({
+      ...BODY,
+      steps: BODY.steps.map((step) =>
+        step.id === EXPOSURE_ID ? { ...step, plannedParams: { exposures: [dose], alignment: "plain" } } : step,
+      ),
+    });
+    const marker = () => stage.page().querySelector(".flow-rail")?.textContent;
+    stage.show(withDose({ layers, doseUcCm2: 300 }));
+    await stage.type("doseUcCm21", "600");
+    expect(marker()).toContain(ko("betaFlowUnsaved"));
+    stage.show(withDose({ doseUcCm2: 600, layers }));
+    expect(marker()).not.toContain(ko("betaFlowUnsaved"));
   });
 });

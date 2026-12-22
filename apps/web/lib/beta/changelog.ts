@@ -80,8 +80,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         date: "2026-12-23",
-        ko: "슬롯에 예약: 저장되지 않은 값이 칸에 남아 있으면 이전 값으로 예약하지 않고 어느 스텝인지 알려 줍니다. 예약 중에 다른 값을 고쳐도 계획한 빔 전류는 바뀌지 않습니다.",
-        en: "Book into a slot: when a box holds a value that is not saved, the booking no longer goes ahead on the old one, and the page names the step. Editing a booked exposure leaves its planned beam current as it was.",
+        ko: "슬롯에 예약: 저장되지 않은 값이 칸에 남아 있으면 이전 값으로 예약하지 않고 어느 스텝인지 알려 줍니다. 슬롯을 확인한 뒤 값이 바뀌거나 슬롯이 닫히면 앞의 확인 결과는 사라집니다. 예약 중에 다른 값을 고쳐도 계획한 빔 전류는 바뀌지 않습니다.",
+        en: "Book into a slot: when a box holds a value that is not saved, the booking no longer goes ahead on the old one, and the page names the step. The result of a check goes away once a value changes or the slot closes. Editing a booked exposure leaves its planned beam current as it was.",
       },
       // Booking, the button that adds a missing prep
       {

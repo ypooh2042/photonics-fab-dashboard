@@ -3177,6 +3177,11 @@ export const dictionary = {
     ko: "노광 앞에 칩 준비 스텝이 없어 기판 두께를 알 수 없습니다.",
     en: "There is no chip prep step before the exposure, so the substrate thickness is unknown.",
   },
+  // In place of a verdict, once a value it was read at has changed.
+  betaBookValuesChanged: {
+    ko: "슬롯을 확인한 뒤 값이 바뀌었습니다. 슬롯을 다시 고르면 바뀐 값으로 확인합니다.",
+    en: "A value changed after the slot was checked. Pick the slot again to check it with the new value.",
+  },
   // The last value typed is not on the row a booking is priced from. The step's
   // number and name follow on the next line.
   betaBookUnsavedHeld: {

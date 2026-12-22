@@ -250,6 +250,17 @@ export interface ChipView {
   readonly completionReview: CompletionReview;
 }
 
+/** A value with the keys of every object in it in one order, however deep, because the row is written in the schema's order and a box in the order it was typed. */
+function ordered(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, held]) => [key, ordered(held)]),
+  );
+}
+
 /**
  * Two drafts compared field by field, with the keys ordered, so that a draft
  * holding the same values as the stored step reads as clean however the browser
@@ -257,20 +268,11 @@ export interface ChipView {
  * somebody has to clear, and a save that lands cannot leave a stale marker.
  */
 function canonical(draft: Draft): string {
-  const ordered = Object.keys(draft.params)
-    .sort()
-    .map((key) => [key, draft.params[key]] as const);
-  const materials = Object.keys(draft.materials)
-    .sort()
-    .map((key) => [key, draft.materials[key]] as const);
-  const actual = Object.keys(draft.actual)
-    .sort()
-    .map((key) => [key, draft.actual[key]] as const);
   return JSON.stringify([
     draft.note.trim(),
-    ordered,
-    materials,
-    actual,
+    ordered(draft.params),
+    ordered(draft.materials),
+    ordered(draft.actual),
     draft.equipmentId,
     draft.measuredEquipmentId,
   ]);
@@ -1061,6 +1063,20 @@ export default function FlowEditor({
     return (
       edit !== undefined &&
       canonical(edit.wire) !== canonical(draftOf(step, steps, offeredResists))
+    );
+  }
+
+  /**
+   * What a booking of this body is judged by, as the boxes hold it. No memo and
+   * no machine, which it does not read, and every default filled in, because the
+   * first save of a step writes its defaults and saving a memo changes no answer.
+   */
+  function bookingReadsOf(members: readonly StepView[]): string {
+    return JSON.stringify(
+      readByBooking(steps, members).map((step) => {
+        const { params, materials } = edits[step.id]?.wire ?? draftOf(step, steps, offeredResists);
+        return [step.id, ordered(defaultedParams(step.stepType, params)), ordered(materials)];
+      }),
     );
   }
 
@@ -2221,6 +2237,7 @@ export default function FlowEditor({
               }
               onFix={goFix}
               exposurePosition={exposureIn(selectedBlock?.members ?? [])?.position ?? null}
+              bookingReads={bookingReadsOf(selectedBlock?.members ?? [])}
               // A booking prices its minutes off the values on the row, so the
               // waiting keystroke goes first and one that could not go is
               // answered with. Without this a designer who types a dose and

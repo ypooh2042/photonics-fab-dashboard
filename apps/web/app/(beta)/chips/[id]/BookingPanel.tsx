@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/lib/beta/booking-fix";
 import type { BookedWindow } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
+import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { EXPOSURE_KIND_RULES } from "@/lib/beta/exposure-alignment";
 import { FACT_SEPARATOR, unbroken, withUnit } from "@/lib/beta/fact-run";
 import { squareMillimetres } from "@/lib/beta/layout-extent";
@@ -114,6 +115,7 @@ export default function BookingPanel({
   fixOf,
   onFix,
   exposurePosition,
+  valuesRead,
   onBeforeSend,
   onChanged,
 }: {
@@ -136,6 +138,8 @@ export default function BookingPanel({
   onFix: (fix: BookingFix) => void;
   /** Where the exposure this books stands now, or null for a standalone step. */
   exposurePosition: number | null;
+  /** The values this booking is judged by, as the boxes hold them, in one string to compare. */
+  valuesRead: string;
   /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. Answers with the steps this booking reads whose edits did not save. */
   onBeforeSend: () => Promise<readonly UnsavedStep[]>;
   onChanged: () => void;
@@ -154,6 +158,19 @@ export default function BookingPanel({
   const [failure, setFailure] = useState<PostFailure | null>(null);
   /** What stopped the last question from being asked: steps whose boxes and rows disagree. */
   const [unsaved, setUnsaved] = useState<readonly UnsavedStep[]>([]);
+  /**
+   * The values the answer on screen was read at, whether it is a verdict or the
+   * steps that stopped one. Once the boxes hold others the answer is withdrawn
+   * and the designer is told to pick again: a missing dose went on being
+   * reported after it was typed and saved. Compared with the boxes and not with
+   * the rows, so the refresh that follows a save does not withdraw the verdict
+   * that save was made for.
+   */
+  const [judgedAt, setJudgedAt] = useState<string | null>(null);
+  const valuesRef = useRef(valuesRead);
+  useEffect(() => {
+    valuesRef.current = valuesRead;
+  }, [valuesRead]);
   /** Which question is the last one asked. An answer to any before it is dropped, because the slot it is about is no longer the chosen one. */
   const askedRef = useRef(0);
   /** Whether a booking or a cancellation is out, from its press on, for the reason the editor's own sendingRef gives. */
@@ -185,6 +202,9 @@ export default function BookingPanel({
    * two expressions answering it.
    */
   const chosenLabel = chosenSlotLabel(offered, chosen, t, lang);
+  /** An answer about a slot that has left the list, or about other values, is not an answer to what is on screen. */
+  const answered = chosenLabel !== null && (preflight !== null || unsaved.length > 0);
+  const standing = answered && judgedAt === valuesRead;
 
   /**
    * A question or a commit, neither of which is sent while the boxes and the row
@@ -200,6 +220,7 @@ export default function BookingPanel({
   async function sendSaved(body: Record<string, unknown>, wanted: () => boolean) {
     const stopped = await onBeforeSend();
     if (!wanted()) return null;
+    setJudgedAt(valuesRef.current);
     setUnsaved(stopped);
     if (stopped.length === 0) return send(body, wanted);
     setFailure(null);
@@ -213,6 +234,9 @@ export default function BookingPanel({
     if (!wanted()) return null;
     if (!result.ok) {
       setFailure(result.failure);
+      // A refusal overrules the verdict that let it be asked. A request that
+      // was lost says nothing about it, and the same press can be tried again.
+      if (result.failure.key !== ACCOUNT_ERROR_KEYS.internal) setPreflight(null);
       return null;
     }
     return result.data;
@@ -512,7 +536,8 @@ export default function BookingPanel({
       )}
 
       {checking ? <p className="step-sum">{t("betaBookChecking")}</p> : null}
-      {unsaved.map((step) => (
+      {answered && !standing ? <p className="notice">{t("betaBookValuesChanged")}</p> : null}
+      {(standing ? unsaved : []).map((step) => (
         <div key={step.id} className="notice notice-error book-block">
           <p>{t(UNSAVED_KEYS[step.why])}</p>
           <p className="book-figures">
@@ -522,7 +547,7 @@ export default function BookingPanel({
           </p>
         </div>
       ))}
-      {preflight ? (
+      {standing && preflight ? (
         <Verdict
           preflight={preflight}
           t={t}
