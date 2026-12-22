@@ -46,6 +46,12 @@ export const RELEASES: readonly Release[] = [
       // Sign-in
       // Home
       // Slot calendar
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 슬롯 달력에서 슬롯 이름에 옅은 파란 배경을 넣고 휴대폰에서는 막대를 채웠습니다.",
+        en: "The slot calendar highlights slot names in pale blue and shows solid bars on phones.",
+      },
       // Flow editor
       {
         kind: "changed",

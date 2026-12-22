@@ -102,7 +102,7 @@ export default async function BetaSlotsPage({
             page the owner had three headings taken off. Only for a grant
             holder, because the page it leads to answers notFound for everybody
             else and the save there needs the grant. */}
-        <p className="meta">
+        <p className="meta slot-guide">
           {t("betaSlotsIntroBefore")}
           <Link className="text-link" href="/slots/notices">
             {t("betaSlotsIntroLink")}

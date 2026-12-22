@@ -231,7 +231,7 @@ export default function SlotDayPanel({
            `열린 공정 슬롯이 없습니다` below is the whole of what an empty day has
            to say to a designer. */
         slots.length === 0 ? null : (
-          <p className="notice">
+          <p className="notice slot-guide">
             {t("betaSlotsBookFromChipBefore")}
             <Link className="text-link" href="/chips">
               {t("betaSlotsBookFromChipLink")}

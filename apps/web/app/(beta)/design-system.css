@@ -5822,7 +5822,8 @@
    this surface's captures most often skip. */
 .beta-root .slot-day-number {
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: start;
   justify-self: start;
   width: 26px;
   height: 26px;
@@ -5853,6 +5854,7 @@
    fact rather than a control. The ring is the token every other control's
    boundary on this surface uses, so it reads at the 3:1 the hairline cannot. */
 .beta-root .slot-day[aria-current="date"] .slot-day-number {
+  justify-items: center;
   border-color: var(--color-control-border);
   color: var(--color-body);
 }
@@ -5860,22 +5862,19 @@
 /* One slot, as the month writes it. `일반 유저는 캘린더에 적힌 공정 슬롯을
    클릭하면`, so the slots are written on the grid and not dotted on it.
 
-   An outlined chip at fine print. It ellipsizes, which is the rail's own
+   A tinted chip at fine print. It ellipsizes, which is the rail's own
    device for a name in a narrow column: the whole of what a slot says is one
    press away in the panel, and a cell that wrapped would push its own week
    taller than the five beside it. */
 .beta-root .slot-day-mark {
-  /* AS WIDE AS WHAT IT SAYS, which is the whole of what makes it a chip.
-     Stretched to the cell it is a 1px rounded box with grey text in it at the
-     full width of a column, which on this surface is the shape of a form field:
-     looked at on screen, `CVD` in a 260px box read as an empty text input with
-     a placeholder in it rather than as a slot on the 26th. */
+  /* Keep the tint as wide as its label so it cannot read as a selected day. */
   justify-self: start;
   max-inline-size: 100%;
   overflow: hidden;
-  border: 1px solid var(--color-hairline);
+  border: 1px solid transparent;
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
   border-radius: var(--rounded-xs);
-  padding: 0 var(--space-xxs);
+  padding: 2px var(--space-xxs);
   /* D56. THE MARK IS WHAT THE DESIGNER IS HUNTING AND THE WEEKDAY NAME IS WHAT
      THEY SKIM PAST, and the two were `400 12px/12px` at one tracking in one
      ink, identical in every channel a reader has at this size. The separator is
@@ -5884,9 +5883,7 @@
      enough that ink alone would have separated them; D125's row says 3 and is
      wrong. Weight leads because at 12px it is read faster, not because the
      other channel was unavailable.
-     SAME SIZE, which keeps this under the day number above it and keeps the
-     cell's own height where it was: 12px of mark and 17px of number against a
-     `--size-day-cell` sized for two marks under one number. A 14px mark was the
+     Keep the text below the day number in rank. A 14px mark was the
      other way and it clips in the 480-to-833 band, where a column is about
      65px and `e-beam 노광` already runs to 77 at 12. */
   color: var(--color-body);
@@ -6110,7 +6107,8 @@
        left at `start` the rule measured its own two borders and drew 2px. */
     justify-self: stretch;
     height: 4px;
-    border-color: var(--color-control-border);
+    background-color: var(--on-surface-muted);
+    border-color: var(--on-surface-muted);
     border-radius: var(--rounded-pill);
     padding: 0;
     color: transparent;
@@ -8600,7 +8598,7 @@
    1.4.1 asks of a colour-only cue, and the underline is what answers it. The
    two containers want the same two declarations, so they share one rule rather
    than the surface gaining a sixth workaround. */
-.beta-root :is(.step-desc, .step-sum) a.text-link {
+.beta-root :is(.step-desc, .step-sum, .slot-guide) a.text-link {
   font: inherit;
   letter-spacing: inherit;
   text-decoration: underline;
