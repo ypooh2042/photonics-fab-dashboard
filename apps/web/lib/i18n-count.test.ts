@@ -9,7 +9,6 @@ import { countPhrase, dictionary, type CountedKey } from "./i18n";
 
 const KOREAN_BEFORE: Readonly<Record<CountedKey, string>> = {
   betaFlowOwedBoxes: "1 칸 미입력",
-  betaFlowOwedBoxesCount: "1 아직 비어 있는 칸",
   betaFlowRecipeWillMake: "1 스텝",
   betaFlowRecipeWillBody: "1 의뢰 묶음",
   betaChipsSteps: "1 스텝",

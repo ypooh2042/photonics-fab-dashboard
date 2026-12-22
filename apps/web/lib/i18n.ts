@@ -3466,9 +3466,6 @@ export const dictionary = {
   // other names, both off `owedBoxesOf`, and a reader who finds one finds the
   // other beside it.
   betaFlowOwedBoxesLead: { ko: "아직 비어 있는 칸", en: "Boxes still empty" },
-  // The holding page's badge, which puts the lead's Korean after a figure. Its
-  // own key because the English after a figure is lower case and inflects.
-  betaFlowOwedBoxesCount: { ko: "아직 비어 있는 칸", en: "boxes still empty", enOne: "box still empty" },
 
   // Unit 93
   //

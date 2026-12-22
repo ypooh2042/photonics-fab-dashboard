@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "의뢰 상세에서 공정 플로우를 더 가까이 배치하고 미입력 칸 수를 편집기와 같은 말로 표시합니다.",
+        en: "Request details now show the flow closer to the booking and use the same missing field count as the editor.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "넓은 화면에서는 내 공정의 진행 점이 공정 이름과 같은 줄 오른쪽에 보입니다.",
         en: "On wide screens, progress dots appear to the right of each flow name.",
       },

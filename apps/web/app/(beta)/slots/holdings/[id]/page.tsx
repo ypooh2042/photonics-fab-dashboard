@@ -178,8 +178,8 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <section className={`product-tile-light ${frameClass("tool")}`}>
-        <Link className="text-link" href="/slots">
+      <section data-held-section className={`product-tile-light ${frameClass("tool")}`}>
+        <Link className="text-link text-link-back" href="/slots">
           <ChevronLeftIcon />
           {t("betaHeldBack")}
         </Link>
@@ -307,7 +307,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
           question, the 담당자 or the opener, which reads neither the grant nor
           whether a timetable placed the slot. */}
       {held.slot.canDefer ? (
-        <section className={`product-tile-light ${frameClass("tool")}`}>
+        <section data-held-section className={`product-tile-light ${frameClass("tool")}`}>
           <h2 className="tagline">{t("betaHeldDeferHeading")}</h2>
           <p className="notice">{t("betaHeldDeferScope")}</p>
           {/* Named for the run and not the chip, because the run is what the
@@ -322,7 +322,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
         </section>
       ) : null}
 
-      <section className={`product-tile-light ${frameClass("tool")}`}>
+      <section data-held-section className={`product-tile-light ${frameClass("tool")}`}>
         <h2 className="tagline">{t("betaHeldFlowHeading")}</h2>
         <div className={RECORD_LIST}>
           {held.flow.steps.map((step) => {
@@ -372,7 +372,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
                     <>
                       {" "}
                       <span className="mode-badge">
-                        {countPhrase(owed.length, "betaFlowOwedBoxesCount", lang)}
+                        {countPhrase(owed.length, "betaFlowOwedBoxes", lang)}
                       </span>
                     </>
                   )}

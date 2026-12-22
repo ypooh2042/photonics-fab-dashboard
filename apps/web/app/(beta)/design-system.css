@@ -6107,6 +6107,15 @@
   }
 }
 
+/* The booking facts, optional deferral and flow share one reading order. */
+.beta-root main > [data-held-section]:has(+ [data-held-section]) {
+  padding-block-end: var(--space-lg);
+}
+
+.beta-root [data-held-section] + [data-held-section] {
+  padding-block-start: 0;
+}
+
 /* The way back out of one process type, which was the destination's name on
    its own and read as a link to somewhere rather than a step back.
    "← 공정 정보" 로 확실하게 뒤로 돌아가는 버튼이라는 느낌을 주면 좋을 듯.
