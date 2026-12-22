@@ -13,9 +13,12 @@ import {
   thicknessFacts,
 } from "@/lib/beta/booking-verdict";
 import {
+  BOOKING_DEAD_END_KEYS,
   BOOKING_FIX_KEYS,
+  isDeadEnd,
   UNSAVED_KEYS,
   type BookingFix,
+  type BookingWayOn,
   type UnsavedStep,
 } from "@/lib/beta/booking-fix";
 import type { BookedWindow } from "@/lib/beta/bookings";
@@ -128,7 +131,7 @@ export default function BookingPanel({
   booking: BookingView | null;
   busy: boolean;
   /** Where a refusal is put right, worked out by the editor because only it can see the whole flow. */
-  fixOf: (block: BookingBlock) => BookingFix | null;
+  fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
   /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. Answers with the steps this booking reads whose edits did not save. */
   onBeforeSend: () => Promise<readonly UnsavedStep[]>;
@@ -551,7 +554,7 @@ export function Verdict({
   t: (key: DictKey) => string;
   lang: Lang;
   busy: boolean;
-  fixOf: (block: BookingBlock) => BookingFix | null;
+  fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
   commit: ReactNode;
 }) {
@@ -668,15 +671,18 @@ function Block({
   t,
 }: {
   block: BookingBlock;
-  /** The one place this refusal is put right, or null where there is no single one. */
-  fix: BookingFix | null;
+  /** The one place this refusal is put right or why it cannot be from here, or null where there is no single one. */
+  fix: BookingWayOn | null;
   busy: boolean;
   onFix: (fix: BookingFix) => void;
   t: (key: DictKey) => string;
 }) {
+  const deadEnd = fix !== null && isDeadEnd(fix) ? fix : null;
+  const noPrep = fix?.kind === "add_prep" || deadEnd !== null;
   return (
     <div className="notice notice-error book-block">
-      <p>{t(fix?.kind === "add_prep" ? "betaBookBlockThicknessNoPrep" : BOOKING_BLOCK_KEYS[block.kind])}</p>
+      <p>{t(noPrep ? "betaBookBlockThicknessNoPrep" : BOOKING_BLOCK_KEYS[block.kind])}</p>
+      {deadEnd === null ? null : <p>{t(BOOKING_DEAD_END_KEYS[deadEnd.kind])}</p>}
       {block.kind === "over_capacity" ? (
         <p className="book-figures">
           {t("betaBookNeeds")} {withUnit(String(block.reservedMinutes), t("betaSlotsMinutes"))}
@@ -716,7 +722,7 @@ function Block({
           {t("betaBookMeasured")} {block.stepIs}
         </p>
       ) : null}
-      {fix === null ? null : (
+      {fix === null || isDeadEnd(fix) ? null : (
         <div className="record-actions">
           <button
             type="button"

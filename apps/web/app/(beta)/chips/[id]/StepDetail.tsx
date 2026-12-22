@@ -89,7 +89,7 @@ import EquipmentField from "./EquipmentField";
 import MeasuringEquipmentField from "./MeasuringEquipmentField";
 import StepParamFields from "../../StepParamFields";
 import AlignMarksField, { marksDraftOf, type MarksDraft } from "./AlignMarksField";
-import type { BookingFix, UnsavedStep } from "@/lib/beta/booking-fix";
+import type { BookingFix, BookingWayOn, UnsavedStep } from "@/lib/beta/booking-fix";
 import type { BookingBlock } from "@/lib/beta/booking-verdict";
 import BookingPanel from "./BookingPanel";
 import type { BookableSlotView } from "./SlotPickerDialog";
@@ -307,7 +307,7 @@ export default function StepDetail({
   /** The layout this chip names, which the booking panel's verdict was read against. */
   layoutId: number | null;
   /** Where a refused booking is put right, and the way there. */
-  fixOf: (block: BookingBlock) => BookingFix | null;
+  fixOf: (block: BookingBlock) => BookingWayOn | null;
   onFix: (fix: BookingFix) => void;
   /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. Answers with the steps it could not save. */
   onBeforeBooking: () => Promise<readonly UnsavedStep[]>;

@@ -1232,7 +1232,7 @@ export default function FlowEditor({
   /**
    * Goes to where a refused booking is put right.
    *
-   * A prep step goes in at the FRONT of the flow and not after the open block,
+   * A prep step goes in where booking-fix.ts says and not after the open block,
    * which is where the tray would put it: the gate reads the thickness off a
    * prep before the exposure, so one added behind it would leave the same
    * refusal standing.
@@ -1243,7 +1243,7 @@ export default function FlowEditor({
       return;
     }
     if (fix.kind === "add_prep") {
-      void addAt({ type: "add_step", chipId: chip.id, stepType: "chip_prep", atPosition: 1 });
+      void addAt({ type: "add_step", chipId: chip.id, stepType: "chip_prep", atPosition: fix.atPosition });
       return;
     }
     const target = steps.find((step) => step.id === fix.stepId);

@@ -36,7 +36,7 @@ describe("the way on from a refused booking", () => {
     expect(stage.posts().map((post) => post.type)).toEqual(["preflight"]);
   });
 
-  it("adds the missing prep step in front of the flow, where the exposure reads it", async () => {
+  it("adds the missing prep step at the front of a flow nothing is done on", async () => {
     stage.show({ ...commissionAfter("cleaning"), blocks: [{ kind: "thickness_missing" }] });
     await stage.pickFirstSlot();
     expect(stage.page().querySelector(".book-block")?.textContent).toContain(
@@ -49,6 +49,18 @@ describe("the way on from a refused booking", () => {
       stepType: "chip_prep",
       atPosition: 1,
     });
+  });
+
+  it("adds it behind the steps already done, so the flow stays as far along as it was", async () => {
+    const staged = commissionAfter("cleaning", "cvd");
+    stage.show({
+      ...staged,
+      steps: staged.steps.map((step) => ({ ...step, done: step.position === 1 })),
+      blocks: [{ kind: "thickness_missing" }],
+    });
+    await stage.pickFirstSlot();
+    await stage.press(ko("betaBookFixAddPrep"));
+    expect(stage.posts().at(-1)).toMatchObject({ type: "add_step", stepType: "chip_prep", atPosition: 2 });
   });
 
   it("opens the layout list for a chip that has none", async () => {

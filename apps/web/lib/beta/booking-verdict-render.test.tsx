@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Verdict } from "@/app/(beta)/chips/[id]/BookingPanel";
 import { translate, type DictKey } from "@/lib/i18n";
-import type { BookingFix } from "./booking-fix";
+import type { BookingWayOn } from "./booking-fix";
 import type { BookingBlockKind, BookingPreflight } from "./booking-verdict";
 
 /** What a verdict says about its own warnings: `그래도 예약은 접수됩니다` is true only while nothing refuses the booking. */
@@ -14,7 +14,7 @@ const t = (key: DictKey) => translate(key, "ko");
 function said(
   blocks: BookingPreflight["blocks"],
   warnings: BookingPreflight["warnings"],
-  fixes: Partial<Record<BookingBlockKind, BookingFix>> = {},
+  fixes: Partial<Record<BookingBlockKind, BookingWayOn>> = {},
 ): string {
   const preflight: BookingPreflight = {
     slotId: 1,
@@ -68,10 +68,17 @@ describe("a refusal with a place to put it right", () => {
   });
 
   it("says there is no prep step rather than sending the reader to one, and offers to add it", () => {
-    const html = said(NO_THICKNESS, [], { thickness_missing: { kind: "add_prep" } });
+    const html = said(NO_THICKNESS, [], { thickness_missing: { kind: "add_prep", atPosition: 1 } });
     expect(html).toContain(NO_PREP);
     expect(html).not.toContain(FILL_IT_IN);
     expect(html).toContain(`>${translate("betaBookFixAddPrep", "ko")}</button>`);
+  });
+
+  it("says why no prep step can be added, with no button to press", () => {
+    const html = said(NO_THICKNESS, [], { thickness_missing: { kind: "prep_behind_done" } });
+    expect(html).toContain(NO_PREP);
+    expect(html).toContain(translate("betaBookPrepBehindDone", "ko"));
+    expect(html).not.toContain("<button");
   });
 
   it("draws no button where there is no single place to go", () => {

@@ -1,4 +1,6 @@
 import type { BookingBlock } from "./booking-verdict";
+import { blocksOf } from "./flow-blocks";
+import { progressOf } from "./flow-progress";
 import type { StepType } from "./step-registry";
 import type { DictKey } from "@/lib/i18n";
 
@@ -13,8 +15,22 @@ import type { DictKey } from "@/lib/i18n";
 export type BookingFix =
   | { readonly kind: "open_prep"; readonly stepId: number }
   | { readonly kind: "open_exposure"; readonly stepId: number }
-  | { readonly kind: "add_prep" }
+  /** A block position, which is what add_step takes. */
+  | { readonly kind: "add_prep"; readonly atPosition: number }
   | { readonly kind: "choose_layout" };
+
+/** Why the one thing that would put a refusal right cannot be done from here, which is said in place of a button. */
+export type BookingDeadEnd = { readonly kind: "prep_behind_done" };
+
+export type BookingWayOn = BookingFix | BookingDeadEnd;
+
+export const BOOKING_DEAD_END_KEYS: Readonly<Record<BookingDeadEnd["kind"], DictKey>> = {
+  prep_behind_done: "betaBookPrepBehindDone",
+};
+
+export function isDeadEnd(way: BookingWayOn): way is BookingDeadEnd {
+  return way.kind in BOOKING_DEAD_END_KEYS;
+}
 
 /** What each fix's button says. */
 export const BOOKING_FIX_KEYS: Readonly<Record<BookingFix["kind"], DictKey>> = {
@@ -29,11 +45,33 @@ export interface FixStep {
   readonly id: number;
   readonly position: number;
   readonly stepType: StepType;
+  readonly commissionId: number | null;
+  readonly done: boolean;
 }
 
 /** The prep step whose substrate thickness an exposure at `position` is read with, which substrate-thickness-read.ts reads too. */
 export function prepBefore<S extends FixStep>(flow: readonly S[], position: number): S | null {
   return flow.findLast((step) => step.stepType === "chip_prep" && step.position < position) ?? null;
+}
+
+/**
+ * Where a prep step the flow lacks goes in, so that the exposure of `body` is
+ * read with it and nothing already done is undone.
+ *
+ * BEHIND WHAT IS DONE. A new step is not done, and a flow's progress is the run
+ * of done steps from the front, so one put before a finished step set the flow
+ * back to there, and the next step marked done cleared the marks behind it. With
+ * nothing done that is the front of the flow.
+ *
+ * Before the body as well, because a prep behind the exposure is not read. Where
+ * a step of the body is done already the two leave no place, and nothing is added.
+ */
+function placeForPrep(flow: readonly FixStep[], body: readonly FixStep[]): BookingWayOn {
+  const blocks = blocksOf(flow);
+  const { doneThrough } = progressOf(flow);
+  const begun = blocks.filter((block) => block.members.some((step) => step.position <= doneThrough)).length;
+  const bodyAt = blocks.findIndex((block) => block.members.some((step) => step.id === body[0]?.id));
+  return begun > bodyAt ? { kind: "prep_behind_done" } : { kind: "add_prep", atPosition: begun + 1 };
 }
 
 /** A step whose boxes say something its row does not, and why it was not saved. */
@@ -75,7 +113,7 @@ export function bookingFixOf(
     readonly body: readonly FixStep[];
     readonly openStepId: number | null;
   },
-): BookingFix | null {
+): BookingWayOn | null {
   switch (block.kind) {
     case "layout_missing":
       return { kind: "choose_layout" };
@@ -83,7 +121,7 @@ export function bookingFixOf(
       const exposure = body.find((step) => step.stepType === "ebeam_litho");
       if (exposure === undefined) return null;
       const prep = prepBefore(flow, exposure.position);
-      return prep === null ? { kind: "add_prep" } : { kind: "open_prep", stepId: prep.id };
+      return prep === null ? placeForPrep(flow, body) : { kind: "open_prep", stepId: prep.id };
     }
     case "dose_missing":
     case "no_exposed_layer": {

@@ -2,8 +2,27 @@ import { describe, expect, it } from "vitest";
 import { bookingFixOf, type FixStep } from "./booking-fix";
 import type { StepType } from "./step-registry";
 
+/** Steps standing alone, but for the three of BODY, which are one commission each time they come in order. */
 function flowOf(...types: readonly StepType[]): readonly FixStep[] {
-  return types.map((stepType, at) => ({ id: at + 101, position: at + 1, stepType }));
+  let commission = 0;
+  return types.map((stepType, at) => {
+    const from = BODY.findIndex((member, offset) =>
+      member === stepType && BODY.every((one, index) => types[at - offset + index] === one),
+    );
+    if (from === 0) commission += 1;
+    return {
+      id: at + 101,
+      position: at + 1,
+      stepType,
+      commissionId: from === -1 ? null : commission,
+      done: false,
+    };
+  });
+}
+
+/** The same flow with its first so many steps marked done. */
+function doneThrough(flow: readonly FixStep[], count: number): readonly FixStep[] {
+  return flow.map((step) => ({ ...step, done: step.position <= count }));
 }
 
 const BODY = ["resist_coating", "ebeam_litho", "etch"] as const;
@@ -24,8 +43,28 @@ describe("where a refused booking is put right", () => {
   });
 
   it("offers to add a prep when none stands before the exposure, one after it included", () => {
-    expect(fixFor({ kind: "thickness_missing" }, flowOf(...BODY), 0)).toEqual({ kind: "add_prep" });
-    expect(fixFor({ kind: "thickness_missing" }, flowOf(...BODY, "chip_prep"), 0)).toEqual({ kind: "add_prep" });
+    const added = { kind: "add_prep", atPosition: 1 };
+    expect(fixFor({ kind: "thickness_missing" }, flowOf(...BODY), 0)).toEqual(added);
+    expect(fixFor({ kind: "thickness_missing" }, flowOf(...BODY, "chip_prep"), 0)).toEqual(added);
+  });
+
+  it.each([
+    ["at the front of a flow nothing is done on", 0, 1],
+    ["behind the one step that is done", 1, 2],
+    ["behind both, which is right before the body", 2, 3],
+  ])("adds the prep %s", (_what, done, atPosition) => {
+    const flow = doneThrough(flowOf("cleaning", "cvd", ...BODY), done);
+    expect(fixFor({ kind: "thickness_missing" }, flow, 2)).toEqual({ kind: "add_prep", atPosition });
+  });
+
+  it("counts an earlier body as one place, and goes behind the whole of one that is part done", () => {
+    const flow = doneThrough(flowOf("cleaning", ...BODY, "cleaning", ...BODY), 2);
+    expect(fixFor({ kind: "thickness_missing" }, flow, 5)).toEqual({ kind: "add_prep", atPosition: 3 });
+  });
+
+  it("adds none where the only place before the exposure is in front of a step that is done", () => {
+    const flow = doneThrough(flowOf("cleaning", ...BODY), 2);
+    expect(fixFor({ kind: "thickness_missing" }, flow, 1)).toEqual({ kind: "prep_behind_done" });
   });
 
   it("opens the exposure from another step of the body, and says nothing on the exposure itself", () => {

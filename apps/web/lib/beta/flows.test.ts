@@ -2,10 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_TYPED_CHOICE } from "./choice";
+import { bookingFixOf, prepBefore } from "./booking-fix";
 import { COMMISSION_BODY } from "./commissions";
 import type { ActiveCaller, AdminCaller } from "./session";
 import { STEP_TYPES, carriesRequestDocument, catalogsOf, type CatalogOptionId } from "./step-registry";
-import { frontierAfterPress } from "./flow-progress";
+import { frontierAfterPress, progressOf } from "./flow-progress";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 import { asChoices } from "./testing/choices";
 
@@ -2760,6 +2761,40 @@ describe("a delete sent from a page that is out of date", () => {
     const copy = run(designer, { type: "duplicate_chip", chipId: source.id, name: "run A4", layoutId: null }).chip;
     expect(createdIn("flow_steps", copy.id).every((at) => at > old)).toBe(true);
     expect(createdIn("commissions", copy.id).every((at) => at > old)).toBe(true);
+  });
+});
+
+describe("the chip prep a refused booking adds", () => {
+  it("keeps what is done done, stamps and all, and is what the exposure is read with", () => {
+    const designer = insertPerson("designer_one");
+    const chip = newCommissionedChip(designer);
+    stepOfType(designer, chip.id, "cleaning", 1);
+    addCommission(designer, chip.id, 2);
+    run(designer, { type: "set_flow_progress", chipId: chip.id, doneThrough: 1 });
+    const longAgo = "2026-01-05 01:00:00";
+    fixture.db
+      .prepare("UPDATE flow_steps SET completed_at = ? WHERE chip_id = ? AND completed_at IS NOT NULL")
+      .run(longAgo, chip.id);
+
+    const flow = readStepsOf(designer, chip.id);
+    const fix = bookingFixOf(
+      { kind: "thickness_missing" },
+      { flow, body: flow.filter((step) => step.commissionId !== null), openStepId: null },
+    );
+    if (fix?.kind !== "add_prep") throw new Error(`expected a prep to add, read ${fix?.kind}`);
+    const prep = stepOfType(designer, chip.id, "chip_prep", fix.atPosition);
+
+    expect(typesOf(chip.id)).toEqual(["cleaning", "chip_prep", ...COMMISSION_BODY]);
+    expect(stampsOf(chip.id)).toEqual([longAgo, null, null, null, null]);
+    expect(progressOf(readStepsOf(designer, chip.id)).doneThrough).toBe(1);
+
+    // The press after it, which is the one that used to clear the record.
+    run(designer, { type: "set_flow_progress", chipId: chip.id, doneThrough: 2 });
+    expect(stampsOf(chip.id)[0]).toBe(longAgo);
+
+    const after = readStepsOf(designer, chip.id);
+    const exposure = after.find((step) => step.stepType === "ebeam_litho");
+    expect(prepBefore(after, exposure?.position ?? 0)?.id).toBe(prep?.id);
   });
 });
 
