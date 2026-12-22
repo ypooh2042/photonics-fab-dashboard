@@ -1428,7 +1428,7 @@ export function holdWarnings({
  * minutes, the fresh verdict says so.
  *
  * `shownMinutes` is what the designer read before pressing, null for a date slot.
- * Other minutes are refused as `booking_changed`, and the page answers it alike. The page keeps its verdict in step
+ * Other minutes are refused as `booking_changed`, and the slot is picked again. The page keeps its verdict in step
  * with the boxes, but a save that lands late, another tab or a step opened while
  * the press waits each found a way to be shown 15 minutes and hold 27, and this
  * is the one place that knows both numbers. A page from before the field says

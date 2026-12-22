@@ -59,12 +59,6 @@ import SlotPickerDialog, { type BookableSlotView } from "./SlotPickerDialog";
  * list lives in SlotPickerDialog.tsx now and this panel keeps one line of it.
  */
 
-/** The refusals of a booking that point at the check under them, which is asked for again so that there is one. */
-const REFUSED_BY_THE_VERDICT: ReadonlySet<DictKey> = new Set([
-  ACCOUNT_ERROR_KEYS.booking_refused,
-  ACCOUNT_ERROR_KEYS.booking_changed,
-]);
-
 /** What this panel is booking. The same shape the wire carries and the preflight echoes back. */
 export type SubjectView =
   | { readonly kind: "step"; readonly stepId: number }
@@ -255,13 +249,22 @@ export default function BookingPanel({
       // A refusal overrules the verdict that let it be asked. A request that
       // was lost says nothing about it, and the same press can be tried again.
       if (result.failure.key !== ACCOUNT_ERROR_KEYS.internal) setPreflight(null);
-      if (chosen !== null && REFUSED_BY_THE_VERDICT.has(result.failure.key)) await judgeAgain(chosen, wanted);
+      if (chosen !== null && result.failure.key === ACCOUNT_ERROR_KEYS.booking_refused) {
+        await judgeAgain(chosen, wanted);
+      }
       return null;
     }
     return result.data;
   }
 
-  /** What a refused booking is answered with: the refusal carries no figures, and the verdict that now holds says why. */
+  /**
+   * What a refused booking is answered with: the refusal carries no figures, and
+   * the verdict that now holds says why.
+   *
+   * NOT FOR booking_changed, whose fresh verdict is clear. It put a live 예약 back
+   * under the pointer, and the second half of a double press booked the 63 minutes
+   * that nobody had read. The designer picks the slot again instead.
+   */
   async function judgeAgain(slotId: number, wanted: () => boolean) {
     const ground = groundRef.current(slotId);
     const again = await postBeta<{ preflight: BookingPreflight | null }>("/api/beta/bookings", {

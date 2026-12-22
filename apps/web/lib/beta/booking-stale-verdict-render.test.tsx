@@ -210,7 +210,7 @@ describe("a booking the server finds at other minutes than the ones shown", () =
     },
   });
 
-  it("sends the minutes shown, and shows the ones that hold in their place", async () => {
+  it("sends the minutes shown, and offers nothing to press until the slot is picked again", async () => {
     let minutes = 15;
     stage.show(BODY);
     stage.answerWith((body) => {
@@ -220,12 +220,29 @@ describe("a booking the server finds at other minutes than the ones shown", () =
     await stage.pickFirstSlot();
     minutes = 27;
     await stage.press(ko("betaBookCommit"));
-    expect(stage.posts().map((post) => post.type)).toEqual(["preflight", "book", "preflight"]);
+    expect(stage.posts().map((post) => post.type)).toEqual(["preflight", "book"]);
     expect(stage.posts()[1]).toMatchObject({ type: "book", shownMinutes: 15 });
     expect(card().textContent).toContain(ko("betaErrBookingChanged"));
+    expect(offersCommit()).toBe(false);
+    await stage.pickFirstSlotAgain();
     expect(card().textContent).toContain("27");
     await stage.press(ko("betaBookCommit"));
-    expect(stage.posts()[3]).toMatchObject({ type: "book", shownMinutes: 27 });
+    expect(stage.posts().at(-1)).toMatchObject({ type: "book", shownMinutes: 27 });
+  });
+
+  it("shows why where the refusal is one of the rules", async () => {
+    let blocks: readonly BookingBlock[] = [];
+    stage.show(BODY);
+    stage.answerWith((body) => {
+      if (body.type === "preflight") return verdictOf(body, blocks);
+      return body.type === "book" ? refusal("booking_refused") : null;
+    });
+    await stage.pickFirstSlot();
+    blocks = [{ kind: "thickness_missing" }];
+    await stage.press(ko("betaBookCommit"));
+    expect(card().textContent).toContain(ko("betaErrBookingRefused"));
+    expect(card().querySelector(".book-block")).not.toBeNull();
+    expect(offersCommit()).toBe(false);
   });
 });
 

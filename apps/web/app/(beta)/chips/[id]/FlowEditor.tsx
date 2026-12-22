@@ -1788,11 +1788,15 @@ export default function FlowEditor({
   // The waiting edit goes with it. Without that, the x would put the boxes back
   // and the timer would then write the values the designer had just discarded.
   // The boxes go back to what the props hold. The row may not hold that, where a
-  // save is out, got no answer or has landed ahead of its refresh, so it is queued
-  // as well: a flush sends it only if the row turns out to say something else.
+  // save is out, got no answer or has landed ahead of its refresh, and only then is
+  // it queued as well. Queued every time it was a write of this page's old row for
+  // as long as the timer ran, and a tab closed inside that sent it over what
+  // another tab had saved.
   function revert(step: StepView) {
+    const shown = draftOf(step, steps, offeredResists);
     forgetEdit(step.id);
-    queue(step, draftOf(step, steps, offeredResists));
+    if (inFlightRef.current === null && rowSays(step) === canonical(shown)) return;
+    queue(step, shown);
   }
 
   // Flushed on the way out, so the row the designer is leaving holds what they

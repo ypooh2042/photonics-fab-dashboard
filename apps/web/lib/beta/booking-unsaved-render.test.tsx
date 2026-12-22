@@ -177,6 +177,14 @@ describe("a save the page has not heard the whole of", () => {
     expect(asked().map((post) => post.type)).toEqual(["preflight"]);
   });
 
+  it("is not written at all by a revert of what was never sent, though the page closes at once", async () => {
+    stage.show(BODY);
+    await stage.type("doseUcCm21", "");
+    await stage.press(revert());
+    expect(stage.leave()).toBe(0);
+    expect(stage.posts()).toEqual([]);
+  });
+
   it("goes back when the edit is reverted between the save and its refresh", async () => {
     stage.show(BODY);
     await stage.type("doseUcCm21", "600");

@@ -2292,12 +2292,12 @@ export const dictionary = {
   // its requirements out. A dictionary that carried the numbers would need a
   // formatter per language and would make the numbers unreadable in a diff.
   betaErrBookingRefused: {
-    ko: "예약이 거절되었습니다. 아래 확인 결과를 보세요.",
-    en: "The booking was refused. Read the check below.",
+    ko: "예약이 거절되었습니다. 확인 결과를 보세요.",
+    en: "The booking was refused. Read the result of the check.",
   },
   betaErrBookingChanged: {
-    ko: "예약할 시간이 확인했을 때와 달라져 예약하지 않았습니다. 아래 시간을 보고 다시 예약해 주세요.",
-    en: "Not booked, because the time it takes is no longer the one you checked. Read the time below, then book again.",
+    ko: "예약할 시간이 확인했을 때와 달라져 예약하지 않았습니다. 슬롯을 다시 골라 시간을 확인해 주세요.",
+    en: "Not booked, because the time it takes is no longer the one you checked. Pick the slot again to see the new time.",
   },
   betaErrStepBooked: {
     ko: "예약된 스텝은 고칠 수 없습니다. 예약을 먼저 취소하세요.",

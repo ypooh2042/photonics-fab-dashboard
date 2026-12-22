@@ -107,6 +107,8 @@ export interface FlowStage {
   readonly answerWith: (answer: Answer) => void;
   /** Every body posted so far, in order. */
   readonly posts: () => readonly Readonly<Record<string, unknown>>[];
+  /** Closes the page, and answers how many saves it handed to the browser on the way out. */
+  readonly leave: () => number;
 }
 
 export type Answer = (body: Readonly<Record<string, unknown>>) => Response | Promise<Response> | null;
@@ -121,6 +123,7 @@ export function flowStage(): FlowStage {
   let posted: Record<string, unknown>[];
   let blocks: readonly BookingBlock[];
   let answer: Answer;
+  let beacons: number;
 
   beforeEach(() => {
     dom = new JSDOM("<!doctype html><body><div id=root></div></body>", { url: "http://lab.example/" });
@@ -139,7 +142,13 @@ export function flowStage(): FlowStage {
     vi.stubGlobal("document", view.document);
     vi.stubGlobal("HTMLElement", view.HTMLElement);
     // jsdom has none, and an editor taken down with an unsaved edit sends one.
-    vi.stubGlobal("navigator", { sendBeacon: () => true });
+    beacons = 0;
+    vi.stubGlobal("navigator", {
+      sendBeacon: () => {
+        beacons += 1;
+        return true;
+      },
+    });
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -198,6 +207,10 @@ export function flowStage(): FlowStage {
     button,
     press,
     posts: () => posted,
+    leave() {
+      dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+      return beacons;
+    },
     answerWith(next) {
       answer = next;
     },
