@@ -1,0 +1,278 @@
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { recordTimetableAudit } from "./audit";
+import { labToday } from "./lab-time";
+import { asOperatorCaller, type ActiveCaller } from "./session";
+import { placeTimetableSlots, placementHorizon } from "./slot-placement";
+import { listPlacedOccurrences } from "./slots";
+import {
+  anchorDateField,
+  beamCurrentField,
+  durationMinutesField,
+  everyWeeksField,
+  loadingCountField,
+} from "./slot-timetable-fields";
+import {
+  readTimetableSchedules,
+  resolveTimetables,
+  writeTimetableSchedule,
+} from "./slot-timetable-schedules";
+import { slotSchedule } from "./slot-step-types";
+import {
+  SLOT_TIMETABLE_KEYS,
+  SLOT_TIMETABLE_SHAPES,
+  type PlacedOccurrence,
+  type SlotTimetable,
+  type SlotTimetableKey,
+  type SlotTimetableSchedule,
+} from "./slot-timetables";
+
+/**
+ * WHAT A 공정 관리자 MAY CHANGE ABOUT WHEN THE LAB'S STANDING RUNS GO OUT.
+ *
+ * `슬롯 규약(주기·시간·요일)을 관리자가 고칠 수 있게.`
+ *
+ * The layer that has a caller, which slot-timetable-schedules.ts deliberately
+ * does not: that file is on scripts/place-slots.ts's import path and may not
+ * reach session.ts. So the capability check, the audit row and the request
+ * shape are here, exactly as naming a 담당자 is split between
+ * equipment-owners.ts and admin-commands.ts.
+ *
+ * THE GRANT AND NOT THE OFFICE. `auth: "operator"` is what openSlot and
+ * editSlot already declare, and this is the same act one level up: a timetable
+ * is the template every future placed slot is cut from, so restating it is
+ * restating what the lab will run. An admin who wants it hands themselves the
+ * grant, which is session.ts's stated way in and is what that file says the
+ * grant is for.
+ *
+ * NOTHING HERE MOVES A SLOT, AND THAT IS THE DECISION THIS UNIT TURNS ON.
+ * Editing a schedule changes which dates slot-placement.ts offers from its next
+ * run onward. Every row already on the calendar stays where it is.
+ *
+ * A placed slot can carry a reservation, so a schedule edit that dragged its
+ * placed slots with it would move a day somebody was promised, on one form
+ * press, with no sentence saying so. The lab already has two instruments for a
+ * slot it no longer wants to run, `슬롯 닫기` and the deferral. Both are an
+ * operator deciding about one occurrence, which is the right grain for this. So
+ * a slot the new schedule no longer calls for becomes an orphan: a real row on
+ * a day the lab has stopped running, which the placer will never offer again
+ * because the schedule does not name that date.
+ * The form says how many of those an edit creates and how many carry a
+ * reservation, so nobody finds out later.
+ */
+
+/**
+ * THE KEYS PARTITIONED BY WHETHER THEIR DAYS RATION MINUTES, derived rather than
+ * written out, so the registry is the only statement of which run is which.
+ *
+ * The cast is z.enum's tuple requirement and not a claim about the contents;
+ * admin-commands.ts does the same to ACCOUNT_STATUSES. slot-timetable-commands
+ * .test.ts asserts the partition against the registry, so a fifth run lands in
+ * exactly one arm or fails a test.
+ */
+type KeyTuple = [SlotTimetableKey, ...SlotTimetableKey[]];
+
+const UNRATIONED_RUN_KEYS = SLOT_TIMETABLE_KEYS.filter(
+  (key) => slotSchedule(SLOT_TIMETABLE_SHAPES[key].stepType) === "unrationed",
+) as unknown as KeyTuple;
+
+const RATIONED_RUN_KEYS = SLOT_TIMETABLE_KEYS.filter(
+  (key) => slotSchedule(SLOT_TIMETABLE_SHAPES[key].stepType) === "rationed",
+) as unknown as KeyTuple;
+
+/**
+ * One run rescheduled, in the shape its own process admits.
+ *
+ * A DISCRIMINATED UNION ON THE RUN, which is what makes the cross-field rules
+ * unnecessary rather than enforced. slots.ts needs assertDraftConsistent
+ * because one draft shape has to serve three step types; here the run names the
+ * process, so a dicing run's arm has no 가용시간 to post and the e-beam's arm
+ * cannot leave one out. 0043's paired CHECK refuses the same two states again
+ * for the route that never parses.
+ *
+ * ONE FIELD FEWER SINCE UNIT 148. The e-beam arm carried a `timeOfDay`, and
+ * `뭐하러 시간을 넣었어. 그냥 날짜만 하자` took it out of the schedule, the slot
+ * and this request together.
+ *
+ * `주기·요일` AND WHAT A DAY GIVES IS ALL OF IT. No arm carries the step type,
+ * the label or the requirement set: slot-timetables.ts says why each of those
+ * stays in code, and the short version is that 0025's CHECK enumerates the four
+ * runs and cannot be written if they are data.
+ */
+export const timetableCommandSchema = z.discriminatedUnion("timetable", [
+  z.object({
+    timetable: z.enum(UNRATIONED_RUN_KEYS),
+    anchorDate: anchorDateField,
+    everyWeeks: everyWeeksField,
+  }),
+  z.object({
+    timetable: z.enum(RATIONED_RUN_KEYS),
+    anchorDate: anchorDateField,
+    everyWeeks: everyWeeksField,
+    durationMinutes: durationMinutesField,
+    beamCurrentNa: beamCurrentField,
+    /**
+     * Required but allowed to be null, where the three above are required
+     * outright. STEP_TYPE_RULES calls the loading count `settable` and not
+     * `required`, so an operator declining to name one is an answer; leaving the
+     * field out of the post is not, because that would clear a figure they never
+     * touched. slots.ts's loadingCountField spells it the same way for the same
+     * reason.
+     */
+    ebeamLoadingCount: loadingCountField.nullable(),
+  }),
+]);
+
+export type TimetableCommand = z.infer<typeof timetableCommandSchema>;
+
+/**
+ * The command's stated fields as the schedule they are, named one by one so no
+ * command field rides along.
+ *
+ * It narrows on `durationMinutes` where it used to narrow on `timeOfDay`, which
+ * is the field that left. Either works as the discriminant because 0043 pairs
+ * all three of the rationed arm's fields to the key, and the allowance is the
+ * one that now decides whether the arm has any of them.
+ */
+function scheduleOf(command: TimetableCommand): SlotTimetableSchedule {
+  const common = { anchorDate: command.anchorDate, everyWeeks: command.everyWeeks };
+  return "durationMinutes" in command
+    ? {
+        ...common,
+        durationMinutes: command.durationMinutes,
+        beamCurrentNa: command.beamCurrentNa,
+        ebeamLoadingCount: command.ebeamLoadingCount,
+      }
+    : { ...common, durationMinutes: null, beamCurrentNa: null, ebeamLoadingCount: null };
+}
+
+/**
+ * Stores one run's schedule and answers with the run as it now stands.
+ *
+ * The audit row and the write are one transaction, so the trail cannot record a
+ * change that rolled back, and `before` is read inside it so a second press
+ * cannot record the first press's state as its own.
+ *
+ * It answers with the whole resolved run rather than with `{ ok: true }`,
+ * because the form's next render is of what the lab is running and reading it
+ * back from the write is one fewer thing that can disagree.
+ */
+export function runTimetableCommand(caller: ActiveCaller, command: TimetableCommand): SlotTimetable {
+  const operator = asOperatorCaller(caller);
+  const db = getDb();
+  const schedule = scheduleOf(command);
+
+  const apply = db.transaction(() => {
+    const before = readTimetableSchedules(db)[command.timetable];
+    writeTimetableSchedule(db, command.timetable, schedule);
+    recordTimetableAudit(db, { kind: "user", userId: operator.userId }, {
+      timetable: command.timetable,
+      before,
+      after: schedule,
+    });
+  });
+  apply.immediate();
+
+  return resolveTimetables(db)[command.timetable];
+}
+
+/** What one press of 지금 배치하기 did, as the two numbers the CLI's last line already prints. */
+export interface PlacementSummary {
+  readonly from: string;
+  readonly through: string;
+  readonly placed: number;
+  /** Occurrences that were already on the calendar. The ordinary outcome, and not a failure; slot-placement.ts says why. */
+  readonly already: number;
+}
+
+/**
+ * LAYS DOWN THE SLOTS THE STANDING RUNS CALL FOR, FROM THE PAGE THAT EDITS THEM.
+ *
+ * MEASURED: NOTHING ELSE RUNS THE PLACER. It is in no crontab in
+ * deploy/cron/fab-dashboard-crontab.txt, in no systemd timer, and in no route.
+ * `npm run slots:place` is a command a person types into a shell. So a 공정
+ * 관리자 who moved a run and then looked at the month saw nothing change, and
+ * had no way from this surface to find out why.
+ *
+ * A BUTTON IS NOT THE THING scripts/place-slots.ts ARGUES AGAINST, and the
+ * distinction is worth writing down because that file's header spends a
+ * paragraph on it. What it rejects is a timer, which runs dry silently, and
+ * generating on a page read, which would make every designer's GET of
+ * /slots a write and would run the statement on every view to discover
+ * there was nothing to do. This is neither: it is a POST somebody presses, on
+ * the page where they have just changed a schedule, which fails in front of
+ * them and reports what it did. The command's cost that file names, that
+ * somebody has to run it, is exactly what is being kept.
+ *
+ * IT CALLS THE SAME STATEMENT THE CLI CALLS. placeTimetableSlots in
+ * slot-placement.ts is the statement; the CLI is a shell around it and this is
+ * the other caller. Two paths that laid slots by two statements would be two
+ * sets of rules about what a placed slot is, and slot-placement.test.ts holds
+ * the pair to one.
+ *
+ * NO AUDIT ROW, which is the one asymmetry with the save above it. A reschedule
+ * is a decision about what the lab will run and 0040 keeps no history of it, so
+ * the trail is the only record. A placement is the standing runs going out as
+ * already decided, every value in it comes from the registry and the schedule
+ * rows, and each placed slot carries `placed_by_timetable` and its date, which
+ * is the record. The CLI writes no row either, and a trail that recorded one of
+ * the two callers would say the calendar was filled by hand whenever a person
+ * pressed this.
+ *
+ * SAFE TO PRESS TWICE, which is the placer's own property rather than a claim
+ * made here: every occurrence in the horizon is offered to the database and
+ * 0025's unique index keeps the new ones, so a second press reports every date
+ * as already there and writes nothing.
+ */
+export function runPlacementNow(caller: ActiveCaller): PlacementSummary {
+  // The grant, checked the way runTimetableCommand checks it. Nothing below
+  // needs to know who they are: the placer names each slot's 담당자 off the
+  // roster and never whoever ran it, which equipment-owners.ts argues for and
+  // the CLI depends on.
+  asOperatorCaller(caller);
+
+  const from = labToday();
+  const run = placeTimetableSlots(getDb(), from, placementHorizon(from));
+  const placed = run.records.filter((record) => record.outcome === "placed").length;
+  return { from: run.from, through: run.through, placed, already: run.records.length - placed };
+}
+
+/**
+ * Everything the form needs about one run, which is what it is, when it goes out
+ * and what it has already put on the calendar.
+ *
+ * The placements travel with the run rather than being fetched when the operator
+ * presses something. The two numbers they decide, how many occurrences an edit
+ * would strand and how many of those are reserved, have to be readable while
+ * the operator is still typing. strandedOccurrences is pure, so the form
+ * recomputes them from these rows on every keystroke with no round trip.
+ */
+export interface TimetableBoardRun {
+  readonly timetable: SlotTimetable;
+  /** Open, still-ahead occurrences of this run. listPlacedOccurrences argues both cuts. */
+  readonly placed: readonly PlacedOccurrence[];
+}
+
+export interface TimetableBoard {
+  /** The lab's today, from the server, so the preview's first date is the same on both sides of the wire. */
+  readonly today: string;
+  readonly runs: readonly TimetableBoardRun[];
+}
+
+/**
+ * The four standing runs as the page that edits them reads them.
+ *
+ * It takes an ActiveCaller and not an OperatorCaller, which is the one place
+ * this file is deliberately looser than the write above it. Nothing here is
+ * private: a placed slot is on the month every signed-in designer reads, and the
+ * schedule is the lab's procedure. What the grant gates is the save, and the
+ * page is what declines to draw a form for somebody who cannot press it.
+ */
+export function readTimetableBoard(caller: ActiveCaller): TimetableBoard {
+  const timetables = resolveTimetables(getDb());
+  const placed = listPlacedOccurrences(caller);
+  return {
+    today: labToday(),
+    runs: SLOT_TIMETABLE_KEYS.map((key) => ({ timetable: timetables[key], placed: placed[key] })),
+  };
+}

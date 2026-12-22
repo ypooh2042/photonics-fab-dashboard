@@ -1,0 +1,49 @@
+-- Unit 8: what a step is made of. The door on the display case 0005 built.
+--
+-- An admin adds a cleaning chemistry and a designer sees it at /beta/steps, but
+-- until this column no parameter schema carried a catalog option id, so a
+-- designer could not put one in a flow. The sample flow written against 0007
+-- had to write its chemistry into the free-text note.
+--
+-- ONE JSON OBJECT KEYED BY CATALOG KEY, NOT A FIELD PER STEP TYPE. The easy
+-- route was a chemistryId inside cleaning's planned_params and a resistId and a
+-- developerId inside the exposure step's. That is twelve ad-hoc names across
+-- nine step types, and anything asking what a flow used would have to know all
+-- twelve. STEP_REGISTRY in lib/beta/step-registry.ts already models which
+-- catalogs a step type draws on; a map keyed the same way is its partner, and it
+-- buys one validator, one picker and one query instead of twelve of each.
+--
+-- ITS OWN COLUMN RATHER THAN INSIDE planned_params. Parameters are
+-- per-type-shaped and validated by a per-type schema; materials are uniform
+-- across every type that names one. And json_each over one column answers
+-- "which chips used this resist" in a single statement, which is a question this
+-- lab asks of its own history.
+--
+-- WHAT THIS COLUMN GUARANTEES: that the value is a JSON object. Nothing more.
+-- A JSON value cannot carry a foreign key, so SQLite will not refuse an id that
+-- names no step_catalog_options row, nor one whose row belongs to a different
+-- catalog than the key it is filed under, nor a key no step type of that type's
+-- kind draws on. Those three are code, in exactly one place:
+-- readStepMaterials in lib/beta/step-catalog.ts, which the write path calls
+-- before any statement runs. The read side is deliberately separate.
+-- resolveOptions filters on nothing, so a step that named a chemistry still
+-- reads that chemistry's name after an admin retires it, which is 0005's
+-- retire-never-delete rule seen from the other end.
+--
+-- PLANNED, BECAUSE actual_materials IS ITS PARTNER. 0007 split what a designer
+-- intends from what an operator ran for the parameters, and materials split the
+-- same way: you plan one resist and you use what is in the bottle. The actual
+-- side is deliberately not built here, because nothing in this app makes an
+-- actual real yet, and a column nothing writes is a column whose meaning drifts
+-- before its first row. When that unit arrives it adds actual_materials beside
+-- this, nullable the way actual_params is, and the one question it has to answer
+-- that this column did not is what an actual naming an option the plan did not
+-- means.
+--
+-- An empty object is legal and is how a step starts, for the reason 0007 gave
+-- for planned_params: a designer lays the steps down before filling them in, so
+-- "a clean goes here" has to be a storable fact. Demanding the chemistry before
+-- the step can exist would turn the editor into a form. The complete set is
+-- what a later submit-to-a-slot gate demands.
+ALTER TABLE flow_steps ADD COLUMN planned_materials TEXT NOT NULL DEFAULT '{}'
+  CHECK (json_valid(planned_materials) AND json_type(planned_materials) = 'object');

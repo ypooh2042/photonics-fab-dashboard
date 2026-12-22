@@ -1,0 +1,58 @@
+-- Unit 251. A placed pattern may now name an uploaded layout instead of a flow
+-- step, because on the owner's own flow edit page a pattern is a GDS file and
+-- not a process step.
+--
+-- `내가 지적하고 싶었던 건 왜 굳이 + 버튼을 눌렀을 때 gds 파일이 여러개 뜨냐는거였어.
+-- 물론 공정 의뢰에서의 JobMaker에서는 여러 개 공정 flow가 의뢰되니까 그래야 하지만,
+-- 내 공정 플로우 편집 페이지에서 열 때엔 gds 패턴이 1개만 뜨는게 맞지않아?`
+-- `다른 플로우에서 가져오기보다는 내 패턴에서 가져오기가 맞을듯. 업로드 공간이 따로
+-- 있잖아.`
+--
+-- WHICH FLOW THE BATCH IS FOR IS ALREADY STORED AND IS NOT STORED AGAIN HERE.
+-- `ebeam_batches.flow_step_id` is the tie, written when the rehearsal is filed
+-- under a step, and every pattern in such a Batch repeating that step id was the
+-- defect the owner was pointing at. So this file widens what a PATTERN may be
+-- and touches the Batch's own columns not at all.
+--
+-- `ebeam_batches.pattern_list` NEEDS NO MIGRATION, which was measured rather
+-- than assumed before this file was written. Its only CHECK is `json_valid`
+-- plus `json_type(...) = 'array'`, so a member gaining a `kind` tag is a
+-- document the column already accepts. The reader's parse carries the tag and
+-- lib/beta/loading-pattern-list.ts holds why an untagged member still reads as
+-- a step.
+
+-- ===========================================================================
+-- THE SECOND SOURCE A PLACEMENT MAY NAME.
+-- ===========================================================================
+--
+-- ONE COLUMN AND A CHECK, NOT A TABLE REBUILD. 0052 records that SQLite cannot
+-- add a TABLE constraint with ALTER TABLE but that a COLUMN check may name a
+-- sibling column, which is the same device the paired marker CHECKs use.
+-- Measured on this repository's own sqlite before the file was written: the
+-- ADD COLUMN lands with both the REFERENCES and the CHECK, a row naming both
+-- sources is refused on INSERT and on UPDATE with `CHECK constraint failed`, a
+-- row naming one lands, and the referential action still fires. So the twelve
+-- step rebuild buys nothing here and would hand the two live placements to a
+-- copy-and-rename for no gain.
+--
+-- `ON DELETE SET NULL` AND NOT CASCADE, WHICH IS `flow_step_id`'s ARGUMENT READ
+-- ONCE MORE. 0051 spells it out above that column: a person who placed a
+-- pattern and then lost it is told their arrangement has a hole in it rather
+-- than handed a loading that quietly rearranged itself, and the surface draws
+-- such a row as `(사라진 패턴)` and counts it in the summary. A deleted layout is
+-- the same loss as a deleted step, so it leaves the same hole. Nothing sweeps
+-- these; the person deletes the row when they see it.
+--
+-- BOTH NULL STAYS LEGAL, AND THAT IS WHAT THE PARAGRAPH ABOVE REQUIRES. The
+-- orphan is the whole point of SET NULL, so a CHECK demanding exactly one source
+-- would make the referential action unable to fire. What the CHECK forbids is a
+-- placement claiming to be two patterns at once, which is the one state no
+-- reader could resolve.
+--
+-- NO BACKFILL, AND THE ABSENCE IS THE DECISION. Every placement that exists was
+-- made from a flow step, so `flow_step_id` is already the right answer for all
+-- of them and a backfill could only ever make it wrong. The new column is NULL
+-- on every existing row, which is what a step-sourced placement means.
+ALTER TABLE loading_placements
+  ADD COLUMN layout_id INTEGER REFERENCES layouts(id) ON DELETE SET NULL
+    CHECK (layout_id IS NULL OR flow_step_id IS NULL);

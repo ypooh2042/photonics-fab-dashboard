@@ -1,0 +1,641 @@
+/* ── The eleven pictograms, and the motion each one takes ─────────────────────
+
+   Its own stylesheet and not design-system.css because this is one component's
+   insides and not design-system vocabulary. The motion gate there,
+   lib/beta/motion.test.ts, holds a named list of every class on the surface
+   allowed to move and its whole value is being short enough to read; thirty-five
+   SVG parts named `.g3` and `.e2` would drown it. lib/beta/step-glyph-art.test.ts
+   keeps that discipline per glyph over all forty (glyph, part) pairs.
+
+   Every keyframe below is variant C of a section in
+   new_site_sources/pictogram-motion-approved.html, renamed with a `glyph-`
+   prefix because `@keyframes` names are document-global and `gloss`, `dip` and
+   `spread` are words another stylesheet could reach for. Durations are that
+   file's `--beat` and `--cycle`.
+
+   FOUR THINGS HERE COST A DEBUGGING ROUND WHILE THAT FILE WAS BEING MADE. The
+   file as it stands shows none of them, because each was fixed there first.
+
+   Every motion rule is scoped by its glyph. A draft of that page had `.hatch`
+   written once for the spin coater and once for the CMP pad at the same
+   specificity, so the coater silently ran the pad's animation and three rounds
+   of fixing it changed nothing on screen. `.film` and `.e2` are the other two
+   part names two glyphs share. A part class on its own is not a selector here.
+
+   A sliding strip carries more pitches than its travel. The coater's hatch
+   translates 90 units in one run and had seven strokes, so it ran dry and the
+   pattern disappeared mid-sweep. It is seventeen, and both strips travel a
+   whole number of pitches so the loop boundary draws the start frame.
+
+   A layer that grows animates `y` and `height`, never `scaleY`, which stretches
+   the stroke with the shape. The usual cure, `vector-effect:
+   non-scaling-stroke`, pins the stroke to screen pixels instead, so at the 72px
+   these draw at over a 64 viewBox one element draws 3px against its neighbours'
+   3.4. The owner reported that as 테두리 두께가 일정하지 않은. `film-stack`'s
+   film grows upward, so its rect sits in a `translate(0,73) scale(1,-1)` group
+   whose determinant is 1.
+
+   The resting frame is the still, and all but seven of the parts that can be
+   seen at rest both start and end on it. Each such keyframe opens on the value
+   its element already shows, reaches the frame the owner picked, and comes back
+   to it, so a pointer arriving or leaving changes nothing in one frame. That is
+   the thing the owner corrected most often while this art was being made.
+
+   TWO SETS OF PARTS ARE OUTSIDE THAT, and they are outside it for opposite
+   reasons. The seven precursor and vapour dots are drawn at rest and still jump
+   at both ends, because no lead-in can reach them; `glyph-drift` carries the
+   whole argument and the two ways out, and both are the owner's to pick. They
+   are the only parts a person can watch jump, and they are listed in the gates
+   below rather than hidden.
+
+   Six part names are the other set. They are hidden at rest, so they cannot be
+   seen to jump whatever their keyframes do. Four of them hold opacity 0 at both
+   ends. The other two, `.cut` and `.kerf`, open at opacity 1 and are invisible
+   for a different reason: their dash offset equals their dash array there, so
+   the stroke is one unbroken gap and no pixel is drawn whatever the opacity
+   says. Neither gate below reads them, and changing either to open at opacity 0
+   would not be a tidy-up. `glyph-drawloop` holds opacity 1 until 62% and a 0%
+   of 0 would make the line fade in over its own drawing instead of being inked
+   the whole way.
+
+   THE OPENING FRAME IS NOT WHERE THE GESTURE STARTS, which is the part of this
+   that looks like a mistake and is not. A film that replays its own deposition
+   cannot open at height 0.6 and be the still, and cannot open at 7 and still
+   grow. So it opens at 7, collapses over a short lead-in, and grows from there,
+   and the collapse is a wipe the eye can follow instead of a pop. Every lead-in
+   is taken out of the end hold rather than out of the gesture, so thirteen of
+   the fourteen gestures keep the duration they were approved with, to the
+   frame. `glyph-burstloop` is the fourteenth and it has no end hold to take
+   anything out of; it says so itself and names what it cost. Cutting a lead-in
+   back to zero puts the jump straight back.
+
+   240ms is the lead-in everywhere a keyframe does not write down its own, and
+   eight of the fourteen take it. The reason for the others is never the
+   distance travelled: the beam slides 18 units in 120 while the film moves 6.4
+   in 300. It is how much of the drawing stops being there. Eight alignment
+   ticks are half of what 칩 준비 shows, so they take 360; a bath level and the
+   two films collapsing to a hairline take 300. Two run short and neither does
+   so by choice. `glyph-burstloop` takes 180 and `glyph-sweeploop` 120, each
+   because a neighbouring keyframe pins a moment it cannot be late for, and
+   each says which one above itself.
+
+   Opening and closing on the still is also what makes the loop boundary
+   seamless for the parts forced to it, so nothing checks that separately. The
+   rest are seamless for their own reasons, which are a full dash gap, opacity 0
+   at both ends, or a whole number of pitches. Thirteen keyframes used to snap
+   there once every cycle, for as long as a pointer stayed on the card, and
+   `glyph-sweeploop`'s snap was 36 units of 64. */
+
+.beta-root .step-glyph {
+  display: block;
+  flex: none;
+}
+
+/* Nothing sets a colour. Every shape is `stroke="currentColor"`, so a glyph is
+   whatever ink its card is, in either theme, and a drawing that needed its own
+   colour would be a drawing that stopped being line art. */
+
+/* `view-box` is the default and would scale `.src` and `.rays` about the centre
+   of the 64-square rather than about themselves, which sends a flashing lamp
+   sideways. */
+.beta-root .step-glyph [class] {
+  transform-box: fill-box;
+}
+
+/* 기타 takes the surface's own typeface. The sample page set IBM Plex Mono,
+   which this site does not serve, so naming it would fall back to whatever each
+   reader's browser calls monospace. Its size is that page's 20 and the other
+   two numbers are not: it set 500 and one unit of tracking, and a mono face
+   sets heavier and wider than a proportional one, so 600 and two are what hold
+   the apparent weight where the owner saw it. A reviewer still reads the
+   lettering as light beside ten 3-unit drawings, which is a question about the
+   art rather than about this rule. */
+.beta-root .step-glyph[data-glyph="etc-letters"] .letters {
+  font: 600 20px/1 var(--font-sans);
+  letter-spacing: 2px;
+}
+
+/* ── at rest ──────────────────────────────────────────────────────────────── */
+
+.beta-root .step-glyph[data-glyph="wafer-cut"] .cut {
+  opacity: 0;
+}
+
+.beta-root .step-glyph[data-glyph="beaker"] .gloss {
+  opacity: 0;
+}
+
+.beta-root .step-glyph[data-glyph="beam-column"] :is(.whole, .bath, .exp) {
+  opacity: 0;
+}
+
+.beta-root .step-glyph[data-glyph="mask-light"] :is(.whole, .bath, .exp) {
+  opacity: 0;
+}
+
+.beta-root .step-glyph[data-glyph="blade"] .kerf {
+  opacity: 0;
+}
+
+/* Where each particle enters and where it stops, read by glyph-drift and
+   glyph-landrise. They are here rather than on the elements because they are
+   motion and the markup is the drawing. */
+.beta-root .step-glyph[data-glyph="film-stack"] .g1 {
+  --sx: -12px;
+  --sy: 2px;
+  --dx: 2px;
+  --dy: 13px;
+}
+
+.beta-root .step-glyph[data-glyph="film-stack"] .g2 {
+  --sx: 0px;
+  --sy: -9px;
+  --dx: 0px;
+  --dy: 17px;
+}
+
+.beta-root .step-glyph[data-glyph="film-stack"] .g3 {
+  --sx: 11px;
+  --sy: -3px;
+  --dx: -4px;
+  --dy: 11px;
+}
+
+.beta-root .step-glyph[data-glyph="film-stack"] .g4 {
+  --sx: -16px;
+  --sy: 5px;
+  --dx: 1px;
+  --dy: 7px;
+}
+
+.beta-root .step-glyph[data-glyph="crucible-plume"] :is(.m1, .m2) {
+  --d: -11px;
+}
+
+.beta-root .step-glyph[data-glyph="crucible-plume"] .m3 {
+  --d: -7px;
+}
+
+/* ── keyframes ────────────────────────────────────────────────────────────── */
+
+@keyframes glyph-drawloop {
+  0% { stroke-dashoffset: 130; opacity: 1; }
+  45% { stroke-dashoffset: 0; opacity: 1; }
+  62% { opacity: 0; }
+  100% { stroke-dashoffset: 130; opacity: 0; }
+}
+
+@keyframes glyph-ticksloop {
+  0% { opacity: 1; }
+  12%, 40% { opacity: 0; }
+  60%, 100% { opacity: 1; }
+}
+
+@keyframes glyph-riseloop {
+  0% { transform: translateY(0); }
+  10% { transform: translateY(26px); }
+  44%, 100% { transform: translateY(0); }
+}
+
+@keyframes glyph-gloss {
+  0% { opacity: 0; transform: translate(-12px, -12px); }
+  14% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { opacity: 0; transform: translate(14px, 14px); }
+}
+
+/* The drop becomes the layer instead of crossfading into it. Both paths carry
+   the same M, C, C command run, which is what makes the interpolation legal. */
+@keyframes glyph-spread {
+  0%, 36% { d: path("M10 30 C18 25 24 24 32 24 C40 24 46 25 54 30"); }
+  70%, 88% { d: path("M10 30 C10 25 10 25 32 25 C54 25 54 25 54 30"); }
+  100% { d: path("M10 30 C18 25 24 24 32 24 C40 24 46 25 54 30"); }
+}
+
+/* Nine pitches of the seventeen-stroke hatch, in three accelerating stages:
+   about 15, 45 and 80 units a second. The chuck is still for the first 16%. */
+@keyframes glyph-spinloop {
+  0%, 16% { transform: translateX(0); }
+  38% { transform: translateX(6px); }
+  64% { transform: translateX(34px); }
+  88% { transform: translateX(76px); }
+  100% { transform: translateX(90px); }
+}
+
+/* 4% AND NOT THE 8% THE REST OF THE FILE USES. The beam is the one part here
+   whose position means something at a named moment: `glyph-expA` lights e1 at
+   18% and `glyph-expB` lights e2 at 42%, and the beam is supposed to be over
+   the window that is lighting. A lead-in shifts the whole sweep later, so it
+   walks the beam backwards out of its own windows. At 8% the apex reached
+   x 37.54 when e2 lit, which is 0.46 outside that window's left edge at x 38,
+   and the sweep ran to 60% and collided with the developer wave fading in at
+   58%. At 4% the apex is 40.31, inside with 2.31 to spare, and the write still
+   finishes before the bath. Anything past 7.33% puts it outside again.
+
+   Retiming `glyph-expA` instead would be the other way round, and it is worse:
+   `mask-light` shares that keyframe and its windows are pinned to the lamp.
+
+   The lead-out is 8% rather than 4% because it is the only one here. Ending at
+   +18 snapped the beam 36 units back to -18 at every loop boundary. It runs
+   while the chip is under the developer, where slower is less distracting,
+   which the lead-in cannot afford. */
+@keyframes glyph-sweeploop {
+  0% { transform: translateX(0); }
+  4% { transform: translateX(-18px); }
+  56%, 92% { transform: translateX(18px); }
+  100% { transform: translateX(0); }
+}
+
+/* The next five are the two lithography glyphs' shared vocabulary: a resist
+   layer opening into a pattern, the chip dipping, the developer wave. Each
+   glyph still applies them in its own rule, so retiming one cannot retime the
+   other, and `.e2` is where the two deliberately differ. */
+@keyframes glyph-wholeon {
+  0% { opacity: 0; }
+  4%, 62% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
+/* `glyph-wholeon` brings the unbroken layer up over the same band by 4%, so for
+   the whole of this lead-in two elements are painting the shared edges at x 8
+   and x 56. That dissolve is the resist being re-coated, and it is why the
+   lead-in stops at 8%: held longer, the doubled edges read as a thick stroke
+   rather than a crossfade. */
+@keyframes glyph-partson {
+  0% { opacity: 1; }
+  8%, 62% { opacity: 0; }
+  70%, 100% { opacity: 1; }
+}
+
+@keyframes glyph-expA {
+  0%, 18% { opacity: 0; }
+  28%, 62% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
+@keyframes glyph-expB {
+  0%, 42% { opacity: 0; }
+  52%, 62% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
+@keyframes glyph-dip {
+  0%, 60% { transform: translateY(0); }
+  70%, 82% { transform: translateY(9px); }
+  94%, 100% { transform: translateY(0); }
+}
+
+@keyframes glyph-bath {
+  0%, 58% { opacity: 0; }
+  66%, 86% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+
+/* The trench's three parts are one gesture and share a cycle with no delay, so
+   they share a lead-in too. Retiming one of these three alone desynchronises
+   the floor from the walls that are supposed to be following it down. */
+@keyframes glyph-digfloorloop {
+  0% { transform: translateY(0); }
+  8% { transform: translateY(-12px); }
+  80%, 100% { transform: translateY(0); }
+}
+
+@keyframes glyph-digwalloop {
+  0% { stroke-dashoffset: 0; }
+  8% { stroke-dashoffset: 12; }
+  80%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes glyph-thinresloop {
+  0% { y: 22px; height: 12px; }
+  8% { y: 17px; height: 17px; }
+  80%, 100% { y: 22px; height: 12px; }
+}
+
+/* THE TWO PARTICLE KEYFRAMES ARE THE EXCEPTION AND THEY ARE LEFT AS THEY ARE.
+   This one and `glyph-landrise` open and close on opacity 0 while their seven
+   dots are drawn at rest, so a pointer arriving hides them and a pointer
+   leaving puts them back. No lead-in fixes it, because the gesture is a one-way
+   drift from an entry offset to a landing point and a cycle that both starts
+   and ends at the dot's own position has to come back to it. Coming back means
+   the dot reappearing where it rests at the end of every 1600ms beat, three or
+   four of them staggered, which trades one jump on arrival for a flicker that
+   runs the whole time a pointer is on the card.
+
+   The two resolutions both change something that is the owner's. Hiding the
+   dots at rest, one rule each in the at-rest block above, makes opacity 0 the
+   rest value and these keyframes correct as written with the choreography
+   untouched; it also means the still no longer shows gas in the chamber.
+   Starting the drift at the dot's own position keeps the still and costs
+   travel. Against the offsets in this file it leaves 74%, 65%, 57% and 41% of
+   each dot's distance, the last of them 7.1px over a 1600ms beat.
+
+   The owner looked at both and chose neither. The jump does not cost enough to
+   spend a still or a gesture on. Leave these two as they are. */
+@keyframes glyph-drift {
+  0% { opacity: 0; transform: translate(var(--sx), var(--sy)); }
+  20% { opacity: 1; }
+  85% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
+}
+
+/* 0.6 and not 0, because a zero-height rect is not painted at all and the film
+   then looked like it appeared from nothing a third of the way in. This is the
+   film the header works through under THE OPENING FRAME IS NOT WHERE THE
+   GESTURE STARTS. */
+@keyframes glyph-filmuploop {
+  0% { height: 7px; }
+  10% { height: 0.6px; }
+  82%, 100% { height: 7px; }
+}
+
+@keyframes glyph-flashsrc {
+  0%, 100% { transform: scale(1); }
+  18% { transform: scale(1.2); }
+}
+
+/* THE ONE GESTURE THAT PAID FOR ITS OWN LEAD-IN, and the exception to the rule
+   the header states. 18% is pinned twice, by `glyph-flashsrc`'s peak and by
+   `glyph-expA` lighting the windows, so the lead-in and the burst have to share
+   those 18% between them. The burst ran 0% to 18%, 540ms. It now runs 6% to
+   18%, 360ms, so a third of it went to the lead-in. There is no end hold to
+   take it out of instead.
+
+   180ms is the shortest lead-in here and it is still not short. The rays go
+   from full ink to nothing, which by the header's own measure is a large loss
+   and wants a longer wipe, not a shorter one. Buying the 180ms back means
+   cutting the lead-in to about 2%, which is 60ms and reads as the pop this
+   whole change exists to remove. The owner picked the burst, so the split is
+   theirs to move if they would rather have it. */
+@keyframes glyph-burstloop {
+  0% { opacity: 1; transform: scale(1); }
+  6% { opacity: 0; transform: scale(0.45); }
+  18% { opacity: 1; transform: scale(1.12); }
+  45%, 100% { opacity: 1; transform: scale(1); }
+}
+
+/* The other particle keyframe. `glyph-drift` above carries the reason both are
+   left opening and closing away from their still. */
+@keyframes glyph-landrise {
+  0% { opacity: 0; transform: translateY(13px); }
+  16% { opacity: 1; }
+  88% { opacity: 1; transform: translateY(var(--d)); }
+  100% { opacity: 0; transform: translateY(var(--d)); }
+}
+
+@keyframes glyph-filmdownloop {
+  0% { height: 6px; }
+  10% { height: 0.6px; }
+  82%, 100% { height: 6px; }
+}
+
+@keyframes glyph-slide11 {
+  to { transform: translateX(11px); }
+}
+
+/* The layer and the chuck above it descend together, so they share a lead-in
+   for the reason the trench's three do. */
+@keyframes glyph-polishloop {
+  0% { y: 35px; height: 4px; }
+  8% { y: 32px; height: 7px; }
+  78%, 100% { y: 35px; height: 4px; }
+}
+
+@keyframes glyph-descendloop {
+  0% { transform: translateY(0); }
+  8% { transform: translateY(-3px); }
+  78%, 100% { transform: translateY(0); }
+}
+
+@keyframes glyph-kerfcut {
+  0%, 8% { opacity: 1; stroke-dashoffset: 112; }
+  44% { opacity: 1; stroke-dashoffset: 0; }
+  64% { opacity: 1; }
+  82%, 100% { opacity: 0; stroke-dashoffset: 0; }
+}
+
+@keyframes glyph-partleftloop {
+  0% { transform: translateX(0); }
+  8%, 44% { transform: translateX(4px); }
+  76%, 100% { transform: translateX(0); }
+}
+
+@keyframes glyph-partrightloop {
+  0% { transform: translateX(0); }
+  8%, 44% { transform: translateX(-4px); }
+  76%, 100% { transform: translateX(0); }
+}
+
+/* ── playing ──────────────────────────────────────────────────────────────────
+
+   The card's own gesture and no second trigger. A pointer and the keyboard
+   already thicken the card's border, grow it and bring its sentence to full
+   ink, all in design-system.css, and the drawing answers the same two states so
+   the card has one gesture rather than two that happen to coincide.
+
+   Not gated on `(hover: hover)` or on a width. A 400px browser window on a
+   laptop has a pointer and should play; a 1024px tablet has none and cannot
+   hover whatever the rule says. Gating the drawing and not the border would
+   make the drawing the one part of the gesture that behaves differently.
+
+   Every animation is `infinite`, which is what variant C means, so a fresh
+   hover starts the cycle from zero with no script to restart it. The sample
+   page needed JavaScript for that only because its A variants ran once.
+
+   `--glyph-cycle` is a whole process start to finish; `--glyph-beat` is the one
+   part that keeps going while it runs, which is why the two deposition glyphs
+   read their particles off the beat and their film off the cycle. */
+
+.beta-root .type-card {
+  --glyph-beat: 1600ms;
+  --glyph-cycle: 3000ms;
+}
+
+/* 1 chip_prep */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="wafer-cut"] .cutv {
+  animation: glyph-drawloop var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="wafer-cut"] .cuth {
+  animation: glyph-drawloop var(--glyph-cycle) ease-in-out 180ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="wafer-cut"] .ticks {
+  animation: glyph-ticksloop var(--glyph-cycle) ease-out infinite;
+}
+
+/* 2 cleaning */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beaker"] .wave {
+  animation: glyph-riseloop var(--glyph-cycle) ease-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beaker"] .gloss {
+  animation: glyph-gloss var(--glyph-cycle) ease-in-out infinite;
+}
+
+/* 3 resist_coating */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="spinner"] .drop {
+  animation: glyph-spread var(--glyph-cycle) cubic-bezier(0.35, 0.05, 0.3, 1) infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="spinner"] .hatch {
+  animation: glyph-spinloop var(--glyph-cycle) linear infinite;
+}
+
+/* 4 ebeam_litho */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .beam {
+  animation: glyph-sweeploop var(--glyph-cycle) linear infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .whole {
+  animation: glyph-wholeon var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .parts {
+  animation: glyph-partson var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .e1 {
+  animation: glyph-expA var(--glyph-cycle) ease infinite;
+}
+
+/* The second window is exposed after the first, because a beam writes one
+   figure at a time. The light in photolitho reaches both at once, which is the
+   difference between the two glyphs and the reason they do not share a rule. */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .e2 {
+  animation: glyph-expB var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .work {
+  animation: glyph-dip var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="beam-column"] .bath {
+  animation: glyph-bath var(--glyph-cycle) ease infinite;
+}
+
+/* 5 etch */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="trench"] .floors {
+  animation: glyph-digfloorloop var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="trench"] .walls {
+  animation: glyph-digwalloop var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="trench"] .res {
+  animation: glyph-thinresloop var(--glyph-cycle) ease-in-out infinite;
+}
+
+/* 6 cvd */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="film-stack"] .g1 {
+  animation: glyph-drift var(--glyph-beat) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="film-stack"] .g2 {
+  animation: glyph-drift var(--glyph-beat) ease-in-out 260ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="film-stack"] .g3 {
+  animation: glyph-drift var(--glyph-beat) ease-in-out 520ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="film-stack"] .g4 {
+  animation: glyph-drift var(--glyph-beat) ease-in-out 130ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="film-stack"] .film {
+  animation: glyph-filmuploop var(--glyph-cycle) ease-out infinite;
+}
+
+/* 7 photolitho */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .src {
+  animation: glyph-flashsrc var(--glyph-cycle) ease-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .rays {
+  animation: glyph-burstloop var(--glyph-cycle) ease-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .whole {
+  animation: glyph-wholeon var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .parts {
+  animation: glyph-partson var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .e1 {
+  animation: glyph-expA var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .e2 {
+  animation: glyph-expA var(--glyph-cycle) ease infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .work {
+  animation: glyph-dip var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="mask-light"] .bath {
+  animation: glyph-bath var(--glyph-cycle) ease infinite;
+}
+
+/* 8 metal_deposition */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="crucible-plume"] .m1 {
+  animation: glyph-landrise var(--glyph-beat) ease-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="crucible-plume"] .m2 {
+  animation: glyph-landrise var(--glyph-beat) ease-out 280ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="crucible-plume"] .m3 {
+  animation: glyph-landrise var(--glyph-beat) ease-out 140ms infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="crucible-plume"] .film {
+  animation: glyph-filmdownloop var(--glyph-cycle) ease-out infinite;
+}
+
+/* 9 cmp. The pad turns at its own rate and not on the cycle, because a polish
+   is one continuous rub under a layer that thins once. */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="polish-pad"] .hatch {
+  animation: glyph-slide11 600ms linear infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="polish-pad"] .layer {
+  animation: glyph-polishloop var(--glyph-cycle) ease-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="polish-pad"] .headgrp {
+  animation: glyph-descendloop var(--glyph-cycle) ease-out infinite;
+}
+
+/* 10 dicing */
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="blade"] .kerf {
+  animation: glyph-kerfcut var(--glyph-cycle) ease-in-out infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="blade"] .pl {
+  animation: glyph-partleftloop var(--glyph-cycle) cubic-bezier(0.2, 0.9, 0.3, 1) infinite;
+}
+
+.beta-root .type-card:is(:hover, :focus-visible) .step-glyph[data-glyph="blade"] .pr {
+  animation: glyph-partrightloop var(--glyph-cycle) cubic-bezier(0.2, 0.9, 0.3, 1) infinite;
+}
+
+/* `!important`, which design-system.css does not need for its own reduced
+   motion and this does. The requirement is absolute: with motion off, nothing
+   here moves. An override that wins on specificity and file order instead
+   stops winning the moment somebody adds a rule below it, and the next person
+   to add a glyph will not count selectors first. `transition` goes with
+   `animation` because the requirement is about travel as well as motion and
+   nothing here should start transitioning without this catching it. */
+@media (prefers-reduced-motion: reduce) {
+  .beta-root .step-glyph,
+  .beta-root .step-glyph [class] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

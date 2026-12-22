@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 352" width="840" height="352"
+     font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif" fill="currentColor">
+  <!--
+    KANC 전자빔 카세트의 창 배치.
+
+    치수 출처. 칩 창의 폭 50 mm와 높이 8 / 18 / 28 mm는
+    `apps/web/lib/chip-layout.ts:23-33`의 `CASSETTE_WINDOWS`에서 가져왔다.
+    웨이퍼 창은 그 상수에 없다. 구 사이트의 job 빌더가 칩만 배치하기 때문이고,
+    2" 웨이퍼라는 것과 C·D 자리라는 것은 소유자가 2026-12-02에 알려 줬다.
+
+    이식본은 둘을 한 군데에 모았다. `apps/web/lib/beta/cassette.ts`의 `SEATS`가
+    두 카세트의 네 자리를 전부 들고, 칩 창은 거기서 파생된다. 그래서 이 그림이
+    아는 것과 코드가 아는 것이 이제 같다. 구 상수는 구 사이트가 사는 동안 남는다.
+
+    배치는 왼쪽 위부터 시계 방향으로 A·B·C·D다. 그래서 위 줄이 A·B,
+    아래 줄이 D·C가 된다.
+
+    오른쪽 열(B·C)만 OM으로 얼라인할 수 있다. 그래서 그 열에만 빗금을 깔았다.
+
+    1 mm = 3 px. 창의 높이 비는 실제 비율이고 웨이퍼는 지름 2"를 그대로 썼다.
+    색은 `currentColor`라서 라이트와 다크 양쪽에서 읽힌다.
+  -->
+  <defs>
+    <pattern id="om" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="currentColor" stroke-width="1" opacity="0.18"/>
+    </pattern>
+  </defs>
+
+  <g font-size="15" font-weight="600">
+    <text x="20" y="24">카세트 1</text>
+    <text x="440" y="24">카세트 2</text>
+  </g>
+
+  <!-- ── 카세트 1 ────────────────────────────────────────────── -->
+  <g transform="translate(20,40)">
+    <rect x="-8" y="-8" width="396" height="282" rx="6" fill="none" stroke="currentColor" opacity="0.35"/>
+    <rect x="186" y="-8" width="202" height="282" fill="url(#om)"/>
+
+    <!-- A : 8 mm 칩 -->
+    <rect x="0" y="39" width="150" height="24" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="75" y="33" font-size="13" text-anchor="middle">A · 8 mm</text>
+
+    <!-- B : 18 mm 칩 -->
+    <rect x="194" y="24" width="150" height="54" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="269" y="18" font-size="13" text-anchor="middle">B · 18 mm</text>
+    <!-- 22 mm 칩 두 장이 걸쳐 앉는 모습 -->
+    <g opacity="0.55">
+      <rect x="200" y="18" width="66" height="66" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+      <rect x="272" y="18" width="66" height="66" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+    </g>
+    <text x="269" y="100" font-size="11" text-anchor="middle" opacity="0.75">22 mm 칩 두 장</text>
+
+    <!-- D : 2" 웨이퍼 -->
+    <circle cx="75" cy="190" r="76" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="75" y="194" font-size="13" text-anchor="middle">D · 2″ 웨이퍼</text>
+
+    <!-- C : 2" 웨이퍼 -->
+    <circle cx="269" cy="190" r="76" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="269" y="194" font-size="13" text-anchor="middle">C · 2″ 웨이퍼</text>
+  </g>
+
+  <!-- ── 카세트 2 ────────────────────────────────────────────── -->
+  <g transform="translate(440,40)">
+    <rect x="-8" y="-8" width="396" height="282" rx="6" fill="none" stroke="currentColor" opacity="0.35"/>
+    <rect x="186" y="-8" width="202" height="282" fill="url(#om)"/>
+
+    <!-- A : 28 mm 칩 -->
+    <rect x="0" y="9" width="150" height="84" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="75" y="3" font-size="13" text-anchor="middle">A · 28 mm</text>
+
+    <!-- B : 18 mm 칩 -->
+    <rect x="194" y="24" width="150" height="54" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="269" y="18" font-size="13" text-anchor="middle">B · 18 mm</text>
+    <g opacity="0.55">
+      <rect x="200" y="18" width="66" height="66" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+      <rect x="272" y="18" width="66" height="66" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+    </g>
+    <text x="269" y="100" font-size="11" text-anchor="middle" opacity="0.75">22 mm 칩 두 장</text>
+
+    <!-- D : 18 mm 칩 -->
+    <rect x="0" y="163" width="150" height="54" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="75" y="157" font-size="13" text-anchor="middle">D · 18 mm</text>
+
+    <!-- C : 2" 웨이퍼 -->
+    <circle cx="269" cy="190" r="76" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="269" y="194" font-size="13" text-anchor="middle">C · 2″ 웨이퍼</text>
+  </g>
+
+  <!-- 범례 -->
+  <g font-size="12" transform="translate(20,340)">
+    <rect x="0" y="-10" width="22" height="12" fill="url(#om)" stroke="currentColor" opacity="0.5"/>
+    <text x="30" y="0">빗금 친 오른쪽 열(B · C)만 OM으로 얼라인할 수 있습니다</text>
+    <text x="430" y="0" opacity="0.75">칩 창은 모두 폭 50 mm · 점선은 22 mm 칩</text>
+  </g>
+</svg>

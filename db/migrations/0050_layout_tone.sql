@@ -1,0 +1,58 @@
+-- Unit 204: which resist tone a layout's shapes are drawn for, because the
+-- surface now produces a layout whose whole difference from another is its
+-- tone.
+--
+-- THIS BREAKS 0004's STANDING DECISION, DELIBERATELY AND ONLY HERE. That file's
+-- own paragraph says `No layout constraint is recorded or enforced here`, and
+-- the thirteen columns it and 0041 built carry nothing about what the drawing is
+-- for: a layout is a file, what the analyzer measured, and pointers at its
+-- bytes. The reason that held is that every other property of a layout belongs
+-- to a slot, checked when work is booked into one, so recording it on the row
+-- would be the site claiming to know something it does not.
+--
+-- The tone is not that kind of property. The tone conversion writes a SECOND
+-- layouts row off a first one, and the only thing that differs between them is
+-- the tone the shapes are drawn for: same designer, same extent, same layer
+-- numbers, and a name that is the original's with a suffix. Without a column
+-- the shelf shows two near-identical cards and a designer picks the wrong one
+-- for a booking. So this is recorded because the site is what produced it, which
+-- is the one footing 0004's rule does not cover.
+--
+-- 0004's OWN PARAGRAPH IS NOT EDITED AND CANNOT BE. scripts/migrations.ts holds
+-- the sha256 of every applied file and refuses one that changed afterwards, so
+-- this file is where the exception is written down and 0004 stands as the
+-- history of the decision. 0047 treated 0020 the same way.
+--
+-- THE VOCABULARY IS RESIST_TONES AND NOT A NEW PAIR.
+-- apps/web/lib/beta/step-registry.ts already spells this `negative` /
+-- `positive` for a resist in the catalog, and the CHECK below is that list.
+-- `n_type` / `p_type` is the lab's spoken form and inventing it here would give
+-- the schema two vocabularies for one distinction. They stay two unrelated
+-- questions in code: a resist's tone is what develops, a layout's tone is what
+-- the shapes are for, and nothing joins the two columns. The shared spelling is
+-- so a reader meeting both reads one word, not so a future query may equate
+-- them.
+--
+-- NULLABLE, AND NULL IS `NOBODY SAID`. Every row that exists when this applies
+-- was uploaded through a form that never asked, and upload still does not ask:
+-- the analyzer reads shapes and no reading of a GDS says which resist a designer
+-- meant it for. A default of `negative` was the alternative and is worse than no
+-- answer, because the lab does draw positive layouts by hand and the row would
+-- then assert the opposite of the truth on a file nobody can re-examine. The
+-- card prints the tone only for a row that has one.
+--
+-- NO PROVENANCE LINK, AND THAT IS A KNOWN GAP RATHER THAN AN OVERSIGHT. A
+-- converted row does not name the layout it was converted from, so deleting the
+-- original leaves the output with nothing pointing at where it came from. A
+-- `converted_from_layout_id INTEGER REFERENCES layouts(id)` is the shape that
+-- would close it, and it is not in this file because it needs decisions this
+-- unit has no evidence for: what a delete of the original should do to the
+-- child (RESTRICT would stop a designer deleting their own file, SET NULL
+-- re-creates this gap, CASCADE deletes bytes the designer never asked to lose),
+-- and whether the chain is one deep or many. Until that is answered the output's
+-- own name and its tone are what tell a designer where it came from.
+--
+-- No index. Nothing looks a layout up by tone: the column is read on rows the
+-- owner clause already selected, which is the same reason 0041 gave for
+-- pattern_svg_file_id having none.
+ALTER TABLE layouts ADD COLUMN tone TEXT CHECK (tone IN ('negative', 'positive'));

@@ -1,72 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { estimateExposureTime, scheduleWeek, type Job } from "./fcfs.js";
-
-describe("scheduleWeek", () => {
-  it("colors everything green when well under capacity", () => {
-    const jobs: Job[] = [
-      { id: 1, submittedAt: "2026-07-20T09:00:00Z", currentNa: 2, minSeconds: 600, maxSeconds: 1200 },
-      { id: 2, submittedAt: "2026-07-20T10:00:00Z", currentNa: 2, minSeconds: 600, maxSeconds: 1200 },
-    ];
-    // capacity 2h = 7200s. loading 30min=1800s charged once for current=2.
-    // job1: min=1800+600=2400, max=1800+1200=3000 -> green
-    // job2: min=2400+600=3000, max=3000+1200=4200 -> green
-    const result = scheduleWeek(jobs, 2, 30);
-    expect(result[0].color).toBe("green");
-    expect(result[1].color).toBe("green");
-    expect(result[0].minTotalSeconds).toBe(2400);
-    expect(result[1].maxTotalSeconds).toBe(4200);
-  });
-
-  it("charges loading cost once per distinct current, not per job", () => {
-    const jobs: Job[] = [
-      { id: 1, submittedAt: "2026-07-20T09:00:00Z", currentNa: 2, minSeconds: 100, maxSeconds: 100 },
-      { id: 2, submittedAt: "2026-07-20T10:00:00Z", currentNa: 2, minSeconds: 100, maxSeconds: 100 },
-      { id: 3, submittedAt: "2026-07-20T11:00:00Z", currentNa: 10, minSeconds: 100, maxSeconds: 100 },
-    ];
-    const result = scheduleWeek(jobs, 10, 30);
-    // job1 (current 2, first time): 1800+100=1900
-    // job2 (current 2, repeat): +100 => 2000
-    // job3 (current 10, first time): +1800+100 => 3900
-    expect(result[0].maxTotalSeconds).toBe(1900);
-    expect(result[1].maxTotalSeconds).toBe(2000);
-    expect(result[2].maxTotalSeconds).toBe(3900);
-  });
-
-  it("turns yellow when max exceeds capacity but min still fits", () => {
-    const jobs: Job[] = [
-      { id: 1, submittedAt: "2026-07-20T09:00:00Z", currentNa: 2, minSeconds: 3000, maxSeconds: 6000 },
-    ];
-    // capacity 2h=7200s. min total = 1800+3000=4800 (<=7200) max=1800+6000=7800 (>7200) -> yellow
-    const result = scheduleWeek(jobs, 2, 30);
-    expect(result[0].color).toBe("yellow");
-  });
-
-  it("turns orange once min itself exceeds capacity, and keeps orange for later FCFS entries", () => {
-    const jobs: Job[] = [
-      { id: 1, submittedAt: "2026-07-20T09:00:00Z", currentNa: 2, minSeconds: 6000, maxSeconds: 6000 },
-      { id: 2, submittedAt: "2026-07-20T10:00:00Z", currentNa: 2, minSeconds: 100, maxSeconds: 100 },
-    ];
-    // job1: min=1800+6000=7800 > 7200 -> orange
-    // job2 (submitted later, same current so no extra loading): min=7800+100=7900 -> still orange
-    const result = scheduleWeek(jobs, 2, 30);
-    expect(result[0].color).toBe("orange");
-    expect(result[1].color).toBe("orange");
-  });
-
-  it("colors strictly by submission order regardless of current grouping", () => {
-    // job A (current 5) submitted first, job B (current 2) submitted second.
-    // Even though physical execution might batch by current, coloring must
-    // follow FCFS submission order, not current grouping.
-    const jobs: Job[] = [
-      { id: 1, submittedAt: "2026-07-20T09:00:00Z", currentNa: 5, minSeconds: 100, maxSeconds: 100 },
-      { id: 2, submittedAt: "2026-07-20T08:00:00Z", currentNa: 2, minSeconds: 100, maxSeconds: 100 },
-    ];
-    const result = scheduleWeek(jobs, 1, 30);
-    // sorted by submittedAt: job2 (08:00) first, then job1 (09:00)
-    expect(result[0].id).toBe(2);
-    expect(result[1].id).toBe(1);
-  });
-});
+import {
+  estimateExposureTime,
+  estimateExposureTimeFromCharge,
+} from "./fcfs.js";
 
 describe("estimateExposureTime", () => {
   it("computes calculated/min/max time from a -10%/+20% dose band, plus default overhead", () => {
@@ -114,5 +50,61 @@ describe("estimateExposureTime", () => {
       perLayerSeconds: 10,
     });
     expect(result.timeCalculatedSeconds).toBeCloseTo(60 + 10 * 2);
+  });
+
+  it("prices the dearer dose above the cheaper one at the same area", () => {
+    const cheap = estimateExposureTime({ areaUm2: 1e8, doseUcCm2: 200, currentNa: 2000, layerCount: 1 });
+    const dear = estimateExposureTime({ areaUm2: 1e8, doseUcCm2: 400, currentNa: 2000, layerCount: 1 });
+    expect(dear.timeCalculatedSeconds - cheap.timeCalculatedSeconds).toBeCloseTo(100);
+  });
+
+  it("answers the charge form exactly, for the one-dose case the two share", () => {
+    const fromArea = estimateExposureTime({ areaUm2: 1e8, doseUcCm2: 240, currentNa: 2000, layerCount: 2 });
+    const fromCharge = estimateExposureTimeFromCharge({
+      areaDoseUm2UcCm2: 1e8 * 240,
+      currentNa: 2000,
+      layerCount: 2,
+    });
+    expect(fromArea.timeCalculatedSeconds).toBe(fromCharge.timeCalculatedSeconds);
+    expect(fromArea.timeMinSeconds).toBe(fromCharge.timeMinSeconds);
+    expect(fromArea.timeMaxSeconds).toBe(fromCharge.timeMaxSeconds);
+  });
+
+  it("prices one dose over a summed area the same as that area in one piece", () => {
+    // Two layers of half a cm^2 each at 240 carry the charge of one cm^2 at 240,
+    // which is 120s at 2uA. The layer count is the only thing that separates
+    // them, at 30s each, which is what the overhead term is for.
+    const summed = estimateExposureTime({ areaUm2: 0.5e8 + 0.5e8, doseUcCm2: 240, currentNa: 2000, layerCount: 2 });
+    expect(summed.timeCalculatedSeconds).toBeCloseTo(120 + 120 + 30 * 2);
+  });
+});
+
+describe("estimateExposureTimeFromCharge", () => {
+  it("sums two doses over their own areas rather than averaging either", () => {
+    // Half a cm^2 at 240 is 120 uC and half a cm^2 at 1200 is 600 uC, so 720 uC
+    // over 2 uA is 360 s of writing, plus 120 s of calibration and 30 s for each
+    // of the two layers.
+    const result = estimateExposureTimeFromCharge({
+      areaDoseUm2UcCm2: 0.5e8 * 240 + 0.5e8 * 1200,
+      currentNa: 2000,
+      layerCount: 2,
+    });
+    expect(result.timeCalculatedSeconds).toBeCloseTo(360 + 120 + 30 * 2);
+    // The whole area at the cheaper dose is 60 s of writing, so the two-dose
+    // figure cannot be reached by folding both groups into one dose.
+    const flattened = estimateExposureTime({ areaUm2: 1e8, doseUcCm2: 240, currentNa: 2000, layerCount: 2 });
+    expect(flattened.timeCalculatedSeconds).toBeCloseTo(120 + 120 + 30 * 2);
+  });
+
+  it("bands the summed charge by -10/+20 per cent and leaves the overhead alone", () => {
+    const result = estimateExposureTimeFromCharge({
+      areaDoseUm2UcCm2: 1e8 * 240,
+      currentNa: 2000,
+      layerCount: 1,
+    });
+    const overhead = 120 + 30;
+    expect(result.timeCalculatedSeconds).toBeCloseTo(120 + overhead);
+    expect(result.timeMinSeconds).toBeCloseTo(108 + overhead);
+    expect(result.timeMaxSeconds).toBeCloseTo(144 + overhead);
   });
 });

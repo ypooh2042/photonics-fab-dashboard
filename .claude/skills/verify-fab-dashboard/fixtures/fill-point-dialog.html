@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>fill order</title></head><body>
+<main>
+<button id="open" type="button">펜</button>
+<dialog id="d"><label>길이 <input name="durationS1" type="number"></label>
+<button id="close" type="button">닫기</button></dialog>
+<button id="save" type="button">저장</button>
+<p id="out" class="meta">saved: (nothing)</p>
+<script>
+ // Records what the save actually saw, which is the only question D348 asks.
+ const d = document.getElementById("d");
+ document.getElementById("open").onclick = () => d.showModal();
+ document.getElementById("close").onclick = () => d.close();
+ document.getElementById("save").onclick = () => {
+   const v = document.querySelector('[name="durationS1"]').value;
+   document.getElementById("out").textContent = "saved: " + (v === "" ? "(empty)" : v);
+ };
+</script>
+</main></body></html>

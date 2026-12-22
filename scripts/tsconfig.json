@@ -1,0 +1,37 @@
+{
+  // The gate for every script that stays inside Node. It checks declarations,
+  // which is the whole of what `skipLibCheck` used to turn off here.
+  //
+  // THE SCRIPTS WHOSE DEPENDENCIES ARE TYPED FOR A BROWSER ARE EXCLUDED AND
+  // HAVE THEIR OWN CONFIG. backfill-layout-pattern-svg.ts, like the two other
+  // layout scripts beside it, imports
+  // lib/beta/layouts.ts, which takes a type from lib/beta/session.ts, which
+  // imports `next/headers`. Next's own declarations do not typecheck standalone
+  // against any lib this directory could name: measured, 46 errors with
+  // `lib: ["ES2022"]` and still 7 with DOM and the React types added, every one
+  // of them inside node_modules and none in this repository.
+  // check-step-descriptions.ts reaches KaTeX's, which name `HTMLElement` once.
+  // So the relaxation those scripts
+  // need is real, and tsconfig.dom-coupled.json is where it is spent rather than
+  // here, where it would also cover the rest of this directory, which imports
+  // nothing but Node, better-sqlite3 and zod. Measured: those are clean with the
+  // check on.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": false,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["../apps/web/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["backfill-layout-pattern-svg.ts", "check-step-descriptions.ts", "read-align-marks.ts", "redraw-layout-preview.ts"]
+}

@@ -1,0 +1,58 @@
+-- Unit 95: the requirement set onto the e-beam windows the placer already laid.
+--
+-- The placer did not write `requirement_set`, so every slot it laid for the
+-- standing e-beam run carries NULL there. slot-fit.ts excludes the align
+-- markers and the field blocks from an exposure's measured area only when a set
+-- names them, so a window carrying none prices every layer the file draws as
+-- pattern. Measured on a verification instance: a commissioned body that
+-- reserves 7 minutes in a hand-opened 30 minute window at 20 nA naming
+-- kanc_ebeam_v1 reserves 93 minutes in the placer's own 30 minute window at the
+-- same current, off 37.480 mm2 over two layers instead of 1.480 mm2 over one.
+-- The booking is then refused `over_capacity`, which is every commission into
+-- every placed Tuesday.
+--
+-- THE CODE FIX DOES NOT REACH THESE ROWS, which is why this file exists. The
+-- placer offers every occurrence to the database and 0025's unique index keeps
+-- the new ones, so a re-run reports every existing date as `already` and writes
+-- nothing to it. That idempotence is the property the whole unit rests on and
+-- is not worth breaking to repair twenty-six rows; a statement that repairs
+-- them once is the smaller thing.
+--
+-- KEYED ON THE TIMETABLE AND NOT ON THE STEP TYPE. An `ebeam_litho` slot with
+-- no requirement set is a legal choice an operator can make: STEP_TYPE_RULES
+-- calls `requirementSets` the sets a slot of that type MAY carry, the open form
+-- offers an explicit none, and slots.ts checks the pairing one way only. So a
+-- blanket UPDATE over the step type would overwrite a person's decision. What
+-- this repairs is a value the placer never stated, and `placed_by_timetable`
+-- names exactly the rows the placer wrote.
+--
+-- WHAT IT CANNOT TELL APART, SAID PLAINLY: a row that was never given a set
+-- from a placed row whose set a 공정 관리자 deliberately cleared. Nothing
+-- distinguishes them in the table. It is safe here because no placed row has
+-- been touched at all -- every one of them still has a null operator memo, a
+-- null closed_at and no opener -- and because every e-beam window on this
+-- surface that a person did open by hand names this set. A later run of this
+-- statement on a database where an operator has cleared one would undo that.
+--
+-- CLOSED ROWS TOO. A closed window takes no new booking, so the set changes
+-- nothing for it, and leaving it out would mean the rows the placer laid no
+-- longer all state their run's conditions. The simpler statement is the one
+-- that cannot drift.
+--
+-- A BOOKING ALREADY IN ONE OF THESE WINDOWS IS NOT RE-JUDGED. The gate runs on
+-- the request, not on the row, exactly as it is not re-run on a deferred
+-- booking. This writes one column on `slots` and touches no `bookings` row, so
+-- a commitment keeps its frozen `reserved_minutes` and its commission. Every
+-- such booking would have been priced against the inflated area and so reserved
+-- more minutes than it needs, which leaves the window under-subscribed rather
+-- than over-subscribed; that is a figure to correct by hand if anybody cares,
+-- not a thing to rewrite under a designer.
+--
+-- The literal is the same fact SLOT_TIMETABLES.ebeam_window.requirementSet
+-- states, which is 0025's own idiom: the registry states it for every future
+-- slot and the schema states it again for the rows already here.
+
+UPDATE slots
+   SET requirement_set = 'kanc_ebeam_v1'
+ WHERE placed_by_timetable = 'ebeam_window'
+   AND requirement_set IS NULL;

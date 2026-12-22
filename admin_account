@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Interactively manage the single site admin account for the new (beta) surface:
+# create the first one, edit its details, change its password, or hand the office
+# to another account. Writes only data/fab_dashboard.sqlite, which .gitignore
+# excludes, so no real name reaches a committed file.
+#
+# Unlike password_change, this does NOT restart the web service. That script
+# edits .env.local, whose values the app reads once at boot; this one writes rows
+# getDb() reads live, so a restart would only cause downtime. The post-write
+# assertion is a masked read-back instead.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$REPO_ROOT"
+
+# --db points at a different sqlite file, for working on a restored backup
+# instead of the live database. Without it the helper resolves DB_PATH the same
+# way the running service does.
+DB_ARGS=()
+if [[ "${1:-}" == "--db" ]]; then
+  if [[ -z "${2:-}" ]]; then
+    echo "--db 뒤에 경로를 적어주세요." >&2
+    exit 1
+  fi
+  DB_ARGS=(--db "$2")
+  echo "대상 데이터베이스: $2"
+fi
+HELPER=(npx tsx scripts/admin-account.ts)
+
+read_secret_twice() {
+  # Writes the confirmed secret to the named variable. Confirmation is checked
+  # here; the length policy lives in one TypeScript function the web also calls,
+  # so the two cannot drift and this script states no limit of its own.
+  local label="$1" target="$2" first second
+  read -rsp "$label: " first
+  echo
+  read -rsp "$label 확인: " second
+  echo
+  if [[ "$first" != "$second" ]]; then
+    unset first second
+    echo "두 비밀번호가 일치하지 않습니다." >&2
+    exit 1
+  fi
+  printf -v "$target" '%s' "$first"
+  unset first second
+}
+
+create_admin() {
+  echo "관리자 계정이 없습니다. 새로 만듭니다."
+  read -rp "이름: " name
+  read -rp "이메일: " email
+  read -rp "로그인 ID: " username
+  local password=""
+  read_secret_twice "비밀번호" password
+
+  ADMIN_NAME="$name" ADMIN_EMAIL="$email" ADMIN_USERNAME="$username" ADMIN_PASSWORD="$password" \
+    "${HELPER[@]}" create "${DB_ARGS[@]}"
+  unset password
+}
+
+edit_admin() {
+  echo "비워 두면 지금 값을 그대로 둡니다."
+  read -rp "이름: " name
+  read -rp "이메일: " email
+  read -rp "로그인 ID: " username
+
+  ADMIN_NAME="$name" ADMIN_EMAIL="$email" ADMIN_USERNAME="$username" "${HELPER[@]}" edit "${DB_ARGS[@]}"
+}
+
+change_admin_password() {
+  read -rsp "기존 관리자 비밀번호: " current
+  echo
+  local password=""
+  read_secret_twice "새 비밀번호" password
+
+  ADMIN_CURRENT_PASSWORD="$current" ADMIN_PASSWORD="$password" "${HELPER[@]}" password "${DB_ARGS[@]}"
+  unset current password
+}
+
+transfer_office() {
+  echo "넘겨받을 계정은 이미 승인된(사용 중) 계정이어야 합니다."
+  read -rp "새 관리자의 로그인 ID: " target
+
+  ADMIN_TARGET_USERNAME="$target" "${HELPER[@]}" transfer "${DB_ARGS[@]}"
+}
+
+CURRENT="$("${HELPER[@]}" status "${DB_ARGS[@]}")"
+
+if [[ "$CURRENT" == "none" ]]; then
+  create_admin
+  exit 0
+fi
+
+echo "현재 관리자: ${CURRENT#admin }"
+echo "무엇을 하시겠습니까?"
+echo "  1) 관리자 정보 수정 (이름 / 이메일 / 로그인 ID)"
+echo "  2) 관리자 비밀번호 변경"
+echo "  3) 관리자 권한 이전"
+read -rp "선택 (1/2/3): " choice
+case "$choice" in
+  1) edit_admin ;;
+  2) change_admin_password ;;
+  3) transfer_office ;;
+  *) echo "1, 2, 3 중에서만 입력할 수 있습니다." >&2; exit 1 ;;
+esac

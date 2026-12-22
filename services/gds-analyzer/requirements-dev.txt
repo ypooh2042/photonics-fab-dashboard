@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+# Reads the preview PNG back, so a blank render fails instead of passing.
+pillow==12.3.0

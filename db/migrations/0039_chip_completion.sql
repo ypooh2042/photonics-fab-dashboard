@@ -1,0 +1,48 @@
+-- Unit 137: the flow a designer has declared finished.
+--
+-- `공정 최종 완료 처리 기능 추가. 척추를 끝까지 채우면 공정 최종 완료 처리를 할
+-- 것인지를 묻는 팝업 띄우기. 여기서 완료를 누르면 최종 완료 처리됨. 다만 다시
+-- 되돌리는 기능도 만들어야 함.`
+--
+-- A SECOND FACT AND NOT A SECOND READING OF 0016. The spine being full says
+-- every step has a stamp on it; this says the designer has looked at that and
+-- closed the flow. The two can disagree in one direction only, which is the
+-- whole reason this column exists: a flow can be marked done through its last
+-- step and still be one the designer is not finished with. 0016's own comment
+-- rules out a cursor on chips for progress, and none of that argument applies
+-- here, because this value names no position and survives every reorder.
+--
+-- ONE NULLABLE COLUMN AND NOT A PAIR OF FLAGS. NULL is "not closed" and a
+-- stamp is "closed", so there is no third state to represent and no two columns
+-- that could disagree about which one holds. Reverting writes NULL back, which
+-- is why `되돌리는 기능` needs nothing of its own in this schema: the operation
+-- it undoes wrote one value and it writes the other.
+--
+-- A TIMESTAMP AND NOT A FLAG, for 0016's reasons in full: the same byte count,
+-- it says when, and one representation of not-closed rather than NULL and 0
+-- both meaning it. The format CHECK is 0006's and 0007's, and it is the one
+-- 0016 put on flow_steps.completed_at word for word.
+--
+-- NO completed_by. 0024 keeps named_by and slot_operator_grants keeps its
+-- grantor because an admin decides something about somebody else, so the row
+-- cannot say who without a column for them. This decision is the designer's own
+-- about their own chip: lib/beta/flows.ts runs every write here through
+-- assertOwnChip, so owner_user_id on this very row is already who pressed it. A
+-- second copy of that is one of the two able to disagree with the other, which
+-- is the argument this schema makes about commissionsByKind and about the step
+-- count on the listing.
+--
+-- NOT THE archived_at 0015 DELETED, WHICH IS THE COLUMN THIS ONE WOULD BE
+-- MISTAKEN FOR. That one was a soft archive and it went away because 어차피
+-- 의뢰자는 의뢰만 할 뿐 따로 기록하지 않음: there was nobody for whom a hidden,
+-- kept row was worth the state it added. This column hides nothing and keeps
+-- nothing extra. It says the process is finished and leaves the chip exactly
+-- where it was on the listing, in the same order, with every control it had.
+-- The owner asked for a completion and for it to be reversible, and asked for
+-- no hiding and no locking, so a finished flow is still an editable flow.
+--
+-- No index. Every read of it is a chip already being read by id or by owner,
+-- which 0007's idx_chips_owner serves.
+ALTER TABLE chips ADD COLUMN completed_at TEXT CHECK (
+  completed_at IS NULL OR completed_at IS strftime('%Y-%m-%d %H:%M:%S', completed_at)
+);

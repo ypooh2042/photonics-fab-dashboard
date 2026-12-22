@@ -22,31 +22,8 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Always-visible thin scrollbar for the header nav tab strip, so overflow
-   (rather than the old line-wrap) reads as an obvious "scroll for more"
-   affordance instead of silently cutting content off. */
-.nav-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
-}
-.nav-scroll::-webkit-scrollbar {
-  height: 6px;
-}
-.nav-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.nav-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.25);
-  border-radius: 3px;
-}
-@media (prefers-color-scheme: dark) {
-  .nav-scroll {
-    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
-  }
-  .nav-scroll::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.3);
-  }
+  /* Arial keeps the Latin here, which is what this surface has always drawn.
+     Pretendard is named only so Hangul stops landing on whatever CJK font the
+     reader's OS picks, which on the owner's machine was the Japanese one. */
+  font-family: Arial, Helvetica, var(--font-pretendard), sans-serif;
 }

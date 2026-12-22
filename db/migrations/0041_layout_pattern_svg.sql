@@ -1,0 +1,34 @@
+-- Unit 144: the analyzer's per-layer polygon document, kept, so the figure
+-- beside the exposure layer list draws the patterns a dose writes instead of
+-- each layer's bounding box.
+--
+-- The analyzer has always answered with that document. `_analyze_layout` writes
+-- one `<g data-layer="L:D" class="gds-layer">` per layer and the old surface
+-- renders it directly, so the only thing missing was a place to put it: upload
+-- picked one of the analyzer's two drawings for `svg_file_id` and dropped the
+-- other, and the figure was left building rectangles out of layers_json.
+--
+-- A THIRD COLUMN AND NOT A SECOND MEANING FOR svg_file_id. That one holds
+-- whichever drawing a browser can show whole, which is a PNG for every layout
+-- here but one, and the PNG is the only one of the two that leaves the
+-- align-marker and field-block layers out of the picture. Pointing it at the
+-- layer-grouped document instead would put the lab's template back into every
+-- shelf thumbnail and every hero, which is what #141 took out of them:
+-- 이미지에서 안 보이게 빼주면 좋겠어. 물론 gds 파일 안에는 포함되어 있게. So the
+-- two columns answer two different questions, which is what makes them two.
+--
+-- Nullable, and NULL is the single representation of "no pattern document",
+-- which is what svg_file_id above already means by it. Three things arrive here
+-- as NULL and the figure falls back to its rectangles for all three: an
+-- analysis that crossed the analyzer's own 25M-vertex ceiling and therefore
+-- carries no SVG at all, a layout with no drawn geometry, and a document too
+-- large for the dialog to hold open. lib/beta/layouts.ts carries the last one's
+-- measurement.
+--
+-- RESTRICT by default, like the two file columns beside it, so account
+-- retirement still has to delete a person's layouts before the layout_files
+-- rows those layouts name.
+--
+-- No index. svg_file_id has none either, for downloadNameFor's reason: nothing
+-- looks a layout up by the file it draws, only the file by the layout.
+ALTER TABLE layouts ADD COLUMN pattern_svg_file_id INTEGER REFERENCES layout_files(id);

@@ -1,0 +1,24 @@
+-- Unit 3: a name in each language. The site is bilingual, so a person is too.
+--
+-- display_name stays the name in the primary language and stays required.
+-- display_name_en is the same person's name written in English, and it is
+-- nullable because most people will never give one: NULL is the single
+-- representation of "no English name", which is why the CHECK refuses a blank
+-- string rather than letting '' mean the same thing in a second way.
+--
+-- Two columns rather than a user_names table. Two languages is the whole
+-- domain here, the toggle in the nav offers exactly those two, and a join table
+-- would turn "what is this person called" into a per-call-site query with no
+-- new fact recorded.
+--
+-- This is the person, not the account, so retirement keeps it exactly as it
+-- keeps display_name and email. The three CHECKs 0002 added pair retirement
+-- with the login id, the password and deleted_at, and a name is none of those.
+--
+-- A plain ADD COLUMN, not the twelve-step rebuild 0002 needed. The column is
+-- nullable with no default, so SQLite adds it in place and the table's existing
+-- CHECK constraints are untouched: measured on a database built from the
+-- baseline plus 0001 and 0002, where the retirement CHECKs still fire
+-- afterwards and the pre-existing row reads NULL.
+ALTER TABLE users ADD COLUMN display_name_en TEXT
+  CHECK (display_name_en IS NULL OR length(trim(display_name_en)) > 0);

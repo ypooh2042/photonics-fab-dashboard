@@ -1,0 +1,67 @@
+-- Unit 92: the process condition library is withdrawn.
+--
+-- 공정 조건 관리는 폐기. 어차피 슬롯에 맞춰서 공정조건이 고정되니까 이런 기능이
+-- 필요하면 이쪽에서 조정하는게 나을듯. 일단 지금은 아예 폐기하자.
+--
+-- 0011 built this table on the premise that the lab states its conditions in
+-- advance and the process manager is who states them. The premise held; the
+-- place was wrong. A slot already fixes what a commission runs at, so a
+-- separate library of published rows is a second home for the same numbers,
+-- and two homes for one number is the thing this surface keeps deleting.
+-- Whatever the lab needs here next belongs on the slot.
+--
+-- NOTHING IS COPIED DOWN, and that is a measurement rather than a hope.
+-- setCommissionPresets never made a step read through this table: it copied the
+-- row's params and materials onto the member in the same statement that set
+-- preset_id, so every step that named a condition already carries that
+-- condition's own numbers in planned_params and planned_materials. A preset was
+-- the source a step copied from, never a pointer the step read through. So
+-- dropping the column loses the provenance and no value, and the three members
+-- of a body keep the figures somebody picked for them byte for byte. Measured
+-- on a database built from the baseline plus every migration with a body's
+-- conditions applied through the real route: flow_steps unchanged at 17 rows,
+-- and all three members' planned_params and planned_materials identical across
+-- this file.
+--
+-- What a designer loses with the pointer is the lock, not the numbers.
+-- flows.ts refused a parameter write to a step naming a condition, so the three
+-- boxes were read-only and the panel was the only writer. With the panel gone
+-- that refusal would leave a commission's numbers unreachable by anybody, so it
+-- goes in the same wave and the member's own boxes become the writer they are
+-- on every other step.
+--
+-- AND THE BOOKING GATE LOSES preset_missing, which is the one behaviour change
+-- here that is not a deletion. A body with an unpicked member could not be
+-- booked. Nothing replaces that block, because nothing has to: 0011's own note
+-- on dose_missing said it was unreachable only while "a published condition
+-- carries a dose by construction" and that it "comes back the moment" that
+-- guarantee goes. It comes back here. A body whose exposure names no dose is
+-- refused by dose_missing with the position to go and type it, and the boxes
+-- to type it in are the ones the paragraph above just unlocked.
+--
+-- THE INDEX GOES BEFORE THE COLUMN, measured rather than reasoned: SQLite
+-- refuses ALTER TABLE ... DROP COLUMN for a column an index names, and this one
+-- is named twice over, as the indexed column and in the partial WHERE. With the
+-- index still there the drop fails with
+--   error in index idx_flow_steps_preset after drop column: no such column
+-- No CHECK on flow_steps names preset_id, so this is a plain drop and not the
+-- twelve-step table rebuild. The rebuild would have had to carry
+-- idx_flow_steps_commission_type, the UNIQUE (chip_id, position) the two-phase
+-- reorder in flows.ts depends on, and the CASCADE to chips across with it, for
+-- a column no constraint mentions.
+DROP INDEX idx_flow_steps_preset;
+
+ALTER TABLE flow_steps DROP COLUMN preset_id;
+
+-- The table last, so no foreign key outlives its target. Its three indexes go
+-- with it, which is why they are not named: SQLite drops a table's indexes with
+-- the table, and naming them here would fail on the second run of a file the
+-- ledger already makes run once.
+--
+-- Dropped and not retired, although retire-not-delete is this schema's rule for
+-- published rows. That rule protects a row somebody planned against, and the
+-- paragraph above is why nothing is planned against one of these any more: the
+-- plans hold their own copies. Keeping the table would keep the surface's
+-- second source of truth on the books with no page reading it, which is the
+-- thing being withdrawn.
+DROP TABLE step_presets;

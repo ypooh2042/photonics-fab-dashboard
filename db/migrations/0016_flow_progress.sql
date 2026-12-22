@@ -1,0 +1,35 @@
+-- Where a flow has got to, as one column on the step it is about.
+--
+-- 맨 첫 페이지에 각 공정별로 현재 진행도를 척추로 보여주는 형식이면 좋을 것
+-- 같음. 각 사용자가 알아서 진행도 업데이트하면 됨. So the listing draws a spine
+-- per flow and the designer is the only writer of it. Nothing derives this.
+--
+-- ON THE STEP AND NOT A CURSOR ON THE CHIP. A single progress_position on chips
+-- is smaller and was the first shape considered, and a flow is reorderable,
+-- which is what rules it out: 0007's positions are rewritten whole by every
+-- move, insert, duplicate and delete, so the number 3 means a different step
+-- after any of them and the cursor would silently follow the arithmetic instead
+-- of the work. A column on flow_steps travels with the row's identity, so a
+-- designer who marks three steps done and then moves one still has those three
+-- steps done. The same argument is why 0007 chose two tables over one
+-- steps_json: a step is the thing operations target.
+--
+-- A TIMESTAMP AND NOT A FLAG, like deleted_at, retired_at and every other "this
+-- happened" column in this schema. It costs the same byte count as a boolean,
+-- it says when, and the one representation of not-done is NULL rather than
+-- NULL and 0 both meaning it. The format CHECK is 0006's and 0007's, for the
+-- reason 0007 gives: it makes the value a date rather than only the shape of
+-- one, so a reader cannot be handed '9999-99-99 99:99:99' and take a server
+-- component down with Intl.
+--
+-- NOT actual_params, which 0007 left for the unit that records what an operator
+-- actually ran. Done is the designer's own word about their own flow and
+-- carries no numbers; a row whose parameters were measured is a different fact
+-- from a row its owner has ticked off, and conflating them would make the
+-- designer's tick look like a measurement nobody took.
+--
+-- No index. Every read of this column is already inside one chip's ordered step
+-- list, which 0007's UNIQUE (chip_id, position) serves.
+ALTER TABLE flow_steps ADD COLUMN completed_at TEXT CHECK (
+  completed_at IS NULL OR completed_at IS strftime('%Y-%m-%d %H:%M:%S', completed_at)
+);

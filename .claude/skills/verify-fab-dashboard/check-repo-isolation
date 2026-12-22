@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Asserts that the verification harness has not given any file in the real
+# repository a second name.
+#
+# `cp -al` hard-links every entry it copies, so a copy that took .git along put
+# the real repository's config, reflog and packed-refs inside a throwaway tree
+# under /tmp. A `git config` or `git fetch` run in that tree then rewrites the
+# real repository's, and git refuses `git worktree add` while .git/logs/HEAD has
+# a second name. Both were measured.
+#
+# Rerun after every `control-fab start --build`. Exits non-zero and names the
+# paths.
+set -euo pipefail
+
+REPO="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+# DIR from the one file control-fab reads, not derived again here. Written
+# separately first, and this check caught its own copy pointing at the default
+# directory while the run under test had its own.
+. "$(dirname "${BASH_SOURCE[0]}")/harness-paths.sh"
+SERVE_DIR="$DIR/serve"
+
+cd "$REPO"
+
+# Every gateway into the real repository, not only this tree's own.
+#
+# .git is a directory in a checkout and a single file in a worktree. The file is
+# the sharper case: it holds `gitdir:` pointing into the real repository's
+# .git/worktrees/<name>, so one hard link to it reaches the real repository
+# without any of its contents being copied at all.
+#
+# .claude/worktrees/*/.git is the same file one level down, and a main checkout
+# holding agent worktrees has one per worktree. A copy that excluded .git and
+# took .claude along would still carry every one of them.
+roots=(.git)
+while IFS= read -r p; do roots+=("$p"); done < <(
+  find .claude/worktrees -mindepth 2 -maxdepth 2 -name .git 2>/dev/null || true
+)
+
+fail=0
+aliased=()
+for root in "${roots[@]}"; do
+  while IFS= read -r p; do aliased+=("$p"); done < <(
+    find "$root" -type f -links +1 2>/dev/null || true
+  )
+done
+
+if [ "${#aliased[@]}" -gt 0 ]; then
+  # Capped, because an unfixed run against a plain checkout aliases every loose
+  # object and a check nobody reads to the end is not a check. Measured: 3562.
+  printf '  aliased: %s\n' "${aliased[@]:0:10}"
+  [ "${#aliased[@]}" -gt 10 ] && printf '  ... and %s more\n' "$(( ${#aliased[@]} - 10 ))"
+  printf 'FAIL: %s path(s) in %s carry a second name\n' "${#aliased[@]}" "$REPO" >&2
+  printf 'The second name is usually a serve copy, from this run or from another. Find it with:\n  find /tmp -xdev -samefile %s/%s\n' \
+    "$REPO" "${aliased[0]}" >&2
+  fail=1
+else
+  printf 'ok  no git path under %s carries a second name (%s root(s) walked)\n' \
+    "$REPO" "${#roots[@]}"
+fi
+
+# The positive half. The walk above passes for any reason, a copy that has
+# simply been torn down included, so assert the invariant on the copy itself
+# while one is standing.
+if [ -e "$SERVE_DIR" ]; then
+  for forbidden in .git data .claude; do
+    if [ -e "$SERVE_DIR/$forbidden" ]; then
+      printf 'FAIL: %s/%s exists; the serve copy must not carry it\n' "$SERVE_DIR" "$forbidden" >&2
+      fail=1
+    else
+      printf 'ok  %s carries no %s\n' "$SERVE_DIR" "$forbidden"
+    fi
+  done
+else
+  # A MISSING COPY IS NOT A PASS, WHICH IS WHAT THIS PRINTED BEFORE. This script
+  # does not export the port itself, so a caller who forgot it looked at the
+  # default directory, read `note`, and took exit 0 for a checked instance.
+  # Measured by unit 163, which re-ran with the port and found a real serve copy
+  # to check. Exit 2 rather than 1: nothing was found to be wrong, and nothing
+  # was checked either.
+  printf 'NOT CHECKED no serve copy at %s. Export FAB_VERIFY_PORT (this script does not) and run control-fab start --build.\n' "$SERVE_DIR"
+  fail=2
+fi
+
+exit "$fail"

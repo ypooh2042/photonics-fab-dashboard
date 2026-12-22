@@ -1,0 +1,376 @@
+#!/usr/bin/env bash
+# Verification harness for fab-dashboard. Drives a throwaway instance only.
+# Never points at data/fab_dashboard.sqlite, which is live research data.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+# PORT, DIR, EVIDENCE, BASE and JAR, shared with every scene in fixtures/ so no
+# two of these scripts can disagree about which instance they are driving.
+. "$(dirname "${BASH_SOURCE[0]}")/harness-paths.sh"
+DB="$DIR/data/fab_dashboard.sqlite"
+PIDFILE="$DIR/server.pid"
+PORTFILE="$DIR/port"
+LOG="$DIR/server.log"
+SERVE_DIR="$DIR/serve"
+
+# Where the installed dependencies are, resolved once because three lines want
+# it. A git worktree carries no node_modules of its own, since it is gitignored,
+# so from a worktree every `next` this script runs comes from the main checkout.
+# Two agents hit this on the same day and both patched around it by hand with a
+# symlink into the worktree, which writes into the tree under test; resolving it
+# here writes nothing.
+NODE_MODULES="$REPO/node_modules"
+# THE GUARD ASKS FOR THE BINARY AND NOT FOR THE DIRECTORY, because a directory
+# is the thing a tool creates on its way past. `npx vitest --root apps/web` in a
+# worktree writes `node_modules/.vite`, so `-d` answered true for a tree holding
+# a cache and no install, the fallback did not fire, and `start --build` died on
+# `node_modules/.bin/tsx: No such file or directory`. **Running the gates and
+# then verifying, which is the order every brief asks for, is exactly what
+# creates that condition.** Measured by the unit that hit it; it cleared the
+# cache by hand to get past it.
+if [ ! -x "$NODE_MODULES/.bin/tsx" ]; then
+  _common="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  [ -n "$_common" ] && NODE_MODULES="$(dirname "$_common")/node_modules"
+fi
+
+# Throwaway credentials, minted per run. Nothing here unlocks the real site.
+SITE_PW="VerifyViewer_$$"
+ADMIN_PW="VerifyAdmin_$$"
+ACCOUNT_PW="VerifyAccount_$$"
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "control-fab: $*"; exit 1; }
+
+guard_live_data() {
+  case "$(readlink -f "$DB")" in
+    "$(readlink -f "$REPO")"/data/*) die "refusing to run: DB resolves inside the live data directory" ;;
+  esac
+}
+
+cmd_start() {
+  local build=0
+  [ "${1:-}" = "--build" ] && build=1
+  mkdir -p "$DIR/data" "$EVIDENCE"
+  guard_live_data
+  [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && die "already running (pid $(cat "$PIDFILE")); stop it first"
+
+  # Exported so a run can point the app at a stand-in sidecar; without it the
+  # app reads its own default and a hung or absent analyzer cannot be staged.
+  local vh ah
+  vh="$(cd "$REPO" && "$NODE_MODULES/.bin/tsx" scripts/hash-password.ts "$SITE_PW")"
+  ah="$(cd "$REPO" && "$NODE_MODULES/.bin/tsx" scripts/hash-password.ts "$ADMIN_PW")"
+  printf '%s\n%s\n%s\n' "$SITE_PW" "$ADMIN_PW" "$ACCOUNT_PW" > "$DIR/credentials"
+  chmod 600 "$DIR/credentials"
+
+  say "analyzer at ${GDS_ANALYZER_URL:-http://127.0.0.1:8003}"
+  say "building a fresh database from the frozen baseline plus every migration"
+  rm -f "$DB" "$DB-wal" "$DB-shm"
+  sqlite3 "$DB" < "$REPO/db/schema.sql" >/dev/null
+  (cd "$REPO" && "$NODE_MODULES/.bin/tsx" scripts/migrate.ts --db "$DB" >/dev/null)
+
+  if [ "$build" = 1 ]; then
+    say "hard-linking the repo and building it; this is the only way to verify uncommitted work"
+    rm -rf "$SERVE_DIR"
+    mkdir -p "$SERVE_DIR"
+    # THREE DIRECTORIES ARE EXCLUDED FROM THE COPY RATHER THAN REMOVED AFTER IT.
+    #
+    # cp -al hard-links every entry it is given, and the three below are the ones
+    # where a write through the link reaches something with no second copy: .git
+    # is the real repository, data/ is the live research data, and
+    # .claude/worktrees holds one `gitdir:` pointer per agent worktree, each of
+    # which is a second door into the same repository. cp -al has no --exclude,
+    # so the top-level entries are enumerated and copied individually. Copying
+    # and then removing would leave a window in which the aliasing exists, which
+    # matters because several agents run at once here.
+    #
+    # Measured, with the copy taken from a worktree: $SERVE_DIR/.git and the
+    # worktree's own .git were one inode with nlink 2, and that file holds
+    # `gitdir:` into the real repository's .git/worktrees/<name>, so one link
+    # reaches it with none of its contents copied.
+    #
+    # Measured on a plain checkout, which is far worse because .git is then a
+    # directory and the whole of it is walked: 26 paths on a throwaway repo and
+    # 3562 on this one while a run started from the main checkout was live,
+    # .git/config, .git/HEAD, .git/ORIG_HEAD, .git/packed-refs, both reflogs and
+    # every hook sample among them.
+    #
+    # What that costs, measured rather than reasoned: a commit made inside the
+    # throwaway copy appended its line to the REAL repository's .git/logs/HEAD
+    # and overwrote its COMMIT_EDITMSG, while the ref itself did not move,
+    # because git writes a ref through a lock and a rename and that breaks the
+    # link instead of following it. The real repository was left with a reflog
+    # naming an object it does not have, and `git fsck` there reported
+    # `error: HEAD: invalid reflog entry`. In-place writers corrupt; renaming
+    # writers escape. Nothing in the copy is worth either.
+    #
+    # Nothing excluded is read by the build. betaDataRoot() in
+    # lib/beta/storage.ts derives the data directory from DB_PATH, which points
+    # at $DIR/data, and no file under apps/web names .claude at all.
+    (cd "$REPO" && find . -mindepth 1 -maxdepth 1 \
+      ! -name .git ! -name data ! -name .claude \
+      -exec cp -al -t "$SERVE_DIR" {} +)
+    # .next stays an rm rather than an exclusion, and the asymmetry is the
+    # point: it is nested, so a -maxdepth 1 filter cannot name it, and it is a
+    # build artifact the live tree regenerates. Exclude what cannot be rebuilt,
+    # remove what can.
+    rm -rf "$SERVE_DIR/apps/web/.next"
+    # The build needs a real node_modules directory inside the copy, and two
+    # trees arrive without one. A git worktree has none at all, because
+    # node_modules is gitignored. A checkout that symlinks one hands cp -al the
+    # symlink verbatim and Turbopack then refuses the whole copy, since the link
+    # leaves the project root it was handed. Both cases want the same answer, a
+    # hardlink tree, which is a real directory inside the root at no disk cost.
+    #
+    # Measured from a worktree: the absence fails instantly because
+    # $SERVE_DIR/node_modules/.bin/next does not exist, the symlink fails the
+    # build in 2 s with "Symlink [project]/node_modules is invalid, it points
+    # out of the filesystem root", and the hardlink tree builds.
+    if [ ! -d "$SERVE_DIR/node_modules" ] || [ -L "$SERVE_DIR/node_modules" ]; then
+      [ -d "$NODE_MODULES" ] || die "no node_modules at $NODE_MODULES; run npm install in the main checkout"
+      rm -f "$SERVE_DIR/node_modules"
+      cp -al "$NODE_MODULES" "$SERVE_DIR/node_modules"
+    fi
+    # Next rewrites these on boot, and a hardlink would write into the live repo.
+    for f in apps/web/tsconfig.json apps/web/next-env.d.ts apps/web/next.config.ts apps/web/package.json package.json; do
+      [ -f "$SERVE_DIR/$f" ] && { cp "$SERVE_DIR/$f" "$SERVE_DIR/$f.tmp"; mv "$SERVE_DIR/$f.tmp" "$SERVE_DIR/$f"; }
+    done
+    # The instance's own env file, and three things about it are load-bearing.
+    #
+    # It is written BEFORE the build. Next records at build time which env files
+    # it found, so a tree built without one ignores the file at runtime.
+    # Measured: written after the build this authenticates in the main checkout,
+    # which has its own .env.local at build time, and answers 401 in a worktree,
+    # which does not. Written before, both answer 200.
+    #
+    # Every "$" is escaped and nothing is quoted, byte for byte how the repo's
+    # own .env.local stores a hash that authenticates. Single quoting answers
+    # 401. printf rather than a heredoc, because an unquoted heredoc expands
+    # "$2a" to the positional parameter $2 and silently eats the hash.
+    #
+    # cp -al hardlinked the live files in, so the rm breaks the link first.
+    # Without it this writes through to the real apps/web/.env.local. It removes
+    # every .env* and not only .env.local, because Next loads several names and
+    # any of them naming a key is what triggers the rewrite above.
+    #
+    # Mechanism, measured in all four combinations after a delegate found it and
+    # I had failed to three times. dotenv-expand re-interpolates an exported
+    # value only when a loaded env file names that same key. Bare plus a file
+    # that names it truncates to empty at the first "$". Escaped plus a file
+    # that names it comes back correct. Escaped plus a silent file keeps the
+    # backslashes. Bare plus a silent file is untouched. This harness writes a
+    # file that names them, so escaped is the correct form here.
+    #
+    # Passing a hash through the environment instead is what two agents each
+    # "fixed" in opposite directions from their own environment, one adding the
+    # escaping and one removing it. The file closes that for good, and it also
+    # closes a real hole: a variable this harness does not name would otherwise be
+    # supplied by the live file.
+    rm -f "$SERVE_DIR"/apps/web/.env*
+    local vhe ahe
+    vhe="$(printf '%s' "$vh" | sed 's/\$/\\$/g')"
+    ahe="$(printf '%s' "$ah" | sed 's/\$/\\$/g')"
+    printf 'DB_PATH=%s\nSESSION_SECRET=verify-only-secret-%s\nVIEWER_PASSWORD_HASH=%s\nADMIN_PASSWORD_HASH=%s\nGDS_ANALYZER_URL=%s\nCOOKIE_SECURE=false\n' \
+      "$DB" "$$" "$vhe" "$ahe" "${GDS_ANALYZER_URL:-http://127.0.0.1:8003}" \
+      > "$SERVE_DIR/apps/web/.env.local"
+    chmod 600 "$SERVE_DIR/apps/web/.env.local"
+
+    # Never npx here: in a detached copy npx downloads a different Next and the failure is fake.
+    (cd "$SERVE_DIR/apps/web" && "$SERVE_DIR/node_modules/.bin/next" build >"$DIR/build.log" 2>&1) \
+      || { tail -20 "$DIR/build.log" >&2; die "build failed; full log at $DIR/build.log"; }
+    APP="$SERVE_DIR/apps/web"
+  else
+    say "serving the existing production build; pass --build to pick up uncommitted work"
+    APP="$REPO/apps/web"
+  fi
+
+
+  # In --build mode the hashes reach the app only through the env file written
+  # above, so they are deliberately absent here.
+  local -a appenv=(
+    DB_PATH="$DB"
+    SESSION_SECRET="verify-only-secret-$$"
+    GDS_ANALYZER_URL="${GDS_ANALYZER_URL:-http://127.0.0.1:8003}"
+    COOKIE_SECURE=false
+    NODE_ENV=production
+  )
+  if [ "$build" != 1 ]; then
+    # Serving the already-built real apps/web, whose own .env.local is in play,
+    # and there the escaped form is the one that authenticates.
+    appenv+=(
+      VIEWER_PASSWORD_HASH="$(printf '%s' "$vh" | sed 's/\$/\\$/g')"
+      ADMIN_PASSWORD_HASH="$(printf '%s' "$ah" | sed 's/\$/\\$/g')"
+    )
+  fi
+
+  # --fork is load-bearing: a backgrounded command is not a process group leader
+  # here, so plain setsid execs without forking and the server stays a child of
+  # this subshell, which then waits for it. Measured: start never returned and
+  # any pipe on it hung until the server was stopped.
+  [ -x "$NODE_MODULES/.bin/next" ] || die "no next binary at $NODE_MODULES/.bin/next; run npm install in the main checkout"
+  ( cd "$APP" && env "${appenv[@]}" \
+      setsid --fork nohup "$NODE_MODULES/.bin/next" start -p "$PORT" >"$LOG" 2>&1 & echo $! > "$PIDFILE" )
+
+  for _ in $(seq 1 40); do
+    sleep 1
+    if curl -sf -o /dev/null "$BASE/login"; then
+      # setsid's pid exits once it has forked, so record the process that owns the port.
+      ss -ltnp 2>/dev/null | grep ":$PORT " | grep -oP 'pid=\K[0-9]+' | head -1 > "$PIDFILE"
+      # The port this directory belongs to, written down so `stop` can refuse a
+      # directory that is somebody else's. DIR follows PORT, so the two agree on
+      # their own -- but FAB_VERIFY_DIR still overrides, and that is the pair
+      # that cost a delegate another delegate's database.
+      printf '%s\n' "$PORT" > "$PORTFILE"
+      say "up at $BASE (pid $(cat "$PIDFILE"))"
+      return 0
+    fi
+  done
+  tail -20 "$LOG" >&2
+  die "server did not become ready; log at $LOG"
+}
+
+cmd_doctor() {
+  [ -f "$PIDFILE" ] || die "not started by this harness"
+  local pid; pid="$(cat "$PIDFILE")"
+  kill -0 "$pid" 2>/dev/null || die "pid $pid is gone"
+  guard_live_data
+  printf 'pid          %s\n' "$pid"
+  printf 'base         %s\n' "$BASE"
+  printf 'db           %s\n' "$DB"
+  printf 'rows         %s\n' "$(sqlite3 "$DB" "SELECT 'users='||(SELECT count(*) FROM users)||' chips='||(SELECT count(*) FROM chips);")"
+  printf 'login page   %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/login")"
+  # The throwaway password must open this instance. 401 here means the exported
+  # hashes lost to apps/web/.env.local, so the instance is not isolated at all.
+  local pw; pw="$(sed -n 1p "$DIR/credentials")"
+  printf 'own password %s (200 expected)\n' "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/auth/login" -H 'content-type: application/json' --data-binary "{\"password\":\"$pw\"}")"
+  printf 'wrong pw     %s (401 expected)\n' "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/auth/login" -H 'content-type: application/json' --data-binary '{"password":"definitely-not-it"}')"
+  if [ -n "$(cd "$REPO" && git status --porcelain)" ] && [ ! -d "$SERVE_DIR" ]; then
+    say "WARNING: the working tree is dirty and this instance serves the old build. Restart with --build."
+  fi
+}
+
+cmd_login() {
+  rm -f "$JAR"
+  local pw; pw="${1:-$(sed -n 1p "$DIR/credentials")}"
+  curl -s -c "$JAR" -o /dev/null -X POST "$BASE/api/auth/login" \
+    -H 'content-type: application/json' --data-binary "{\"password\":\"$pw\"}"
+  grep -q fab_session "$JAR" || die "shared-password login failed"
+  say "fab_session cookie held in $JAR"
+}
+
+cmd_account_login() {
+  [ -f "$JAR" ] || die "run 'control-fab login' first; the account form sits behind the shared password"
+  curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/api/beta/account/login" \
+    -H 'content-type: application/json' --data-binary "{\"username\":\"$1\",\"password\":\"$2\"}"
+  echo
+}
+
+# A 4xx EXITS NON-ZERO, so a scene under `set -e` stops at the call that failed.
+# This printed the status and exited 0 whatever it was, and a scene that piped
+# the body to /dev/null then carried on past a refusal: `loading-seats-scene.sh`
+# posted a dose the write schema had moved, took the 400, printed a table of
+# empty dose cells and left every booking through that window failing on
+# `dose_missing` with nothing having reported anything. Two more scenes carry a
+# head comment about the same silence.
+#
+# The body and the status still print on the way out, because a refusal's body is
+# what says which field was wrong. A scene that means to drive a refusal reads
+# the code it wants rather than being handed every code as success.
+cmd_api() { # cmd_api POST /api/beta/... '{"json":true}'
+  local method="$1" path="$2" body="${3:-}" out code
+  if [ -n "$body" ]; then
+    out=$(curl -s -b "$JAR" -c "$JAR" -X "$method" "$BASE$path" -H 'content-type: application/json' --data-binary "$body" -w '\n%{http_code}')
+  else
+    out=$(curl -s -b "$JAR" -c "$JAR" -X "$method" "$BASE$path" -w '\n%{http_code}')
+  fi
+  # Body then status on stdout, unchanged, because a refusal's body is what says
+  # which field was wrong and every existing recipe reads it from there.
+  printf '%s\n' "$out"
+  code=$(printf '%s' "$out" | tail -n1)
+  case "$code" in
+    [45][0-9][0-9])
+      printf 'control-fab: %s %s answered %s\n' "$method" "$path" "$code" >&2
+      return 22
+      ;;
+  esac
+}
+
+cmd_sql() { sqlite3 "$DB" "$1"; }
+
+# Verification scaffolding, not a user path. ./admin_account is interactive, so a
+# scripted run installs the first admin directly. Everything the run then proves,
+# approval included, goes through the real HTTP surface.
+#
+# IT PROMOTES A ROW, IT DOES NOT CREATE ONE. The UPDATE matches nothing on an
+# empty verification database, so the INSERT's subquery answers NULL and the
+# whole call dies on `NOT NULL constraint failed: site_admin.user_id`. The
+# account has to exist first, through POST /api/beta/account/signup. The check
+# below says so in a sentence, rather than leaving a constraint name to say it.
+cmd_seed_admin() { # cmd_seed_admin <username> <password>
+  sqlite3 "$DB" "SELECT 1 FROM users WHERE username='$1';" | grep -q 1 \
+    || die "no account named '$1'; sign it up through POST /api/beta/account/signup first, then promote it"
+  local hash; hash="$(cd "$REPO" && "$NODE_MODULES/.bin/tsx" scripts/hash-password.ts "$2")"
+  sqlite3 "$DB" "
+    UPDATE users SET status='active', password_hash='$hash' WHERE username='$1';
+    INSERT OR REPLACE INTO site_admin (id, user_id) VALUES (1, (SELECT id FROM users WHERE username='$1'));"
+  sqlite3 "$DB" "SELECT 'site admin is '||u.username FROM site_admin s JOIN users u ON u.id=s.user_id;"
+}
+
+cmd_shot() { # cmd_shot /admin/accounts name [light|dark] [width] [click labels]
+  FAB_VERIFY_DB="$DB" node "$(dirname "${BASH_SOURCE[0]}")/drive.mjs" shot "$BASE$1" "$EVIDENCE/$2.png" "${3:-light}" "${4:-1440}" "$JAR" "${5:--}"
+}
+
+cmd_drive() { FAB_VERIFY_DB="$DB" node "$(dirname "${BASH_SOURCE[0]}")/drive.mjs" "$@"; }
+
+cmd_stop() {
+  local owner pid stamped
+  owner="$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -oP 'pid=\K[0-9]+' | head -1 || true)"
+
+  # THE `rm -rf` IS GATED NOW, AND IT WAS NOT. The pid check below lived inside
+  # the pidfile branch while the removal sat outside it, so a teardown pointed at
+  # a directory it did not own deleted that run's database whether or not it had
+  # found a pid to kill. Measured: two delegates wrote a wrapper of the same name
+  # into the shared scratchpad, the later FAB_VERIFY_PORT won, and a run on 8096
+  # tore down 8090. The only reason nothing was lost is that 8090 was already
+  # down -- which is exactly the case the old gate let through, because with no
+  # pid to find there was nothing left to refuse on.
+  #
+  # The port this directory was started for is the evidence, because DIR follows
+  # PORT on its own and FAB_VERIFY_DIR is the one thing that can still break the
+  # pairing. A directory with no stamp is one no `start` of this version made, so
+  # it is left alone rather than guessed about.
+  if [ -e "$PORTFILE" ]; then
+    stamped="$(cat "$PORTFILE")"
+    [ "$stamped" = "$PORT" ] || die "$DIR was started for port $stamped, not $PORT; check FAB_VERIFY_DIR and FAB_VERIFY_PORT"
+  elif [ -d "$DIR/data" ] || [ -d "$SERVE_DIR" ]; then
+    die "$DIR holds an instance this harness did not stamp; remove it by hand if it is yours"
+  fi
+
+  if [ -f "$PIDFILE" ]; then
+    pid="$(cat "$PIDFILE")"
+    if [ -n "$owner" ] && [ "$owner" != "$pid" ]; then
+      die "pid $pid in $PIDFILE does not own port $PORT (pid $owner does); check FAB_VERIFY_DIR and FAB_VERIFY_PORT"
+    fi
+    kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+    rm -f "$PIDFILE"
+    say "stopped pid $pid on port $PORT"
+  elif [ -n "$owner" ]; then
+    die "pid $owner answers on port $PORT and no pidfile in $DIR claims it; this directory did not start it"
+  fi
+
+  rm -rf "$SERVE_DIR" "$DIR/data" "$JAR" "$DIR/credentials" "$PORTFILE"
+  say "evidence kept at $EVIDENCE"
+}
+
+case "${1:-}" in
+  start) shift; cmd_start "$@" ;;
+  doctor) cmd_doctor ;;
+  login) shift; cmd_login "$@" ;;
+  account-login) shift; cmd_account_login "$@" ;;
+  api) shift; cmd_api "$@" ;;
+  sql) shift; cmd_sql "$@" ;;
+  seed-admin) shift; cmd_seed_admin "$@" ;;
+  shot) shift; cmd_shot "$@" ;;
+  drive) shift; cmd_drive "$@" ;;
+  stop) cmd_stop ;;
+  *) say "usage: control-fab {start [--build]|doctor|login|account-login <user> <pw>|api <METHOD> <path> [body]|sql <query>|shot <path> <name> [light|dark] [width] [click labels]|drive <args>|stop}"; exit 2 ;;
+esac

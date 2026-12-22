@@ -1,0 +1,154 @@
+import { translate, type DictKey, type Lang } from "@/lib/i18n";
+import { nameCatalogChoice } from "./catalog-details";
+import { listEquipmentByGroup } from "./equipment";
+import { etchResultLine } from "./etch-measurement";
+import { measuredEtches } from "./etch-records";
+import { withUnit } from "./fact-run";
+import { describeLines, labelled } from "./flow-fields";
+import { namedMaterials, ownFlowSteps, type ChipId, type FlowStep } from "./flows";
+import { materialName, materialViewsOf } from "./material-view";
+import { measuredBoxesOf, offeredMeasurement, resistThicknessesIn } from "./measured-fields";
+import type { ActiveCaller } from "./session";
+import {
+  STEP_REGISTRY,
+  labelFor,
+  pickedCatalogsOf,
+  type CatalogOption,
+  type CatalogOptionId,
+  type StepType,
+} from "./step-registry";
+
+/**
+ * A stored step as running text, for a page that reads a flow and does not edit
+ * it.
+ *
+ * `공정 스텝별 정보를 한눈에 볼 수 있게 줄글로 주루룩 띄워주는 기능.` The listing's
+ * eye opens a whole flow this way, the slot holdings page prints a commissioned
+ * flow this way, and a machine's 사용 이력 prints the same 실측값, so the words are
+ * made here once.
+ */
+
+type Translator = (key: DictKey) => string;
+
+/**
+ * What a step was planned as, line by line: the machine first, as the editor's
+ * rail puts it, then what it picked, then its figures under their own names,
+ * and a recipe's stages numbered on lines of their own (`describeLines`).
+ *
+ * `named` has to hold every catalog row the step names, its stages' materials
+ * included, or a stage prints as an entry nobody can name.
+ */
+export function plannedLinesOf(
+  step: FlowStep,
+  machineNames: ReadonlyMap<number, string>,
+  named: ReadonlyMap<CatalogOptionId, CatalogOption>,
+  lang: Lang,
+  t: Translator,
+): readonly string[] {
+  return describeLines(
+    [
+      ...(step.equipmentId === null ? [] : [machineNames.get(step.equipmentId) ?? ""]),
+      ...pickedCatalogsOf(step.stepType).flatMap((catalogKey) => {
+        const [view] = materialViewsOf([catalogKey], step.plannedMaterials, named);
+        return view === undefined ? [] : [materialName(view, lang, t)];
+      }),
+    ].filter((name) => name !== ""),
+    step.stepType,
+    step.plannedParams,
+    t,
+    nameCatalogChoice([...named.values()], lang, t),
+  );
+}
+
+/** Each recorded 실측값 under its own name, then each coat thickness after the resist and speed it was spun at. */
+export function measuredFactsOf(
+  step: {
+    readonly stepType: StepType;
+    readonly plannedParams: Readonly<Record<string, unknown>>;
+    readonly actualParams: Readonly<Record<string, unknown>> | null;
+  },
+  nameOf: (optionId: number) => string | undefined,
+  t: Translator,
+): readonly string[] {
+  const figures = measuredBoxesOf(step.stepType, step.plannedParams).flatMap((box) => {
+    const held = step.actualParams?.[box.key];
+    return held === undefined || held === null ? [] : [labelled(t(box.label), String(held))];
+  });
+  const coats = resistThicknessesIn(
+    offeredMeasurement(step.stepType, step.plannedParams, step.actualParams),
+  ).map((point) =>
+    [
+      point.resist.kind === "typed" ? point.resist.text : (nameOf(point.resist.optionId) ?? ""),
+      point.rpm === undefined ? "" : withUnit(String(point.rpm), "rpm"),
+      labelled(t("betaFlowFieldThicknessNm"), String(point.thicknessNm)),
+    ]
+      .filter((part) => part !== "")
+      .join(" "),
+  );
+  return [...figures, ...coats];
+}
+
+/** One step as the listing's popup prints it, every string in the reader's language. */
+export interface StepReadout {
+  readonly stepId: number;
+  /** 1-based, the number the row's chain gives the step. */
+  readonly position: number;
+  readonly process: string;
+  readonly done: boolean;
+  readonly planned: readonly string[];
+  /** The 측정 장비 and then each 실측값; empty where nothing was recorded. */
+  readonly measured: readonly string[];
+  /** 식각률, the mask's rate and 선택비 where the step's two heights give them. */
+  readonly etchLine: string | null;
+  readonly note: string | null;
+}
+
+/**
+ * Every flow this person owns, by chip. A flow with no steps has no entry.
+ *
+ * All of them in one call, because the listing draws every row on the server
+ * and the popup opens with its text already there.
+ */
+export function flowReadouts(
+  caller: ActiveCaller,
+  lang: Lang,
+): ReadonlyMap<ChipId, readonly StepReadout[]> {
+  const t: Translator = (key) => translate(key, lang);
+  const machineNames = new Map(
+    listEquipmentByGroup().flatMap((listing) =>
+      listing.machines.map((machine) => [machine.id as number, machine.name] as const),
+    ),
+  );
+  const etchLines = new Map(
+    measuredEtches({ ownerUserId: caller.userId }).records.map(
+      (record) => [record.stepId, etchResultLine(record.measurement, t)] as const,
+    ),
+  );
+  return new Map(
+    [...ownFlowSteps(caller)].map(([chipId, steps]) => {
+      const named = namedMaterials(steps);
+      const nameOf = (id: number) => {
+        const option = named.get(id as CatalogOptionId);
+        return option === undefined ? undefined : labelFor(option, lang);
+      };
+      return [
+        chipId,
+        steps.map((step): StepReadout => {
+          const measured = measuredFactsOf(step, nameOf, t);
+          const measuredOn =
+            step.measuredEquipmentId === null ? undefined : machineNames.get(step.measuredEquipmentId);
+          return {
+            stepId: step.id,
+            position: step.position,
+            process: t(STEP_REGISTRY[step.stepType].label),
+            done: step.done,
+            planned: plannedLinesOf(step, machineNames, named, lang, t),
+            measured: measured.length === 0 || measuredOn === undefined ? measured : [measuredOn, ...measured],
+            etchLine: etchLines.get(step.id) ?? null,
+            note: step.note,
+          };
+        }),
+      ] as const;
+    }),
+  );
+}

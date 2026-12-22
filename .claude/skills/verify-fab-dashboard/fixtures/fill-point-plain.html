@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>fill plain</title></head><body>
+<main><label>길이 <input name="durationS1" type="number"></label>
+<button id="save" type="button">저장</button><p id="out">saved: (nothing)</p>
+<script>document.getElementById("save").onclick=()=>{const v=document.querySelector('[name="durationS1"]').value;
+document.getElementById("out").textContent="saved: "+(v===""?"(empty)":v);};</script>
+</main></body></html>

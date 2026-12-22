@@ -1,0 +1,41 @@
+-- Unit 12: the storage allowance, raised to 3 GiB because a real layout is
+-- bigger than this schema assumed.
+--
+-- WHAT WAS WRONG. 0001 set storage_quota_bytes to 2147483648, which is 2 GiB,
+-- and nothing has questioned it since. It was sized against the layouts this
+-- lab had actually submitted: lib/beta/layout-analysis.ts records the largest
+-- of them at 22.1 MB and the mean at 9.4 MB, so a 2 GiB allowance was room for
+-- roughly two hundred of the biggest file anyone had made.
+--
+-- The owner then said that he sometimes needs much larger layouts and that one
+-- of them is 500 MB: 때때로 엄청 큰 레이아웃을 필요로 하기도 하거든. 500메가 짜리도
+-- 있어. At that size 2 GiB is four files, and an allowance that holds four of
+-- something is not an allowance, it is a different feature. He asked for three:
+-- 그 할당량은 3기가로 늘리지 뭐.
+--
+-- WHY THE CODE CONSTANT WAS NOT ENOUGH. lib/beta/storage.ts exports
+-- DEFAULT_QUOTA_BYTES and it looked like the place to change. It is not, and was
+-- very nearly dead code. The column is NOT NULL with a DEFAULT, and the signup
+-- INSERT in lib/beta/accounts.ts never named it, so every account ever created
+-- took the schema's 2 GiB and the constant was reached only by the `??` on a
+-- SELECT that found no row at all, which for a signed-in caller cannot happen.
+-- Changing the constant alone would have moved nothing for anybody.
+--
+-- So the write side moves with this migration. accounts.ts now names the column
+-- and binds the constant, which makes the constant the one place the number
+-- lives. The schema's DEFAULT stays at 2 GiB on purpose rather than being
+-- rewritten: SQLite cannot alter a column default in place, the alternative is
+-- rebuilding a users table that eight other tables reference, and once the
+-- writer names the column the default is a backstop nothing reaches. A second
+-- authority for the same number is what made this confusing in the first place.
+--
+-- WHY THE UPDATE IS GUARDED. Only rows still sitting on the old default move.
+-- An account whose quota was set by hand keeps it, because a migration that
+-- overwrites a deliberate per-person value would be destroying the one thing
+-- this column exists to allow. Every live row is on the default today, so in
+-- practice this moves all of them; the guard is for the next time it is run
+-- against a database where that is no longer true.
+
+UPDATE users
+   SET storage_quota_bytes = 3221225472
+ WHERE storage_quota_bytes = 2147483648;

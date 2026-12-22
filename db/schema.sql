@@ -1,4 +1,9 @@
 -- fab-dashboard schema. Applied via: sqlite3 data/fab_dashboard.sqlite < db/schema.sql
+--
+-- FROZEN BASELINE. New tables and columns go in db/migrations/, never here.
+-- scripts/migrations.ts pins this file's SHA-256 and every `npm run db:migrate`
+-- re-checks it, so an edit fails the migrate run instead of quietly creating a
+-- second place the schema lives.
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
@@ -102,8 +107,13 @@ CREATE TABLE IF NOT EXISTS recipe_entries (
   source_excerpt TEXT,
   llm_confidence REAL,
   needs_review INTEGER NOT NULL DEFAULT 0,
+  -- Set once the admin corrects this row by hand. Re-ingesting the source note
+  -- then leaves the row alone instead of overwriting the correction with a
+  -- fresh extraction.
+  manually_edited INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE INDEX IF NOT EXISTS idx_recipe_entries_note ON recipe_entries(source_note_path);
 CREATE INDEX IF NOT EXISTS idx_recipe_entries_cat ON recipe_entries(category_id, recipe_name, entry_date);
 CREATE INDEX IF NOT EXISTS idx_recipe_entries_chip_run ON recipe_entries(chip_run_id);
 
@@ -202,6 +212,10 @@ CREATE TABLE IF NOT EXISTS layout_submissions (
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'completed'
   assigned_week_id TEXT REFERENCES weekly_queue_weeks(week_id),
   color TEXT,
+  -- Explicit backlog position set by the equipment user in 유지보수 > 노광 순서 변경.
+  -- NULL means never hand-placed: those queue behind hand-placed ones by
+  -- submitted_at, so a newly arrived layout lands at the end on its own.
+  queue_order INTEGER,
   manually_moved INTEGER NOT NULL DEFAULT 0,
   admin_note TEXT,
   completed_at TEXT,
@@ -389,7 +403,8 @@ INSERT OR IGNORE INTO recipe_categories (slug, name, param_schema, sort_order) V
   ('development', '현상(Development)', '{"developer":"string","time_s":"number","temperature_c":"number"}', 4),
   ('etching', '식각(Etching)', '{"resist_type":"string","resist_thickness_nm":"number","etch_time_s":"number","etch_depth_nm":"number","selectivity":"number","pattern_tone":"enum:positive,negative","pressure_mtorr":"number","rf_power_w":"number","icp_power_w":"number","gas":"string"}', 5),
   ('deposition', '증착(Deposition)', '{"material":"string","thickness_nm":"number","rate_nm_per_min":"number","temperature_c":"number","pressure":"string"}', 6),
-  ('other', '기타(Other)', '{}', 7);
+  ('polishing_cmp', '연마 및 CMP(Polishing & CMP)', '{"method":"string","material":"string","tool_or_vendor":"string","wafer_size_inch":"number","slurry":"string","pad":"string","platen_rpm":"number","down_force_kpa":"number","time_s":"number","removed_thickness_nm":"number","removal_rate_nm_per_min":"number","roughness_ra_nm":"number","target_roughness_ra_nm":"number"}', 7),
+  ('other', '기타(Other)', '{}', 8);
 
 INSERT OR IGNORE INTO resist_reference_doses (resist_type, reference_dose_uc_cm2, notes, reference_thickness_nm, is_default) VALUES
   ('ZEP520A', 240, 'KANC JEOL JBX-8100S 100kV 표준 조건 기준 (관리자 조정 가능)', 300, 1);

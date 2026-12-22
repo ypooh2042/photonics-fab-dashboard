@@ -1,0 +1,18 @@
+-- Whether an electron-beam exposure is aligned moves off the commission and onto
+-- the e-beam step.
+--
+-- Alignment marks are made and placed differently by different people, so the
+-- body stops asking "정렬 노광 or 일반 노광" when it is added. Each e-beam step
+-- answers for itself in its own parameters, 기본은 일반 노광, and an aligned one
+-- carries the mark centres the designer typed. lib/beta/exposure-alignment.ts
+-- reads that answer and is the one place every seat reader asks.
+--
+-- NOTHING IS COPIED DOWN. A step that says nothing reads as 일반 노광, so a body
+-- that was plain keeps its answer, and a body that was aligned reads as plain
+-- until its designer says so again on the step: the marks an aligned step now
+-- has to carry were never on the body to copy.
+--
+-- A PLAIN DROP COLUMN AND NOT A REBUILD. 0026 put no CHECK on the column and no
+-- index names it, which are the two things SQLite refuses to drop a column out
+-- from under; idx_commissions_chip names chip_id only.
+ALTER TABLE commissions DROP COLUMN exposure_kind;

@@ -1,0 +1,26 @@
+{
+  // The scripts whose import chain reaches declarations written for a
+  // browser, and the only place `skipLibCheck` is spent. tsconfig.json beside
+  // this says why it has to be spent at all and what it costs; what this file
+  // adds is that it is spent on named entry points instead of on the directory.
+  //
+  // backfill-layout-pattern-svg.ts, read-align-marks.ts and redraw-layout-preview.ts reach Next's. check-step-descriptions.ts
+  // reaches KaTeX's: `katex/types/katex.d.ts` types `render`'s second argument
+  // as `HTMLElement`, which no `lib` this directory could name has. Measured,
+  // that one name is the whole of the failure, `TS2304` at katex.d.ts:218, and
+  // the library is right to declare it, because `render` genuinely takes a DOM
+  // node. Nothing here calls it: lib/beta/step-description-math.ts calls
+  // `renderToString` and that is the only entry point either this script or the
+  // app uses.
+  //
+  // `lib` is not widened, which is the property the sibling config relies on
+  // too, so a script here still cannot name `document`. The exclude is reset,
+  // because a derived config replaces the lists rather than merging them, so
+  // the inherited one would leave this program empty and green for nothing.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "skipLibCheck": true
+  },
+  "include": ["backfill-layout-pattern-svg.ts", "check-step-descriptions.ts", "read-align-marks.ts", "redraw-layout-preview.ts"],
+  "exclude": []
+}

@@ -1,0 +1,178 @@
+import type Database from "better-sqlite3";
+import type { AccountStatus, StatusCommand } from "./account-state";
+import type { UserId, Username } from "./ids";
+import type { SlotStepType } from "./slot-step-types";
+
+/**
+ * Appends to the existing audit_log table with a real actor. lib/audit.ts stays
+ * frozen with its call sites and its literal 'admin' actor until the unit that
+ * rewrites the admin surface deletes it.
+ *
+ * Actor namespacing, so the two eras stay distinguishable in the table forever:
+ *   user:<id>              a request made by an account
+ *   script:admin_account   the admin shell script
+ *   admin                  unprefixed, a legacy row from lib/audit.ts
+ */
+export type AuditActor =
+  | { readonly kind: "user"; readonly userId: UserId }
+  | { readonly kind: "script"; readonly name: string };
+
+/**
+ * A closed set of non-secret payload shapes. A temporary password cannot be
+ * recorded because no variant has a field that would hold one.
+ */
+export type AccountAuditEvent =
+  | { readonly action: "account.signup"; readonly userId: UserId; readonly username: Username }
+  | {
+      readonly action: "account.command";
+      readonly userId: UserId;
+      readonly command: StatusCommand["type"];
+      readonly from: AccountStatus;
+      readonly to: AccountStatus;
+      readonly note?: string | null;
+    }
+  /**
+   * A declined signup. Carries the person rather than only their id, because
+   * the row it points at is gone by the time this is written and the trail has
+   * to read as somebody rather than as a dangling number.
+   */
+  | {
+      readonly action: "account.declined";
+      readonly userId: UserId;
+      readonly username: Username;
+      readonly displayName: string;
+      /** Recorded beside the primary name rather than resolved against a language, because a trail has no reader's language. */
+      readonly displayNameEn: string | null;
+      readonly email: string;
+    }
+  | { readonly action: "account.password_set"; readonly userId: UserId }
+  | { readonly action: "account.login"; readonly userId: UserId }
+  | {
+      readonly action: "slot_operator.grant_changed";
+      readonly userId: UserId;
+      readonly granted: boolean;
+    }
+  /**
+   * The lab naming somebody as the 담당자 of one machine, or taking it back.
+   * Its own action rather than a second shape of slot_operator.grant_changed,
+   * because reading the trail later has to be able to tell a capability from a
+   * contact without knowing which fields each one carried.
+   */
+  | {
+      readonly action: "equipment_owner.changed";
+      readonly userId: UserId;
+      readonly stepType: SlotStepType;
+      readonly named: boolean;
+    }
+  | {
+      readonly action: "admin.office_assigned";
+      readonly fromUserId: UserId | null;
+      readonly toUserId: UserId;
+    };
+
+function actorString(actor: AuditActor): string {
+  return actor.kind === "user" ? `user:${actor.userId}` : `script:${actor.name}`;
+}
+
+function subjectOf(event: AccountAuditEvent): UserId {
+  return event.action === "admin.office_assigned" ? event.toUserId : event.userId;
+}
+
+/**
+ * Unit 87: the admin rewriting one of the four lists on 의뢰 시 유의사항.
+ *
+ * Its own function rather than a variant of AccountAuditEvent, because every
+ * shape in that union is a thing done to a person: recordAudit writes
+ * entity_type 'users' and an entity_id that is always a user. A notice list is
+ * neither, and widening subjectOf to return "sometimes nothing" would make
+ * every account row's trail depend on a branch no account event takes.
+ *
+ * It carries the whole list on both sides. notice_lines deliberately has no
+ * updated_at, so this row is the only record of what the page used to say, and
+ * a count would not be one.
+ *
+ * The list key is inside both payloads rather than in entity_id, which is an
+ * INTEGER column and has no honest value for a list named by a word.
+ */
+export interface NoticeAuditEvent {
+  readonly listKey: string;
+  readonly before: readonly unknown[];
+  readonly after: readonly unknown[];
+}
+
+export function recordNoticeAudit(
+  db: Database.Database,
+  actor: AuditActor,
+  event: NoticeAuditEvent,
+): void {
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, 'notice_lines.replaced', 'notice_lines', NULL, ?, ?)`,
+  ).run(
+    actorString(actor),
+    JSON.stringify({ listKey: event.listKey, lines: event.before }),
+    JSON.stringify({ listKey: event.listKey, lines: event.after }),
+  );
+}
+
+/**
+ * Unit 150: a 공정 관리자 changing when one of the lab's standing runs goes out.
+ *
+ * ITS OWN FUNCTION FOR recordNoticeAudit'S REASON, which is the same reason
+ * again. Every shape in AccountAuditEvent is a thing done to a person, and
+ * recordAudit writes entity_type 'users' with an entity_id that is always a
+ * user. A standing run is neither.
+ *
+ * WHICH RUN IS IN THE PAYLOAD AND entity_id IS NULL, AND THAT IS NOT AN
+ * OVERSIGHT. A reader of this trail wants to filter by run and the key is only
+ * inside the JSON, which is the one thing about this row that is awkward.
+ * `entity_id` is declared INTEGER in db/schema.sql and a run is named by a word,
+ * so the two ways to fill it are both worse than leaving it empty: a schema
+ * change for one row's convenience, or text in an integer column, which is the
+ * exact sloppiness 0040's own `typeof` clauses were written against and which
+ * would leave this module writing two kinds of row into one column.
+ * recordNoticeAudit above decided the same thing for the same column and a list
+ * named by a word, so filling one of the two would make the two rows this file
+ * writes disagree about what `entity_id` means.
+ * slot-timetable-commands.test.ts pins the null and reads the column's declared
+ * type, so a later migration that makes it text is told to come back here.
+ *
+ * WHY THIS WRITE IS AUDITED AT ALL, where most of this surface is not. It
+ * changes which days the lab offers its equipment on, for every designer, for
+ * every occurrence from here on, and one form press does it. 0040 deliberately
+ * carries no updated_at, following 0028's call about notice_lines, so this row
+ * is the only record of what a run used to go out on. The notices got a row for
+ * a weaker reason than this one: editing a sentence.
+ *
+ * It carries the whole schedule on both sides rather than the fields that
+ * changed, because a trail that said `every_weeks: 2 -> 1` would not say which
+ * weekday the run was on while that was true.
+ */
+export interface TimetableAuditEvent {
+  readonly timetable: string;
+  readonly before: unknown;
+  readonly after: unknown;
+}
+
+export function recordTimetableAudit(
+  db: Database.Database,
+  actor: AuditActor,
+  event: TimetableAuditEvent,
+): void {
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, 'slot_timetable.rescheduled', 'slot_timetable_schedules', NULL, ?, ?)`,
+  ).run(
+    actorString(actor),
+    JSON.stringify({ timetable: event.timetable, schedule: event.before }),
+    JSON.stringify({ timetable: event.timetable, schedule: event.after }),
+  );
+}
+
+export function recordAudit(db: Database.Database, actor: AuditActor, event: AccountAuditEvent): void {
+  const { action, ...payload } = event;
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, ?, 'users', ?, NULL, ?)`,
+  ).run(actorString(actor), action, subjectOf(event), JSON.stringify(payload));
+}

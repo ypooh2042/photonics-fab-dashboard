@@ -1,0 +1,79 @@
+-- Unit 154: what the chip is made of, held on the chip rather than inside one
+-- of its steps.
+--
+-- `기판에 "선택 안함" 옵션은 없어야 함. 맨 처음 공정 플로우 생성 시에, 기판을
+-- 고르도록 해서, 해당 기판이 디폴트 값으로 선택된 채로 공정이 생성되어야 함.`
+--
+-- WHY THE CHIP AND NOT THE STEP, WHICH IS THE WHOLE DECISION HERE. The
+-- substrate already has a home: `chip_prep` draws the `substrate` catalog and
+-- keeps the answer in its own `planned_materials`. That home makes the answer a
+-- property of one row in the flow, and three things follow from it that are all
+-- wrong. Deleting the prep step deletes what the chip is made of. A flow with no
+-- prep step cannot say it at all, and `createChip` starts every flow empty on
+-- purpose, so that is the state every chip is born in. And every later
+-- judgement that stands on the substrate -- the etch selectivity, the
+-- temperature the chip survives, whether it can be bonded -- reads it out of a
+-- step that may not exist, so it cannot be asked at the one moment the owner
+-- wants it asked, which is before there is a step to write it into.
+--
+-- The substrate is not a decision taken during the prep: it is what the piece
+-- of material was when it arrived. `기판 없는 칩은 없다`. So it is a column on
+-- the chip, and the prep step gets a copy seeded from it.
+--
+-- JSON TEXT AND NOT AN OPTION-ID COLUMN. `offersTypedChoice("substrate")` is
+-- true, so a designer may answer this box with a name the lab has not published,
+-- and `lib/beta/choice.ts` holds that answer as `{"kind":"typed","text":"..."}`.
+-- An `INTEGER REFERENCES step_catalog_options(id)` column would silently have no
+-- room for one, and the form would then either lose the typed arm or store it
+-- somewhere else. Holding the same shape `planned_materials` already holds makes
+-- the seeding into the prep step a copy rather than a conversion, which is the
+-- second reason and the one a reader of flows.ts will notice: `chipSubstrate`
+-- reads this column, `addStep` and `generateFlow` write it into
+-- `planned_materials.substrate` unchanged, and nothing in between has a second
+-- representation to keep in step.
+--
+-- The CHECK is 0008's on `planned_materials`, word for word in the nullable
+-- form. It proves the column holds an object and nothing about which object;
+-- `choiceSchema` and `readStoredChoice` own that, for the reason 0007 gives
+-- about `planned_params`.
+--
+-- NULLABLE, AND THAT IS NOT A HOLE IN THE RULE. SQLite cannot add a NOT NULL
+-- column without a default, and a default here would be this file inventing
+-- what somebody's chip is made of. The requirement is not the schema's: it is
+-- `flowCommandSchema`'s `create_chip` arm, which takes `substrate: choiceSchema`
+-- with no default and no nullable, so no chip can be created through the one
+-- route that creates chips without the designer naming one. 0024's
+-- `in_charge_user_id` and 0025's `ebeam_loading_count` drew this line first, and
+-- step-registry.ts's `offersTypedChoice` and `offersBlankChoice` both name it:
+-- it is the offer and not the storage.
+--
+-- NOTHING IS BACKFILLED, AND THERE WAS SOMETHING THIS FILE COULD HAVE COPIED.
+-- Measured read-only against the live database before writing this: every chip
+-- on it holds a `chip_prep` step, and not one of those steps has an empty
+-- substrate box. So each existing chip's prep step does say what that chip is,
+-- and an UPDATE joining the two could have moved it up. Three reasons it does
+-- not.
+--
+-- The predicate does not exist. `flow_steps` carries no uniqueness on
+-- (chip_id, step_type) and `addStep` refuses no step type, so a chip may hold
+-- two `chip_prep` steps naming two substrates. "The chip's prep step" is a
+-- phrase with no referent in this schema, and a migration that picked one by
+-- position would encode a rule no code in the app holds.
+--
+-- No reader is waiting for it. The only thing that reads this column is
+-- `chipSubstrate`, which seeds a prep step being born; a NULL there seeds
+-- nothing, which is exactly what the two existing chips do today. A backfill
+-- would be a write to live research data that changes no screen and answers no
+-- query.
+--
+-- And the two existing prep steps keep their own answers either way. They are
+-- the record of what was prepared, they still read, and they still save. What
+-- those chips lose is nothing they had: nobody asked their designer this
+-- question at creation, because there was nowhere to put the answer, and a NULL
+-- is the true statement about that.
+--
+-- No index. Every read of this column is a chip already being read by id, which
+-- 0007's own primary key serves.
+ALTER TABLE chips ADD COLUMN substrate TEXT CHECK (
+  substrate IS NULL OR (json_valid(substrate) AND json_type(substrate) = 'object')
+);

@@ -8,11 +8,17 @@
   "scripts": {
     "dev": "npm run dev --workspace=apps/web",
     "build": "npm run build --workspace=apps/web",
-    "ingest:update": "tsx packages/ingestion/src/run-update.ts",
-    "ingest:cutover": "tsx packages/ingestion/src/run-cutover-check.ts",
-    "ingest:backfill": "tsx packages/ingestion/src/backfill.ts",
-    "ingest:dry-run": "tsx packages/ingestion/src/cli-dry-run.ts",
-    "test:scheduling": "vitest run --root packages/scheduling"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:backfill-pattern-svg": "tsx --tsconfig scripts/tsconfig.dom-coupled.json scripts/backfill-layout-pattern-svg.ts",
+    "db:redraw-layout-preview": "tsx --tsconfig scripts/tsconfig.dom-coupled.json scripts/redraw-layout-preview.ts",
+    "db:read-align-marks": "tsx --tsconfig scripts/tsconfig.dom-coupled.json scripts/read-align-marks.ts",
+    "slots:place": "tsx scripts/place-slots.ts",
+    "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p scripts/tsconfig.dom-coupled.json",
+    "test:scheduling": "vitest run --root packages/scheduling",
+    "test:web": "vitest run --root apps/web",
+    "test:web:clock": "FAB_CLOCK_SHIFT_DAYS=900 vitest run --root apps/web",
+    "docs:field-needs": "tsx scripts/field-needs.ts",
+    "docs:check-step-descriptions": "tsx scripts/check-step-descriptions.ts"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

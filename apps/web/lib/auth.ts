@@ -1,13 +1,13 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "fab_session";
-export type Role = "viewer" | "admin";
 
-// Separate, additional unlock for the beta LLM-extraction section (/admin/extraction/*) —
-// on top of the regular admin role, not instead of it. Kept as its own cookie/JWT rather
-// than a third Role value since it's an extra gate on a subsection, not a distinct
-// permission tier the rest of the app needs to reason about.
-export const OPERATOR_COOKIE = "fab_operator_session";
+/**
+ * Which of the two shared passwords opened the site. Both open the same door:
+ * what an administrator may do is decided by the account, in
+ * lib/beta/session.ts, and nothing reads this role to grant anything.
+ */
+export type Role = "viewer" | "admin";
 
 function secretKey(): Uint8Array {
   const secret = process.env.SESSION_SECRET;
@@ -32,22 +32,5 @@ export async function verifySession(token: string): Promise<{ role: Role } | nul
     return null;
   } catch {
     return null;
-  }
-}
-
-export async function signOperatorSession(): Promise<string> {
-  return new SignJWT({ operator: true })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(secretKey());
-}
-
-export async function verifyOperatorSession(token: string): Promise<boolean> {
-  try {
-    const { payload } = await jwtVerify(token, secretKey());
-    return payload.operator === true;
-  } catch {
-    return false;
   }
 }

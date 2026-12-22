@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import LanguageToggle from "@/components/LanguageToggle";
+import { localPath } from "@/lib/local-path";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -31,7 +32,7 @@ function LoginForm() {
     // can hold onto the earlier "redirect to /login" result and bounce the user
     // right back after a successful login. A full page load always re-fetches
     // fresh from the server, which now sees the just-set session cookie.
-    window.location.href = searchParams.get("next") ?? "/";
+    window.location.href = localPath(searchParams.get("next")) ?? "/";
   }
 
   return (
@@ -40,10 +41,9 @@ function LoginForm() {
       className="w-full max-w-sm flex flex-col gap-4 rounded-lg border border-black/10 dark:border-white/15 p-6"
     >
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Fab Dashboard</h1>
+        <h1 className="text-lg font-semibold">KIMGROUP PDK</h1>
         <LanguageToggle />
       </div>
-      {searchParams.get("admin") === "1" && <p className="text-sm text-amber-500">{t("loginAdminHint")}</p>}
       <input
         type="password"
         autoFocus
