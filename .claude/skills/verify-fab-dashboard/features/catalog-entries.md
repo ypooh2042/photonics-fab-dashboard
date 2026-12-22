@@ -126,7 +126,7 @@ Substitute your own port and jar for the literals below.
   catalogs, so a run that has to see every section render needs one entry in
   each.
 - **Add an entry with its fields, through the page.**
-  `control-fab drive colors http://127.0.0.1:8099/admin/catalog '{"notice":".notice"}' "기판 · 추가,실행" <out.png> /tmp/fab-verify/jar.txt light '{"label":"SOI 525/2/0.22","subMaterial":"Si","subThicknessUm":"525","lowerOxideThicknessUm":"2","topMaterial":"SiN"}'`.
+  `control-fab drive colors http://127.0.0.1:8099/admin/catalog '{"notice":".notice"}' "기판 · 추가,기판 · 추가" <out.png> /tmp/fab-verify/jar.txt light '{"label":"SOI 525/2/0.22","subMaterial":"Si","subThicknessUm":"525","lowerOxideThicknessUm":"2","topMaterial":"SiN"}'`.
   The page then carries the line `Sub 물질 Si · Sub 두께 (µm) 525 · …`, and
   `control-fab sql "SELECT details_json FROM step_catalog_options WHERE label='SOI 525/2/0.22';"`
   reads the object back.

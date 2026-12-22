@@ -617,7 +617,7 @@ export const dictionary = {
   // is the whole of what the owner asked for: what the admin manages beside the
   // accounts is units, items and recipes.
   betaAdminMenuLabel: { ko: "관리자 메뉴", en: "Admin menu" },
-  betaCatalogEmpty: { ko: "이 목록에는 아직 항목이 없습니다.", en: "This list has no options yet." },
+  betaCatalogEmpty: { ko: "비어 있음", en: "Empty" },
   betaCatalogUsedBy: { ko: "쓰이는 단계", en: "Used by" },
   betaCatalogUsedByNone: {
     ko: "아직 어느 단계에서도 쓰지 않습니다.",

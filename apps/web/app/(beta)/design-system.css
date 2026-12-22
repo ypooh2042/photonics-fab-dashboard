@@ -7632,23 +7632,22 @@
 /* Unit G1, the two tabs the process catalog is managed in. 공정 항목 관리 탭과
    공정 레시피 관리 탭을 분리하는게 어떨까 싶음.
 
-   One rule, because the links themselves are the bar's own `.text-link-nav`:
-   its quiet colour, its utility type and its focus ring already ship, and so
-   does the full-ink `[aria-current="page"]` that says which tab you are on.
-   What a page-level strip needs beyond the bar's is only to wrap, since two
-   Korean tab names are 160px and the page is 400px wide at its narrowest with
-   English names half again as long.
-
-   NO PILL HERE. The bar's pill is a hole punched in the bar to the page behind
-   it, and that gesture has nothing to punch through on the page's own ground.
-   The weight change the tray uses is the other carrier this file already has
-   for the same state, and a two-item strip has no neighbour far enough away to
-   be pushed by it. */
+   The strip now includes units and accounts. Keep the navigation links
+   and their focus ring, with the same active underline as equipment. */
 .beta-root .catalog-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-md);
   margin-block-start: var(--space-xs);
+}
+
+.beta-root .catalog-tabs > .text-link-nav {
+  border-block-end: 2px solid transparent;
+}
+
+.beta-root .catalog-tabs > .text-link-nav[aria-current="page"] {
+  border-block-end-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* Unit H, one group of an e-beam step's exposures: its dose and the layers that

@@ -1474,7 +1474,27 @@ export default function CatalogSection({
 
   return (
     <div className={RECORD}>
-      <h2 className={RECORD_NAME}>{catalogName}</h2>
+      <div className={`${RECORD_NAME} list-head`}>
+        <h2 className={RECORD_NAME}>{catalogName}</h2>
+        {adding ? null : (
+          <AddButton
+            subject={catalogName}
+            action="betaCatalogAdd"
+            disabled={busy}
+            onPress={() => {
+              clearMessages();
+              setArming(null);
+              // Closed, because adding, editing and arming are one question at
+              // a time. Without this the add form and a pen were open together
+              // and one refused 추가 painted its notice in both, the second
+              // directly above a 저장 nobody had pressed.
+              setRenaming(null);
+              setAdding(true);
+            }}
+          />
+        )}
+        {options.length === 0 ? <span className="meta">{t("betaCatalogEmpty")}</span> : null}
+      </div>
       <p className={`${RECORD_FACTS} meta`}>
         {t("betaCatalogUsedBy")}{" "}
         {/* Each step type's name whole, which is D103's defect read at a second
@@ -1501,28 +1521,9 @@ export default function CatalogSection({
             ? t("betaCatalogUsedByNone")
             : factRun(users.map((type) => t(STEP_REGISTRY[type].label)))}
       </p>
-      {adding ? null : (
-        <div className={RECORD_CONTROLS}>
-          <AddButton
-            subject={catalogName}
-            action="betaCatalogAdd"
-            disabled={busy}
-            onPress={() => {
-              clearMessages();
-              setArming(null);
-              // Closed, because adding, editing and arming are one question at
-              // a time. Without this the add form and a pen were open together
-              // and one refused 추가 painted its notice in both, the second
-              // directly above a 저장 nobody had pressed.
-              setRenaming(null);
-              setAdding(true);
-            }}
-          />
-        </div>
-      )}
-
-      {options.length === 0 ? <p className="meta">{t("betaCatalogEmpty")}</p> : null}
-      <div className={RECORD_LIST}>{options.map((option) => optionRow(option))}</div>
+      {options.length > 0 ? (
+        <div className={RECORD_LIST}>{options.map((option) => optionRow(option))}</div>
+      ) : null}
 
       {adding ? (
         <form className="form-stack" onSubmit={add}>
@@ -1586,10 +1587,11 @@ export default function CatalogSection({
           <div className="record-actions">
             <button
               className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
+              aria-label={`${catalogName} · ${t(busy ? "betaCatalogAdding" : "betaCatalogAdd")}`}
               type="submit"
               disabled={busy}
             >
-              {busy ? t("betaCatalogAdding") : t("betaAdminConfirm")}
+              {t(busy ? "betaCatalogAdding" : "betaCatalogAdd")}
             </button>
             <CancelButton
               subject={catalogName}
