@@ -1586,8 +1586,12 @@ export default function FlowEditor({
       saveSoon();
     };
     // Chosen before the request, because after it the step is gone and there is
-    // nothing left to pick a neighbour from.
-    const neighbour = steps[step.position] ?? steps[step.position - 2] ?? null;
+    // nothing left to pick a neighbour from. Outside everything that goes: the
+    // next member of the same body goes too, and a phone, which shows one pane,
+    // was left on an empty one.
+    const staying = steps.filter((one) => !doomed.some((member) => member.id === one.id));
+    const neighbour =
+      staying.find((one) => one.position > step.position) ?? staying.at(-1) ?? null;
     const body = commissions.find((held) => held.id === step.commissionId);
     // Which row this page is showing goes with the id, because by now the id may
     // be another row's: StepSeen in lib/beta/flows.ts has the case.

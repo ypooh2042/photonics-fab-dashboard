@@ -143,6 +143,41 @@ describe("a delete the server refuses", () => {
   });
 });
 
+describe("the step open after a delete", () => {
+  const title = () => stage.page().querySelector(".step-title h1")?.textContent;
+  const body = [
+    stepOf(11, 2, "resist_coating", { commissionId: 7 }),
+    stepOf(12, 3, "ebeam_litho", { commissionId: 7 }),
+    stepOf(13, 4, "etch", { commissionId: 7 }),
+  ];
+  const commissions = [{ id: 7, createdAt: BODY_MADE_AT, booking: null }];
+
+  async function deleteBody() {
+    await stage.press(ko("betaFlowDeleteCommission"));
+    await stage.press(ko("betaDeleteConfirm"));
+    expect(stage.posts().at(-1)).toMatchObject({ type: "delete_commission" });
+  }
+
+  it.each([11, 12, 13])("is the one before a body that ended the flow, deleted from step %i", async (openStepId) => {
+    const before = stepOf(1, 1, "cleaning");
+    stage.show({ steps: [before, ...body], commissions, openStepId });
+    await deleteBody();
+    stage.show({ steps: [before], commissions: [] });
+    expect(title()).toBe(ko("betaStepCleaning"));
+  });
+
+  it("is the one after the body when there is one", async () => {
+    stage.show({
+      steps: [stepOf(1, 1, "cleaning"), ...body, stepOf(20, 5, "dicing")],
+      commissions,
+      openStepId: 11,
+    });
+    await deleteBody();
+    stage.show({ steps: [stepOf(1, 1, "cleaning"), stepOf(20, 2, "dicing")], commissions: [] });
+    expect(title()).toBe(ko("betaStepDicing"));
+  });
+});
+
 describe("deleting from a page that is out of date", () => {
   it("says the page is out of date and leaves the step in place", async () => {
     stage.show({ steps: [stepOf(1, 1, "cleaning"), stepOf(2, 2, "cvd")] });
