@@ -1,3 +1,4 @@
+import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { holdsAnything, type StepHoldings } from "./step-holds";
 import { BODY_MADE_AT, flowStage, ko, refusal, STEP_MADE_AT, stepOf } from "./testing/flow-editor-stage";
@@ -102,6 +103,43 @@ describe("deleting a step", () => {
     expect(stage.posts()).toEqual([
       { type: "delete_commission", commissionId: 7, seen: { chipId: 1, createdAt: BODY_MADE_AT } },
     ]);
+  });
+});
+
+describe("a delete the server refuses", () => {
+  const box = () => stage.page().querySelector<HTMLInputElement>('[name="stepNote"]')!;
+
+  async function deleteOverTypedMemo(code: string) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    stage.show({ steps: [stepOf(1, 1, "chip_prep")] });
+    stage.answerWith((body) => (body.type === "delete_step" ? refusal(code) : null));
+    await stage.type("stepNote", "모서리 조심");
+    await stage.press(ko("betaFlowDelete"));
+    await stage.press(ko("betaDeleteConfirm"));
+  }
+
+  it("leaves the memo in its box, and saves it", async () => {
+    try {
+      await deleteOverTypedMemo("commission_booked");
+      expect(said()).toContain(ko("betaErrCommissionBooked"));
+      expect(box().value).toBe("모서리 조심");
+      expect(stage.posts().map((post) => post.type)).toEqual(["delete_step"]);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(stage.posts().at(-1)).toMatchObject({ type: "set_step", stepId: 1, note: "모서리 조심" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the memo in its box and writes it nowhere when the id is another row's by now", async () => {
+    try {
+      await deleteOverTypedMemo("stale_state");
+      expect(box().value).toBe("모서리 조심");
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(stage.posts().map((post) => post.type)).toEqual(["delete_step"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -44,6 +44,7 @@ import { etchMeasurementOf } from "@/lib/beta/etch-measurement";
 import { fitFor, type EtchFitSummary } from "@/lib/beta/etch-fit";
 import { exposureKindOf } from "@/lib/beta/exposure-alignment";
 import { paramsAsRun } from "@/lib/beta/exposure-current";
+import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { FACT_SEPARATOR, factRun, unbroken } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import { blocksOf, flowBands, labelsBand, movedBlockTo, type FlowBlock } from "@/lib/beta/flow-blocks";
@@ -1183,7 +1184,13 @@ export default function FlowEditor({
    */
   async function send(
     body: Record<string, unknown>,
-    copied: readonly StepView[] = [],
+    {
+      copied = [],
+      onRefused = () => {},
+    }: {
+      readonly copied?: readonly StepView[];
+      readonly onRefused?: (failure: PostFailure) => void;
+    } = {},
   ): Promise<{ step: { id: number } | null } | null> {
     if (sendingRef.current) return null;
     sendingRef.current = true;
@@ -1198,6 +1205,7 @@ export default function FlowEditor({
       const result = await postBeta<{ step: { id: number } | null }>("/api/beta/flows", body);
       if (!result.ok) {
         setFailure(result.failure);
+        onRefused(result.failure);
         return null;
       }
       startRefresh(() => router.refresh());
@@ -1501,7 +1509,7 @@ export default function FlowEditor({
 
   async function duplicate(step: StepView) {
     const copied = blockHolding(blocks, step.id)?.members ?? [step];
-    const data = await send({ type: "duplicate_step", stepId: step.id }, copied);
+    const data = await send({ type: "duplicate_step", stepId: step.id }, { copied });
     if (data?.step) setSelectedId(data.step.id);
   }
 
@@ -1539,28 +1547,54 @@ export default function FlowEditor({
    * server refuses a member delete outright, so a mislabelled control here
    * would be a refusal rather than a surprise, but a refusal the page could
    * have avoided asking for is still a defect.
+   *
+   * WHAT WAS BEING TYPED IS FORGOTTEN ONCE THE ROW IS GONE AND NOT BEFORE. A
+   * chip prep whose exposure is booked looks deletable here and is refused by
+   * the server, and forgetting first took the memo with a step that then stayed.
+   * Until the answer it only stops waiting, so nothing is written onto a row that
+   * is being deleted; a refusal queues it again. Not when the id turned out to be
+   * another row's or nobody's: the boxes keep it and that row is left alone.
    */
   async function remove(step: StepView) {
+    // Asked here as well as in send(), which would answer a press during another
+    // command with nothing at all and leave what is parked below unqueued.
+    if (sendingRef.current) return;
+    const doomed = blockHolding(blocks, step.id)?.members ?? [step];
+    const parked = [...waitingRef.current].filter(([stepId]) =>
+      doomed.some((member) => member.id === stepId),
+    );
+    waitingRef.current = parked.reduce((held, [stepId]) => without(held, stepId), waitingRef.current);
+    const onRefused = (refused: PostFailure) => {
+      if (refused.key === ACCOUNT_ERROR_KEYS.stale_state || refused.key === ACCOUNT_ERROR_KEYS.not_found) return;
+      waitingRef.current = new Map([...parked, ...waitingRef.current]);
+      saveSoon();
+    };
     // Chosen before the request, because after it the step is gone and there is
     // nothing left to pick a neighbour from.
     const neighbour = steps[step.position] ?? steps[step.position - 2] ?? null;
-    forgetEdit(step.id);
     const body = commissions.find((held) => held.id === step.commissionId);
     // Which row this page is showing goes with the id, because by now the id may
     // be another row's: StepSeen in lib/beta/flows.ts has the case.
     const data =
       step.commissionId === null
-        ? await send({
-            type: "delete_step",
-            stepId: step.id,
-            seen: { chipId: chip.id, stepType: step.stepType, createdAt: step.createdAt },
-          })
-        : await send({
-            type: "delete_commission",
-            commissionId: step.commissionId,
-            seen: body && { chipId: chip.id, createdAt: body.createdAt },
-          });
+        ? await send(
+            {
+              type: "delete_step",
+              stepId: step.id,
+              seen: { chipId: chip.id, stepType: step.stepType, createdAt: step.createdAt },
+            },
+            { onRefused },
+          )
+        : await send(
+            {
+              type: "delete_commission",
+              commissionId: step.commissionId,
+              seen: body && { chipId: chip.id, createdAt: body.createdAt },
+            },
+            { onRefused },
+          );
     if (!data) return;
+    for (const member of doomed) forgetEdit(member.id);
     setSelectedId(neighbour?.id ?? null);
   }
 
@@ -1592,7 +1626,11 @@ export default function FlowEditor({
     cancelTimer();
     const storable = storableEdit(step.stepType, wire);
     waitingRef.current = new Map([...waitingRef.current, [step.id, { wire, storable }]]);
-    if (!storable) return;
+    if (storable) saveSoon();
+  }
+
+  function saveSoon() {
+    cancelTimer();
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       void flush();
