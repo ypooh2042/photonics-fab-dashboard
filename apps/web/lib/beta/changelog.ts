@@ -41,6 +41,12 @@ export const RELEASES: readonly Release[] = [
     version: "1.1",
     date: "2026-12-23",
     lines: [
+      // Controls
+      // Missing pages
+      // Sign-in
+      // Home
+      // Slot calendar
+      // Flow editor
       {
         kind: "changed",
         date: "2026-12-23",
