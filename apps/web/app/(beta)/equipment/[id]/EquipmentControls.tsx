@@ -50,7 +50,10 @@ export default function EquipmentControls({
       setFailure(result.failure);
       return;
     }
-    router.push(listHref);
+    // The page this leaves is gone, so its history entry goes with it, and the
+    // refresh drops the copies of it and of the list the browser still holds.
+    router.replace(listHref);
+    router.refresh();
   }
 
   return (

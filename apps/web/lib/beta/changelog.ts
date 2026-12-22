@@ -62,6 +62,13 @@ export const RELEASES: readonly Release[] = [
         ko: "누를 수 없는 빈 체크박스는 흐리게 보여 누를 수 있는 것과 구별됩니다.",
         en: "An empty checkbox you cannot press is now fainter than one you can.",
       },
+      // Equipment, after a delete
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "공정 장비: 장비를 지운 뒤 뒤로 가기를 눌러도 지운 장비가 다시 보이지 않습니다.",
+        en: "Equipment: going back after deleting a machine no longer shows the deleted machine.",
+      },
       // Booking
       {
         kind: "added",
