@@ -14,7 +14,8 @@ import type { StepType } from "./step-registry";
  * THE STORED FIGURE STAYS WHERE IT IS. Booking a step does not write into it,
  * and the slot can change under it: a booking is cancelled, or the lab defers it
  * into a run at another current. So the slot's figure is laid over the stored
- * one on each read, which is what step-locks.ts does for the boxes of the pane.
+ * one on each read. The pane does the same to its box and saves the stored figure
+ * under it, so an edit made while the step is booked leaves the plan alone.
  *
  * Imports no database, because the editor's rail is a client component. On the
  * server `slotCurrentsOf` in flows.ts is what knows which slot a step is in.

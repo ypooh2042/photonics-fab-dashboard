@@ -6,7 +6,7 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { hasBlankTypedChoice, listedIdOf, typedChoice, type Choice } from "@/lib/beta/choice";
 import type { PostFailure } from "@/lib/beta/client";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
-import { beamCurrentSource } from "@/lib/beta/exposure-current";
+import { beamCurrentSource, paramsAsRun } from "@/lib/beta/exposure-current";
 import { estimateStepExposure } from "@/lib/beta/exposure-estimate";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import {
@@ -521,12 +521,18 @@ export default function StepDetail({
      * three arms a second time.
      *
      * Writing them into the wire is what keeps the box the designer reads and
-     * the figure something downstream prices against from being two numbers:
-     * reserveExposure prices an exposure off the slot's current, never the
-     * step's. Nothing is written where the decider has not decided, so the step
-     * keeps whatever it stored.
+     * the row from being two numbers. Nothing is written where the decider has
+     * not decided, so the step keeps whatever it stored.
+     *
+     * THE SLOT'S CURRENT IS SHOWN AND NEVER WRITTEN. The row keeps the planned
+     * one, which is exposure-current.ts's rule, and every page lays the slot's
+     * over it on reading. Written here, a memo saved while the step was booked
+     * replaced the plan, and after the booking was cancelled the row said the
+     * slot's current while this pane said the planned one.
      */
-    const forced = forcedParams(locksFor(next.materials));
+    const forced = Object.fromEntries(
+      Object.entries(forcedParams(locksFor(next.materials))).filter(([key]) => key !== BEAM_CURRENT_KEY),
+    );
     /**
      * An emptied exposure-layer list, which is the state that means "every
      * layer the slot allows" and has to be stored as absence to mean it.
@@ -761,6 +767,8 @@ export default function StepDetail({
     listedIdOf(draft.materials.etch_chemistry),
   );
   const toSave = wireOf(draft);
+  /** The parameters as the boxes show them, which for a booked exposure is at its slot's current and not the stored one. */
+  const shownParams = paramsAsRun(step.stepType, toSave.params, slotBeamCurrentNa);
   const measuredBoxes = measuredBoxesOf(step.stepType, toSave.params);
   /* Every stage naming a resist, so the figures line up with what the save
      stores; a protectant's row is the one not drawn. 레지스트(보호제 제외). */
@@ -1377,7 +1385,7 @@ export default function StepDetail({
       ) : null}
       <StepParamFields
         stepType={step.stepType}
-        params={toSave.params}
+        params={shownParams}
         editable
         busy={busy}
         locked={lockedParams}
@@ -1391,7 +1399,7 @@ export default function StepDetail({
                         ...measured,
                         area_um2: areaUm2,
                       })),
-                      plannedParams: toSave.params,
+                      plannedParams: shownParams,
                     })}
                   />
                 ),

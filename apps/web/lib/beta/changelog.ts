@@ -76,6 +76,13 @@ export const RELEASES: readonly Release[] = [
         ko: "슬롯에 예약: 기판 두께나 레이아웃, 도즈가 없어 예약이 막히면 고칠 곳으로 바로 가는 버튼이 나옵니다. 칩 준비 스텝이 없으면 그 자리에서 추가할 수 있습니다.",
         en: "Book into a slot: when a missing substrate thickness, layout or dose stops the booking, a button takes you to where it is fixed. A missing chip prep step can be added from there.",
       },
+      // Booking, unsaved values and the planned current
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "슬롯에 예약: 저장되지 않은 값이 칸에 남아 있으면 이전 값으로 예약하지 않고 어느 스텝인지 알려 줍니다. 예약 중에 다른 값을 고쳐도 계획한 빔 전류는 바뀌지 않습니다.",
+        en: "Book into a slot: when a box holds a value that is not saved, the booking no longer goes ahead on the old one, and the page names the step. Editing a booked exposure leaves its planned beam current as it was.",
+      },
       // Booking, the button that adds a missing prep
       {
         kind: "fixed",
