@@ -41,173 +41,152 @@ export const RELEASES: readonly Release[] = [
     version: "1.1",
     date: "2026-12-23",
     lines: [
-      // Controls
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "작은 아이콘 버튼의 누르는 영역을 넓히고 어두운 화면에서 빈 체크박스가 더 잘 보이게 했습니다.",
-        en: "Small icon buttons are easier to press, and empty checkboxes are clearer in dark mode.",
-      },
-      // Missing pages
-      {
-        kind: "added",
-        date: "2026-12-23",
-        ko: "없는 주소를 열면 안내와 함께 홈으로 돌아가는 링크가 보입니다.",
-        en: "Missing pages now explain what may have happened and offer a link back home.",
-      },
-      // Sign-in
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "로그인 화면에서 연구실 공용 비밀번호와 개인 계정 로그인을 구분해 표시합니다.",
-        en: "The login screens now distinguish the shared lab password from personal account login.",
-      },
-      // Home
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "홈에서 최근 공정을 바로 편집하고 마지막 스텝을 마친 뒤 최종 완료를 미뤘는지 확인할 수 있습니다.",
-        en: "Open your latest flow from the home page and see whether final confirmation is pending after the last step.",
-      },
-      // Slot calendar
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "공정 슬롯 달력에서 슬롯 이름에 옅은 파란 배경을 넣고 휴대폰에서는 막대를 채웠습니다.",
-        en: "The slot calendar highlights slot names in pale blue and shows solid bars on phones.",
-      },
-      // Flow editor
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "공정 편집에서 여러 줄로 이어지는 설명과 경고의 줄 간격을 넓혔습니다.",
-        en: "Multi-line instructions and warnings in the flow editor have more space between lines.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "장비 삭제를 확인하기 전에 사진과 사용법 PDF도 함께 지워진다는 안내가 나옵니다.",
-        en: "Before you confirm deletion, a warning explains that the machine photo and PDF manual will also be deleted.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "식각 실측 표를 옆으로 밀어도 날짜가 보이고, 수치가 오른쪽으로 정렬됩니다.",
-        en: "Etch measurements keep the date visible as you scroll sideways and align numeric values to the right.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "사용 불가 장비의 직접 사용 표시는 평상시 기준임을 밝히고, 상세 화면에 사유를 따로 표시합니다.",
-        en: "Unavailable machines now show their usual access mode and give the reason for the outage on its own line.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "정기 run 일정에서 배치 안내를 버튼 바로 아래에 두고 일정마다 구분선을 넣었습니다.",
-        en: "The placement hint now sits under its button, with a divider before each recurring run.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "공정 항목 관리에서 레지스트의 미지정 값과 기본 처리 방식을 짧게 표시합니다.",
-        en: "Process items now show shorter notes on missing resist settings and their defaults.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "공정 항목·레시피·단위 관리에서 목록 제목 옆에 추가 버튼과 빈 목록 표시가 보입니다.",
-        en: "In materials, recipes and units, the add button and empty list indicator now sit beside each heading.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "의뢰 상세에서 공정 플로우를 더 가까이 배치하고 미입력 칸 수를 편집기와 같은 말로 표시합니다.",
-        en: "Request details now show the flow closer to the booking and use the same missing field count as the editor.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "넓은 화면에서는 내 공정의 진행 점이 공정 이름과 같은 줄 오른쪽에 보입니다.",
-        en: "On wide screens, progress dots appear to the right of each flow name.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "휴대폰에서 짧은 공정의 진행 점을 누르기 쉽게 간격을 넓혔습니다.",
-        en: "On phones, the progress dots on short flows are farther apart for easier tapping.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "내 공정, 내 레이아웃, 공정 장비 목록이 비어 있으면 시작하는 방법을 안내합니다.",
-        en: "Empty process, layout and equipment lists now explain how to get started.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "새 공정 플로우를 만들면 바로 편집 화면에서 스텝을 추가할 수 있습니다.",
-        en: "Creating a process flow opens its editor so you can add steps right away.",
-      },
-      {
-        kind: "fixed",
-        date: "2026-12-23",
-        ko: "내 공정 맨 아래에서도 삭제 경고와 삭제 확인, 취소 버튼이 함께 보입니다.",
-        en: "The delete warning and both choices stay in view at the bottom of My process.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "최종 완료를 미뤄도 스텝 완료 표시는 남고, 내 공정에서 완료 처리를 다시 열 수 있습니다.",
-        en: "If you finish later, completed steps stay marked and you can resume closing the flow in My process.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "내 공정에서 공정 이름을 누르면 편집 화면이 열립니다.",
-        en: "In My process, select a flow name to edit it.",
-      },
-      {
-        kind: "changed",
-        date: "2026-12-23",
-        ko: "공정 편집: 스텝을 지우기 전에 적어 둔 값이 함께 지워진다고 알려 주고, 두 번째 버튼은 '삭제 확인'으로 바뀝니다.",
-        en: "Flow editor: before a step is deleted, the page says the values entered on it go too, and the second button now reads Confirm delete.",
-      },
-      {
-        kind: "fixed",
-        date: "2026-12-23",
-        ko: "휴대폰의 공정 편집: 스텝 목록에서 눌러도 아무 일이 없던 아래쪽 버튼이 이제 선택한 스텝을 엽니다.",
-        en: "Flow editor on a phone: the bottom button, which did nothing on the step list, now opens the selected step.",
-      },
+      // Booking
       {
         kind: "added",
         date: "2026-12-23",
         ko: "슬롯에 예약: 기판 두께나 레이아웃, 도즈가 없어 예약이 막히면 고칠 곳으로 바로 가는 버튼이 나옵니다. 칩 준비 스텝이 없으면 그 자리에서 추가할 수 있습니다.",
         en: "Book into a slot: when a missing substrate thickness, layout or dose stops the booking, a button takes you to where it is fixed. A missing chip prep step can be added from there.",
       },
+      // Missing pages
+      {
+        kind: "added",
+        date: "2026-12-23",
+        ko: "없는 주소를 열면 안내와 함께 홈으로 돌아가는 링크가 보입니다.",
+        en: "Opening an address that does not exist now says so and offers a link back home.",
+      },
+      // Every page
       {
         kind: "changed",
         date: "2026-12-23",
-        ko: "슬롯 고르기: 슬롯을 고르기 전에는 확인 버튼이 흐리고, 고르면 파랗게 바뀝니다. 누르면 펼쳐지는 줄에는 화살표가 붙습니다.",
-        en: "Pick a slot: Confirm stays faint until a slot is picked and then turns blue. A row that opens now carries an arrow.",
+        ko: "모든 페이지에서 제목 위의 빈 자리를 줄여 내용이 더 위에서 시작합니다.",
+        en: "Every page starts higher up, with less empty space above its heading.",
       },
+      // Sign-in
       {
         kind: "changed",
         date: "2026-12-23",
-        ko: "공정 편집: 예약 카드의 초록 줄은 이제 예약된 스텝에만 붙습니다. 슬롯을 고르고 아직 예약하지 않았으면 카드가 그렇게 말합니다.",
-        en: "Flow editor: the green line on the booking card now marks booked steps only. When a slot is picked but not booked yet, the card says so.",
+        ko: "로그인: 첫 화면은 연구실 공용 비밀번호, 다음 화면은 개인 계정 로그인이라고 적어 둘을 구분합니다.",
+        en: "Login: the first screen now asks for the shared lab password by name, and the next one says it is your personal account.",
       },
+      // Home
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "홈: 최근 공정을 여는 '공정 편집' 버튼이 생겼고, 마지막 스텝까지 끝내고 최종 완료를 미룬 공정은 그렇게 표시됩니다.",
+        en: "Home: a button opens your latest flow, and a flow whose last step is done but not closed now says so.",
+      },
+      // Flow list
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "내 공정: 공정 이름을 누르면 편집 화면이 열립니다. 새로 만든 공정도 바로 편집 화면으로 이어집니다.",
+        en: "My process: a flow's name opens its editor, and a flow you have just created opens there too.",
+      },
+      // Flow list, progress dots
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "내 공정: 넓은 화면에서는 진행 점이 공정 이름과 같은 줄 오른쪽에 보입니다.",
+        en: "My process: on wide screens the progress dots sit to the right of each flow name.",
+      },
+      // Flow list, closing
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "내 공정: 최종 완료를 미뤄도 스텝 완료 표시는 남고, 나중에 완료 처리를 다시 열 수 있습니다.",
+        en: "My process: putting off the final close keeps every step marked done, and you can come back to close it later.",
+      },
+      // Editor, step list
       {
         kind: "changed",
         date: "2026-12-23",
         ko: "공정 편집: 왼쪽 스텝 목록의 숫자에 단위가 붙고, 무엇의 답인지 알 수 없던 예·아니오는 빠졌습니다. 줄이 길어 잘리면 마우스를 올려 전체를 볼 수 있습니다.",
         en: "Flow editor: the figures in the step list on the left now carry their units, and a yes or no with no question beside it is gone. Point at a line that is cut off to read all of it.",
       },
+      // Editor, delete
       {
         kind: "changed",
         date: "2026-12-23",
-        ko: "모든 페이지에서 제목 위의 빈 자리를 줄여 내용이 더 위에서 시작합니다.",
-        en: "Every page starts higher up, with less empty space above its heading.",
+        ko: "공정 편집: 스텝을 지우기 전에 적어 둔 값이 함께 지워진다고 알려 주고, 두 번째 버튼은 '삭제 확인'으로 바뀝니다.",
+        en: "Flow editor: before a step is deleted, the page says the values entered on it go too, and the second button now reads Confirm delete.",
+      },
+      // Editor, booking card
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 편집: 예약 카드의 초록 줄은 이제 예약된 스텝에만 붙습니다. 슬롯을 고르고 아직 예약하지 않았으면 카드가 그렇게 말합니다.",
+        en: "Flow editor: the green line on the booking card now marks booked steps only. When a slot is picked but not booked yet, the card says so.",
+      },
+      // Slot picker
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "슬롯 고르기: 슬롯을 고르기 전에는 확인 버튼이 흐리고, 고르면 파랗게 바뀝니다. 누르면 펼쳐지는 줄에는 화살표가 붙습니다.",
+        en: "Pick a slot: Confirm stays faint until a slot is picked and then turns blue. A row that opens now carries an arrow.",
+      },
+      // Slot calendar
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 슬롯: 달력에 열린 슬롯이 더 눈에 띕니다. 슬롯 이름에 옅은 파란 배경이 붙고, 휴대폰에서는 막대가 채워집니다.",
+        en: "Process slots: open slots stand out more on the calendar, with a pale blue background on their names and solid bars on phones.",
+      },
+      // Equipment
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 장비: 사용 불가 장비는 사유를 따로 보여 주고, 장비를 지우기 전에 사진과 사용법 PDF도 함께 지워진다고 알려 줍니다.",
+        en: "Equipment: a machine that is out of service gives the reason on its own line, and deleting a machine first says its photo and PDF manual go too.",
+      },
+      // Equipment, measured etches
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 장비: 식각 실측 표를 옆으로 밀어도 날짜가 보이고, 숫자가 오른쪽으로 정렬됩니다.",
+        en: "Equipment: the measured etches table keeps its date in view as you scroll sideways, and its numbers line up on the right.",
+      },
+      // Empty lists
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "내 공정, 내 레이아웃, 공정 장비 목록이 비어 있으면 시작하는 방법을 안내합니다.",
+        en: "Empty process, layout and equipment lists now explain how to get started.",
+      },
+      // Small controls
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "작은 아이콘 버튼과 휴대폰의 진행 점을 누르기 쉬워졌고, 어두운 화면에서 빈 체크박스가 더 잘 보입니다.",
+        en: "Small icon buttons, and progress dots on phones, are easier to press, and empty checkboxes are clearer in dark mode.",
+      },
+      // Admin pages
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "담당자와 관리자 화면: 의뢰 상세, 정기 run, 공정 항목의 배치를 읽기 쉽게 다듬었습니다.",
+        en: "Operator and admin pages: request details, recurring runs and process items are laid out to read more easily.",
+      },
+      // Editor, phone
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "휴대폰의 공정 편집: 스텝 목록에서 눌러도 아무 일이 없던 아래쪽 버튼이 이제 선택한 스텝을 엽니다.",
+        en: "Flow editor on a phone: the bottom button, which did nothing on the step list, now opens the selected step.",
+      },
+      // Flow list, delete
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "내 공정: 맨 아래 공정을 지울 때도 삭제 경고와 확인, 취소 버튼이 화면 안에 보입니다.",
+        en: "My process: deleting the last flow in the list now keeps the warning and both buttons on screen.",
+      },
+      // Editor, step text
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "공정 편집: 여러 줄로 이어지는 스텝 설명과 경고가 겹쳐 보이지 않습니다.",
+        en: "Flow editor: step descriptions and warnings that run over several lines no longer overlap.",
       },
     ],
   },
