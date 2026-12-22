@@ -2,8 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { FACT_SEPARATOR, factRun, withUnit } from "@/lib/beta/fact-run";
+import { actionClass } from "@/lib/beta/action-weight";
 import { progressOf } from "@/lib/beta/flow-progress";
-import type { ChipProgressStep } from "@/lib/beta/flows";
+import type { ChipSummary } from "@/lib/beta/flows";
 import { extentRatio, previewBox } from "@/lib/beta/layout-extent";
 import type { RecentFlow } from "@/lib/beta/recent-flow";
 import { STEP_REGISTRY } from "@/lib/beta/step-registry";
@@ -29,7 +30,7 @@ import ReadOnlySpine from "./ReadOnlySpine";
  * an empty case is a different element rather than a disabled version of the
  * full one. The first says so and offers the way into 내 공정; the second keeps
  * the flow, its chain and its sentence, and replaces the picture with the line
- * that says there is no layout and a link to go and choose one.
+ * that says there is no layout. The editor beside it also chooses the layout.
  *
  * THE BAND IS NOW DRAWN IN EVERY CASE, WHICH THE NO-FLOW BRANCH USED TO SKIP:
  * 내 레이아웃/내 공정 카드는 내 작업 레이아웃 그림 오른쪽, 척추 그래프 아래쪽
@@ -51,12 +52,9 @@ export default function RecentFlowHero({
   const t = (key: DictKey) => translate(key, lang);
 
   return (
-    // `data-art` IS WHAT THE NARROW REORDER TURNS ON, and it is here rather
-    // than in a `:has()` because the stylesheet would then be asking which
-    // branch rendered. Only the picture is tall enough to need the column above
-    // it on a phone, and only the picture is the branch whose column holds
-    // nothing to press: the other two offer a link, and reordering around a
-    // link puts it first in the tab order and last on the screen.
+    // On phones the editor and cards precede a tall picture. The picture
+    // has no controls, so Tab still follows the visible order. The no-flow
+    // link stays above the cards, in its original DOM order.
     <div className="flow-hero" data-art={flow.kind === "flow" && flow.hero.kind === "rendered" ? "render" : "lines"}>
       {flow.kind === "no-flow" ? (
         <div className="flow-hero-art">
@@ -73,7 +71,14 @@ export default function RecentFlowHero({
         {flow.kind === "no-flow" ? null : (
           <>
             {flow.chip.steps.length === 0 ? null : <ReadOnlySpine steps={flow.chip.steps} />}
-            <p className="meta">{stateOf(flow.chip.steps, t)}</p>
+            <p className="meta">{stateOf(flow.chip, t)}</p>
+            <Link
+              className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+              href={`/chips/${flow.chip.id}`}
+              aria-label={`${flow.chip.name} · ${t("betaChipsOpen")}`}
+            >
+              {t("betaChipsOpen")}
+            </Link>
           </>
         )}
         {children}
@@ -139,11 +144,6 @@ function FlowArt({
     // order either way.
     <div className="flow-hero-art">
       <div className="layout-hero-lines">{lines}</div>
-      {hero.kind === "none" ? (
-        <Link className="text-link" href={`/chips/${chip.id}`}>
-          {t("betaHomeFlowPickLayout")}
-        </Link>
-      ) : null}
     </div>
   );
 }
@@ -151,24 +151,19 @@ function FlowArt({
 /**
  * 현재 상황을 간략히 보여주는 문구, in one line.
  *
- * Two facts at most, which is what keeps it a line rather than a panel: how
- * much of the flow is done, and which step it is at. A finished flow is at no
- * step, so it says the first alone, and `11/11 완료` is already the whole of
- * what there is to say about it. A flow with no steps has neither fact, and
- * says that instead of printing `0/0`.
- *
- * `betaChipsDone` RATHER THAN A SENTENCE OF ITS OWN, so the figure here and the
- * figure on the chips listing are the same words about the same chip. The step
- * half is a key of its own because this line is the only place that names where
- * a flow is in prose; the listing's spine says it through a ring.
+ * Finishing the last step leaves the final decision to the designer.
+ * Only the chip's completion stamp means fabrication is complete.
  */
-function stateOf(steps: readonly ChipProgressStep[], t: (key: DictKey) => string): string {
-  const progress = progressOf(steps);
+function stateOf(chip: ChipSummary, t: (key: DictKey) => string): string {
+  const progress = progressOf(chip.steps);
+  if (chip.completedAt !== null) return t("betaChipsChipMade");
   if (progress.stance.at === "unplanned") return t("betaHomeFlowUnplanned");
 
-  const counted = withUnit(`${progress.doneThrough}/${progress.total}`, t("betaChipsDone"));
-  if (progress.stance.at === "finished") return counted;
-
+  const count = `${progress.doneThrough}/${progress.total}`;
+  if (progress.stance.at === "finished") {
+    return factRun([withUnit(count, t("betaHomeStepsDone")), t("betaHomeCompletionPending")]);
+  }
+  const counted = withUnit(count, t("betaChipsDone"));
   const at = progress.stance.step;
   return factRun([
     counted,

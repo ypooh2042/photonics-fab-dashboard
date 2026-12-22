@@ -45,6 +45,12 @@ export const RELEASES: readonly Release[] = [
       // Missing pages
       // Sign-in
       // Home
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "홈에서 최근 공정을 바로 편집하고 마지막 스텝을 마친 뒤 최종 완료를 미뤘는지 확인할 수 있습니다.",
+        en: "Open your latest flow from the home page and see whether final confirmation is pending after the last step.",
+      },
       // Slot calendar
       {
         kind: "changed",

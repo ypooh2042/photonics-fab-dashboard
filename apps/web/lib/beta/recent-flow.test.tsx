@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import RecentFlowHero from "@/app/(beta)/RecentFlowHero";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recentFlow } from "./recent-flow";
 import type { LayoutAnalysis } from "./layout-analysis";
@@ -117,6 +119,21 @@ afterEach(() => {
 });
 
 describe("the flow the workbench shows", () => {
+  it("offers one editor even without a layout and distinguishes pending and final completion", () => {
+    const designer = insertPerson("designer_one");
+    const chip = newChip(designer, "Sample");
+    addSteps(designer, chip.id, 2);
+    run(designer, { type: "set_flow_progress", chipId: chip.id, doneThrough: 2 });
+    const picked = flowOf(designer);
+    const render = (flow: typeof picked) =>
+      renderToStaticMarkup(<RecentFlowHero flow={flow} lang="ko">{null}</RecentFlowHero>).replaceAll("\u00a0", " ");
+    const html = render(picked);
+    expect(html.split(`href="/chips/${chip.id}"`)).toHaveLength(2);
+    expect(html).toContain('aria-label="Sample · 공정 편집"');
+    expect(html).toContain("2/2 스텝 완료 · 최종 완료 보류");
+    expect(render({ ...picked, chip: { ...picked.chip, completedAt: chip.createdAt } })).toContain("칩 제작 완료");
+  });
+
   it("is nothing at all for a designer with no chip", () => {
     const designer = insertPerson("designer_one");
 

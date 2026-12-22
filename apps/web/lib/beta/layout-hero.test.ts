@@ -12,7 +12,7 @@ import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
  * heroOf.
  *
  * WHICH layout is no longer this module's question: the workbench draws the one
- * the most recently worked flow was drawn from, and lib/beta/recent-flow.test.ts
+ * the most recently worked flow was drawn from, and lib/beta/recent-flow.test.tsx
  * holds the choosing. What is left here is the mapping from one stored layout to
  * what can be drawn of it, and the extent the caption prints.
  */

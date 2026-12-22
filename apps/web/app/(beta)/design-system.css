@@ -8031,6 +8031,10 @@
   min-inline-size: 0;
 }
 
+.beta-root .flow-hero-aside > .button-secondary-pill {
+  justify-self: start;
+}
+
 /* The chain and its sentence are one fact read together at the tight gap; the
    two ways in are a different thing in the same column and take the tile's own
    clearance from it. `:not(:first-child)`, because a designer with no flow at
@@ -8149,15 +8153,9 @@
      picture is what the heading introduces and the reading order at every other
      width is the owner's.
 
-     ONLY WHERE THERE IS A PICTURE, which is what keeps the reorder from
-     costing a tab order. `order` moves a box on screen and leaves it where it
-     was in the tab order, so reordering a column whose sibling offers a link
-     puts that link first to a keyboard and last to an eye: measured in the
-     no-layout branch at 400px, the walk read `레이아웃 고르기`, `내 레이아웃`,
-     `내 공정` against the opposite order on screen. The two branches that offer
-     a link draw a few lines rather than a render, so they keep one order for
-     both readers and the rule below is what gets their cards into the first
-     screen instead. */
+     Only the picture is tall enough to move. Its column has no link.
+     The editor precedes the cards in the aside, so its tab order is the
+     same before and after stacking. The no-flow link stays above both. */
   .beta-root .flow-hero[data-art="render"] .flow-hero-aside {
     order: -1;
   }

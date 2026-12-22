@@ -1024,7 +1024,8 @@ export const dictionary = {
   betaHomeNoFlow: { ko: "아직 짜 놓은 공정이 없습니다.", en: "You have not laid out a process flow yet." },
   betaHomeNoFlowStart: { ko: "공정 짜기", en: "Lay out a flow" },
   betaHomeFlowNoLayout: { ko: "이 공정에 고른 레이아웃이 없습니다.", en: "No layout is chosen for this flow." },
-  betaHomeFlowPickLayout: { ko: "레이아웃 고르기", en: "Choose a layout" },
+  betaHomeStepsDone: { ko: "스텝 완료", en: "steps complete" },
+  betaHomeCompletionPending: { ko: "최종 완료 보류", en: "Final confirmation pending" },
   betaHomeFlowUnplanned: { ko: "아직 단계가 없습니다.", en: "No steps yet." },
   // `step` in English in both languages, which is the owner's own spelling of
   // what he asked the spine's label to say: stepN. [공정이름].
