@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       // Controls
       // Missing pages
       // Sign-in
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "로그인 화면에서 연구실 공용 비밀번호와 개인 계정 로그인을 구분해 표시합니다.",
+        en: "The login screens now distinguish the shared lab password from personal account login.",
+      },
       // Home
       {
         kind: "changed",

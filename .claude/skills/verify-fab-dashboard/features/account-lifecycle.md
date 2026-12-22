@@ -2,6 +2,8 @@
 
 A designer creates their own account, waits for the site admin to approve it, then logs in. The account is unusable until approval, and an admin-issued temporary password forces a change before anything else is reachable. There is no email anywhere in this flow, so every signal reaches the person through the site itself. An account can also stop existing, in two different ways, which [Admin account management](./admin-accounts.md) owns. The form takes a name in each language and an eye that shows the password being typed, because nothing here can be checked by mail afterwards.
 
+With no cookies, visit `/signin`. At `/login`, fill `연구실 공용 비밀번호` and press `계속`. A wrong password shows the error in place. The verification password returns to `/signin`, headed `개인 계정 로그인`. The account submit button still says `로그인`.
+
 ## Sub-features
 
 - `signup-create` creates a pending account from the signup form.

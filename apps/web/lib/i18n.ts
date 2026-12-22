@@ -21,10 +21,10 @@ export const dictionary = {
   languageToggleLabel: { ko: "EN", en: "한국어" },
 
   // login page
-  loginPasswordPlaceholder: { ko: "비밀번호", en: "Password" },
+  loginSharedPassword: { ko: "연구실 공용 비밀번호", en: "Shared lab password" },
   loginError: { ko: "비밀번호가 올바르지 않습니다.", en: "Incorrect password." },
   loginChecking: { ko: "확인 중...", en: "Checking..." },
-  loginButton: { ko: "로그인", en: "Log in" },
+  loginContinue: { ko: "계속", en: "Continue" },
 
   submitting: { ko: "제출 중...", en: "Submitting..." },
   loadingEllipsis: { ko: "불러오는 중...", en: "Loading..." },
@@ -165,7 +165,7 @@ export const dictionary = {
   betaFieldCurrentPassword: { ko: "현재 비밀번호", en: "Current password" },
   betaFieldNewPassword: { ko: "새 비밀번호", en: "New password" },
   betaFieldNewPasswordConfirm: { ko: "새 비밀번호 확인", en: "Confirm new password" },
-  betaLoginHeading: { ko: "로그인", en: "Log in" },
+  betaLoginHeading: { ko: "개인 계정 로그인", en: "Personal account login" },
   betaLoginSubmit: { ko: "로그인", en: "Log in" },
   betaLoginToSignup: { ko: "계정 만들기", en: "Create an account" },
   betaSignupHeading: { ko: "계정 만들기", en: "Create an account" },
