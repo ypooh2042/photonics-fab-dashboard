@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "공정 항목 관리에서 레지스트의 미지정 값과 기본 처리 방식을 짧게 표시합니다.",
+        en: "Process items now show shorter notes on missing resist settings and their defaults.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "공정 항목·레시피·단위 관리에서 목록 제목 옆에 추가 버튼과 빈 목록 표시가 보입니다.",
         en: "In materials, recipes and units, the add button and empty list indicator now sit beside each heading.",
       },

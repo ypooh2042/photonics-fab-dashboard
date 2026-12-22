@@ -1367,12 +1367,9 @@ export default function CatalogSection({
     const draft = renaming !== null && renaming.id === option.id ? renaming : null;
     const armed = arming === option.id;
 
-    // What the manager filled in, then the three sentences a resist can be
-    // owed, then what a developer is paired with. Only a resist can carry a
-    // class, an exposure or a curve, so only a resist is told it has none of
-    // them, and there is deliberately no chart drawn with nothing in it.
+    // Keep the stored values distinct from defaults implied by missing settings.
+    const values = describeDetails(catalogKey, option.details as CatalogDetails, t, nameEntryChoice);
     const facts = [
-      describeDetails(catalogKey, option.details as CatalogDetails, t, nameEntryChoice),
       // Said for the same reason the missing curve is, and it matters more:
       // until somebody classifies the entry it is read as a resist and so is
       // still offered to every exposure step, which is silent everywhere else.
@@ -1393,7 +1390,7 @@ export default function CatalogSection({
       needsHardBakeNotice({ catalogKey, details: option.details as CatalogDetails })
         ? t("betaCatalogNoHardBake")
         : null,
-      needsSpinCurveNotice(option) ? t("betaCatalogNoSpinCurve") : null,
+      needsSpinCurveNotice(option) ? t("betaCatalogSpinCurveAbsent") : null,
       /* Said for the class notice's reason, one catalog over: a unit with no
          factor is a symbol the lab offers and the site cannot read, and the row
          beside it shows a perfectly good `mTorr` either way. */
@@ -1422,7 +1419,13 @@ export default function CatalogSection({
         ) : (
           <>
             <p className={RECORD_NAME}>{labelFor(option, lang)}</p>
-            {facts === "" ? null : <p className={`${RECORD_FACTS} meta`}>{facts}</p>}
+            {values || facts ? (
+              <p className={`${RECORD_FACTS} meta`}>
+                {values}
+                {values && facts && (catalogKey === "resist" ? <br /> : FACT_SEPARATOR)}
+                {facts}
+              </p>
+            ) : null}
             <div className={RECORD_CONTROLS}>
               <RenameButton
                 subject={entryName(option)}

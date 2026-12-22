@@ -845,6 +845,7 @@ export const dictionary = {
   betaCatalogSpinCurveHeading: { ko: "스핀 커브", en: "Spin curve" },
   betaCatalogColRpm: { ko: "rpm", en: "rpm" },
   betaCatalogColThickness: { ko: "두께", en: "Thickness" },
+  betaCatalogSpinCurveAbsent: { ko: "스핀 커브 없음", en: "No spin curve" },
   betaCatalogNoSpinCurve: {
     ko: "측정된 스핀 커브가 없습니다.",
     en: "No measured spin curve.",
@@ -3760,8 +3761,8 @@ export const dictionary = {
   // resist and so is still offered to every exposure step, which is the safe
   // default and is silent, so the row is where it stops being silent.
   betaCatalogNoResistClass: {
-    ko: "레지스트인지 기타 보호제인지 아직 지정하지 않았습니다. 지정하기 전까지는 레지스트로 취급됩니다.",
-    en: "Nobody has said whether this is a resist or a protectant. Until somebody does it is treated as a resist.",
+    ko: "분류 미지정(레지스트로 취급)",
+    en: "Class unset (treated as resist)",
   },
   // Two ticks and not a pick, at the owner's own word: 전자빔 레지스트와
   // 포토레지스트 둘 다 속하는 경우도 있으니까, 체크박스로 고르게 하는 게 나을 듯.
@@ -3784,16 +3785,16 @@ export const dictionary = {
   // otherwise learn that nobody has said, and the etch step quietly opens its
   // boxes empty, which reads the same as a resist nobody bakes.
   betaCatalogNoHardBake: {
-    ko: "하드 베이크를 하는지 아직 지정하지 않았습니다. 지정하기 전까지는 식각 스텝의 하드 베이크 칸이 빈 칸으로 열립니다.",
-    en: "Nobody has said whether this resist is hard baked. Until somebody does, an etch step's hard bake boxes open empty.",
+    ko: "하드 베이크 미지정(식각 시 기본값 없음)",
+    en: "Hard bake unset (no default for etching)",
   },
   // On the row for betaCatalogNoResistClass' reason, which the generous default
   // makes the same reason: an entry with neither tick is offered to both
   // lithography steps, and a default nothing says out loud is one the manager
   // never learns about.
   betaCatalogNoResistExposure: {
-    ko: "전자빔 레지스트인지 포토레지스트인지 아직 지정하지 않았습니다. 지정하기 전까지는 전자빔 공정과 포토 공정 양쪽에 모두 나타납니다.",
-    en: "Nobody has said whether this is an e-beam resist or a photoresist. Until somebody does it is offered to both the e-beam and the photolithography step.",
+    ko: "노광 미지정(전자빔·포토 모두 표시)",
+    en: "Exposure unset (shown for both e-beam and photolithography)",
   },
   // The pair that said a solution's figures were a default is gone with the
   // figures themselves. 이거는 완전히 레시피 쪽에 위임하자: a bottle is a name,
