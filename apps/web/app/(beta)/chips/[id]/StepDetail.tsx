@@ -89,7 +89,7 @@ import EquipmentField from "./EquipmentField";
 import MeasuringEquipmentField from "./MeasuringEquipmentField";
 import StepParamFields from "../../StepParamFields";
 import AlignMarksField, { marksDraftOf, type MarksDraft } from "./AlignMarksField";
-import type { BookingFix } from "@/lib/beta/booking-fix";
+import type { BookingFix, UnsavedStep } from "@/lib/beta/booking-fix";
 import type { BookingBlock } from "@/lib/beta/booking-verdict";
 import BookingPanel from "./BookingPanel";
 import type { BookableSlotView } from "./SlotPickerDialog";
@@ -309,8 +309,8 @@ export default function StepDetail({
   /** Where a refused booking is put right, and the way there. */
   fixOf: (block: BookingBlock) => BookingFix | null;
   onFix: (fix: BookingFix) => void;
-  /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. */
-  onBeforeBooking: () => Promise<void>;
+  /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. Answers with the steps it could not save. */
+  onBeforeBooking: () => Promise<readonly UnsavedStep[]>;
   onBookingChanged: () => void;
   /** Both shapes of the edit: what the boxes will draw, and what a save of them would store. */
   onEdit: (draft: Draft, wire: Draft) => void;
@@ -1620,7 +1620,9 @@ export default function StepDetail({
           <div className="record-actions">
             <OpenJobMakerButton
               from={{ kind: "step", stepId: step.id }}
-              onBeforeOpen={onBeforeBooking}
+              onBeforeOpen={async () => {
+                await onBeforeBooking();
+              }}
             />
           </div>
           {/* WHAT WAS SAVED UNDER THIS STEP, UNDER THE PRESS THAT MAKES MORE.

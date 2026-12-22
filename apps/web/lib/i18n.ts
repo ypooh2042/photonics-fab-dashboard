@@ -1754,6 +1754,10 @@ export const dictionary = {
   betaFlowDuplicate: { ko: "스텝 복제", en: "Duplicate this step" },
   betaFlowDelete: { ko: "스텝 삭제", en: "Delete this step" },
   betaFlowDeleting: { ko: "삭제 중...", en: "Deleting..." },
+  betaFlowDuplicateUnsaved: {
+    ko: "저장되지 않은 값이 있어 복제하지 않았습니다. 값이 저장된 뒤 다시 복제해 주세요.",
+    en: "Not duplicated, because a value here is not saved. Duplicate it again once it is.",
+  },
   betaFlowDeleteWarning: {
     ko: "적어 둔 값이 함께 지워집니다.",
     en: "The values entered here are deleted with it.",
@@ -3175,6 +3179,16 @@ export const dictionary = {
   },
   // The buttons under a refusal, one per place it can be put right. The one
   // that creates a step says so.
+  // The last value typed is not on the row a booking is priced from. The step's
+  // number and name follow on the next line.
+  betaBookUnsavedHeld: {
+    ko: "아래 스텝에 저장할 수 없는 값이 있어 슬롯을 확인하지 않았습니다. 빈칸이나 잘못된 값을 고친 뒤 슬롯을 다시 골라 주세요.",
+    en: "The slot was not checked, because the step below holds a value that cannot be saved. Fix the empty or wrong value, then pick the slot again.",
+  },
+  betaBookUnsavedFailed: {
+    ko: "아래 스텝의 값이 저장되지 않아 슬롯을 확인하지 않았습니다. 잠시 뒤 슬롯을 다시 고르면 저장부터 다시 합니다.",
+    en: "The slot was not checked, because the step below did not save. Pick the slot again in a moment and the save is tried first.",
+  },
   betaBookFixOpenPrep: { ko: "칩 준비 스텝 열기", en: "Open the chip prep step" },
   betaBookFixAddPrep: { ko: "칩 준비 스텝 추가", en: "Add a chip prep step" },
   betaBookFixOpenExposure: { ko: "노광 스텝 열기", en: "Open the exposure step" },

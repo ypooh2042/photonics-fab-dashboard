@@ -12,7 +12,12 @@ import {
   type BookingWarning,
   thicknessFacts,
 } from "@/lib/beta/booking-verdict";
-import { BOOKING_FIX_KEYS, type BookingFix } from "@/lib/beta/booking-fix";
+import {
+  BOOKING_FIX_KEYS,
+  UNSAVED_KEYS,
+  type BookingFix,
+  type UnsavedStep,
+} from "@/lib/beta/booking-fix";
 import type { BookedWindow } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { EXPOSURE_KIND_RULES } from "@/lib/beta/exposure-alignment";
@@ -20,6 +25,7 @@ import { FACT_SEPARATOR, unbroken, withUnit } from "@/lib/beta/fact-run";
 import { squareMillimetres } from "@/lib/beta/layout-extent";
 import type { SeatAsk } from "@/lib/beta/loading-seats";
 import { chosenSlotLabel } from "@/lib/beta/slot-pick-naming";
+import { STEP_REGISTRY } from "@/lib/beta/step-registry";
 import { countPhrase, type DictKey, type Lang } from "@/lib/i18n";
 import BookingWarningBox from "../../BookingWarningBox";
 import SlotPickerDialog, { type BookableSlotView } from "./SlotPickerDialog";
@@ -124,8 +130,8 @@ export default function BookingPanel({
   /** Where a refusal is put right, worked out by the editor because only it can see the whole flow. */
   fixOf: (block: BookingBlock) => BookingFix | null;
   onFix: (fix: BookingFix) => void;
-  /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. */
-  onBeforeSend: () => Promise<void>;
+  /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. Answers with the steps this booking reads whose edits did not save. */
+  onBeforeSend: () => Promise<readonly UnsavedStep[]>;
   onChanged: () => void;
 }) {
   const { t, lang } = useLanguage();
@@ -140,6 +146,8 @@ export default function BookingPanel({
   const [preflight, setPreflight] = useState<BookingPreflight | null>(null);
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
+  /** What stopped the last question from being asked: steps whose boxes and rows disagree. */
+  const [unsaved, setUnsaved] = useState<readonly UnsavedStep[]>([]);
 
   const isCommission = subject.kind === "commission";
 
@@ -166,13 +174,27 @@ export default function BookingPanel({
    */
   const chosenLabel = chosenSlotLabel(offered, chosen, t, lang);
 
+  /**
+   * A question or a commit, neither of which is sent while the boxes and the row
+   * disagree.
+   *
+   * Before the request and not after it. The preflight and the commit both
+   * price this work off the values stored on the row, and the editor may be
+   * holding a keystroke that has not been written yet, so a designer who types a
+   * dose and reaches straight for a window would otherwise be quoted for the
+   * dose they replaced. Where that keystroke cannot be written the verdict goes
+   * with it: what it cleared is not what the boxes say.
+   */
+  async function sendSaved(body: Record<string, unknown>) {
+    const stopped = await onBeforeSend();
+    setUnsaved(stopped);
+    if (stopped.length === 0) return send(body);
+    setFailure(null);
+    setPreflight(null);
+    return null;
+  }
+
   async function send(body: Record<string, unknown>) {
-    // Before the request and not after it. The preflight and the commit both
-    // price this work off the values stored on the row, and the editor may be
-    // holding a keystroke that has not been written yet, so a designer who
-    // types a dose and reaches straight for a window would otherwise be quoted
-    // for the dose they replaced.
-    await onBeforeSend();
     setFailure(null);
     const result = await postBeta<{ preflight: BookingPreflight | null }>("/api/beta/bookings", body);
     if (!result.ok) {
@@ -187,14 +209,14 @@ export default function BookingPanel({
     setChosen(slotId);
     setPreflight(null);
     setChecking(true);
-    const data = await send({ type: "preflight", subject, slotId });
+    const data = await sendSaved({ type: "preflight", subject, slotId });
     setChecking(false);
     if (data?.preflight) setPreflight(data.preflight);
   }
 
   async function book() {
     if (chosen === null) return;
-    const data = await send({ type: "book", subject, slotId: chosen });
+    const data = await sendSaved({ type: "book", subject, slotId: chosen });
     // The fresh verdict either way. A commit that lost a race leaves the
     // refusal on screen with the minutes that now hold rather than the ones the
     // designer read a moment ago.
@@ -204,6 +226,9 @@ export default function BookingPanel({
 
   async function cancel() {
     if (!booking) return;
+    // Saved first like the rest and never stopped by it: giving a window back
+    // reads no value of the step.
+    await onBeforeSend();
     const data = await send({ type: "cancel", bookingId: booking.id });
     if (!data) return;
     setChosen(null);
@@ -450,6 +475,16 @@ export default function BookingPanel({
       )}
 
       {checking ? <p className="step-sum">{t("betaBookChecking")}</p> : null}
+      {unsaved.map((step) => (
+        <div key={step.id} className="notice notice-error book-block">
+          <p>{t(UNSAVED_KEYS[step.why])}</p>
+          <p className="book-figures">
+            {t("betaFlowStepWord")} {step.position}
+            {FACT_SEPARATOR}
+            {t(STEP_REGISTRY[step.stepType].label)}
+          </p>
+        </div>
+      ))}
       {preflight ? (
         <Verdict
           preflight={preflight}

@@ -87,9 +87,25 @@ export interface FlowStage {
   readonly press: (target: string | HTMLElement) => Promise<void>;
   /** Opens the slot picker and settles on its first slot. */
   readonly pickFirstSlot: () => Promise<void>;
+  /** The same press once a slot is held, whose button reads otherwise. */
+  readonly pickFirstSlotAgain: () => Promise<void>;
+  /** Runs this and lets everything it sets off finish. */
+  readonly settle: (work?: () => void) => Promise<void>;
+  /** Puts this text in the box of this name, as one keystroke would. */
+  readonly type: (name: string, text: string) => Promise<void>;
+  /**
+   * Answers posts itself from here on, where the default answers every one as
+   * accepted. Null leaves a body to the default.
+   */
+  readonly answerWith: (answer: Answer) => void;
   /** Every body posted so far, in order. */
   readonly posts: () => readonly Readonly<Record<string, unknown>>[];
 }
+
+export type Answer = (body: Readonly<Record<string, unknown>>) => Response | Promise<Response> | null;
+
+/** The refusal defineRoute writes, as a page reads it. */
+export const refusal = (code: string): Response => Response.json({ error: { code } }, { status: 409 });
 
 /** Registers the document's setup and teardown for the file that calls it. */
 export function flowStage(): FlowStage {
@@ -97,6 +113,7 @@ export function flowStage(): FlowStage {
   let root: Root;
   let posted: Record<string, unknown>[];
   let blocks: readonly BookingBlock[];
+  let answer: Answer;
 
   beforeEach(() => {
     dom = new JSDOM("<!doctype html><body><div id=root></div></body>", { url: "http://lab.example/" });
@@ -110,13 +127,18 @@ export function flowStage(): FlowStage {
     };
     posted = [];
     blocks = [];
+    answer = () => null;
     vi.stubGlobal("window", view);
     vi.stubGlobal("document", view.document);
     vi.stubGlobal("HTMLElement", view.HTMLElement);
+    // jsdom has none, and an editor taken down with an unsaved edit sends one.
+    vi.stubGlobal("navigator", { sendBeacon: () => true });
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       posted = [...posted, body];
+      const answered = answer(body);
+      if (answered !== null) return answered;
       return Response.json(
         body.type === "preflight"
           ? {
@@ -158,15 +180,36 @@ export function flowStage(): FlowStage {
     });
   }
 
+  async function pickFrom(opener: string): Promise<void> {
+    await press(opener);
+    await press(page().querySelector<HTMLElement>(".slot-pick-row-name")!);
+    await press(ko("betaBookPickDialogConfirm"));
+  }
+
   return {
     page,
     button,
     press,
     posts: () => posted,
-    async pickFirstSlot() {
-      await press(ko("betaBookPickOpen"));
-      await press(page().querySelector<HTMLElement>(".slot-pick-row-name")!);
-      await press(ko("betaBookPickDialogConfirm"));
+    answerWith(next) {
+      answer = next;
+    },
+    async type(name, text) {
+      const box = page().querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
+      if (box === null) throw new Error(`no box is named ${name}`);
+      await act(async () => {
+        // The prototype's setter, because React's own on the element would hide the change from it.
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")?.set?.call(box, text);
+        box.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      });
+    },
+    pickFirstSlot: () => pickFrom(ko("betaBookPickOpen")),
+    pickFirstSlotAgain: () => pickFrom(ko("betaBookPickAgain")),
+    async settle(work = () => {}) {
+      await act(async () => {
+        work();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
     },
     show(staged) {
       blocks = staged.blocks ?? [];

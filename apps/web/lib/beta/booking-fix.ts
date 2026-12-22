@@ -36,6 +36,31 @@ export function prepBefore<S extends FixStep>(flow: readonly S[], position: numb
   return flow.findLast((step) => step.stepType === "chip_prep" && step.position < position) ?? null;
 }
 
+/** A step whose boxes say something its row does not, and why it was not saved. */
+export interface UnsavedStep {
+  readonly id: number;
+  readonly position: number;
+  readonly stepType: StepType;
+  /** `held` is a value the server would not store, so nothing was sent; `failed` was sent and refused. */
+  readonly why: "held" | "failed";
+}
+
+/** What the booking panel says for each, before the step it is about. */
+export const UNSAVED_KEYS: Readonly<Record<UnsavedStep["why"], DictKey>> = {
+  held: "betaBookUnsavedHeld",
+  failed: "betaBookUnsavedFailed",
+};
+
+/**
+ * The steps whose stored values a booking of `body` is judged by: its own, and
+ * the prep step its exposure's substrate thickness is read from.
+ */
+export function readByBooking<S extends FixStep>(flow: readonly S[], body: readonly S[]): readonly S[] {
+  const exposure = body.find((step) => step.stepType === "ebeam_litho");
+  const prep = exposure === undefined ? null : prepBefore(flow, exposure.position);
+  return prep === null ? body : [prep, ...body];
+}
+
 /**
  * The one place to go for this refusal, or null for none.
  *

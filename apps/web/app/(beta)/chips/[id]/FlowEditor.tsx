@@ -4,7 +4,13 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
-import { bookingFixOf, prepBefore, type BookingFix } from "@/lib/beta/booking-fix";
+import {
+  bookingFixOf,
+  prepBefore,
+  readByBooking,
+  type BookingFix,
+  type UnsavedStep,
+} from "@/lib/beta/booking-fix";
 import { blockBox, dropBeforeBlock, dropPositionAt, type BlockBox } from "@/lib/beta/block-drag";
 import {
   fixedThicknessForStep,
@@ -285,6 +291,17 @@ function canonical(draft: Draft): string {
 interface StepEdit {
   readonly draft: Draft;
   readonly wire: Draft;
+}
+
+/** An edit no write has landed for, and whether the server would store it as it stands. */
+interface WaitingEdit {
+  readonly wire: Draft;
+  readonly storable: boolean;
+}
+
+/** A map without one of its keys, or the map itself where it never held it. */
+function without<V>(map: ReadonlyMap<number, V>, key: number): ReadonlyMap<number, V> {
+  return map.has(key) ? new Map([...map].filter(([held]) => held !== key)) : map;
 }
 
 /**
@@ -665,25 +682,28 @@ export default function FlowEditor({
   const shellRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   /**
-   * The one edit the timer would send, or null when there is nothing waiting.
+   * Every edit no write has landed for, by step.
    *
-   * NULL IS TWO THINGS AND THAT IS THE POINT: nothing has been typed, and what
-   * has been typed is something the server would refuse. Both are "there is
-   * nothing to send", and every sender here asks this one question rather than
-   * its own. editDraft is the only place that fills it and says why.
+   * ONE PER STEP. It was one slot, on the argument that leaving a step flushes
+   * it first; a flush whose write is refused leaves the edit where it was, and
+   * the next step's keystroke then took the slot. The refused dose was gone from
+   * the queue while its box still showed it, and a booking read the row.
    *
-   * ONE SLOT AND NOT ONE PER STEP, which holds because every way of leaving a
-   * step flushes first: pick() does it when the reader opens another row, and
-   * send() does it before any other write this editor makes. So the only step
-   * that can have an unsent edit is the one being looked at, and a map would be
-   * a structure whose second entry nothing can create.
+   * What the server would refuse is here too, marked, and is never sent. It is
+   * the other way a box and its row disagree, and flush() answers for both.
    *
    * A ref and not state, deliberately. It is written inside a keystroke handler
    * and read inside a promise that landed three renders later, and a state
    * value read from a closure is whatever it was when that closure was made.
    * That staleness is exactly the bug this has to avoid.
    */
-  const pendingRef = useRef<{ stepId: number; wire: Draft } | null>(null);
+  const waitingRef = useRef<ReadonlyMap<number, WaitingEdit>>(new Map());
+  /**
+   * What a write put on a row since the props were last read, in canonical form.
+   * Until the refresh lands the props still hold the value before it, and a box
+   * put back to that value would read as saved.
+   */
+  const landedRef = useRef<ReadonlyMap<number, string>>(new Map());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * The write in flight, or null. Awaiting it is how every other caller gets a
@@ -691,7 +711,7 @@ export default function FlowEditor({
    * because the write re-enters itself when the designer typed while it was out.
    */
   const inFlightRef = useRef<Promise<void> | null>(null);
-  // The current props, for the same reason pendingRef is a ref: the write that
+  // The current props, for the same reason waitingRef is a ref: the write that
   // lands reads the flow to decide whether the row already says what it sent,
   // and by then the closure's own copy is a refresh out of date.
   const stepsRef = useRef(steps);
@@ -699,6 +719,7 @@ export default function FlowEditor({
 
   useEffect(() => {
     stepsRef.current = steps;
+    landedRef.current = new Map();
   }, [steps]);
 
   const selected = steps.find((step) => step.id === selectedId) ?? null;
@@ -1047,8 +1068,19 @@ export default function FlowEditor({
     timerRef.current = null;
   }
 
+  /** What this step's row holds, in canonical form. */
+  function rowSays(step: StepView): string {
+    return landedRef.current.get(step.id) ?? canonical(draftOf(step, stepsRef.current, offeredResists));
+  }
+
   /**
-   * Sends whatever is waiting, and does not return until nothing is.
+   * Sends whatever is waiting, and answers with the steps whose boxes still say
+   * something their rows do not: an edit the server would refuse, which is never
+   * sent, and one it did refuse.
+   *
+   * THE ANSWER IS NOT OPTIONAL TO A CALLER THAT READS THE ROW. Returning used to
+   * be taken for having saved, and a designer who emptied a dose, or whose save
+   * failed, was quoted and booked at the dose they had replaced.
    *
    * THE BARRIER IS THE POINT. Every other write this editor makes reads or
    * reorders the row an unsent keystroke belongs to, and a booking prices its
@@ -1059,61 +1091,84 @@ export default function FlowEditor({
    * It never runs two writes at once for the same step. A second write started
    * while the first was out could land first and leave the older values on the
    * row, which is the one way autosave can lose typing without anything
-   * failing. Instead the write re-enters itself when it lands and finds the
-   * designer has typed since, so the order the keystrokes happened in is the
-   * order the row sees.
+   * failing. Instead the write runs again when it lands and finds the designer
+   * has typed since, so the order the keystrokes happened in is the order the
+   * row sees.
    */
-  async function flush(): Promise<void> {
+  async function flush(): Promise<readonly UnsavedStep[]> {
     cancelTimer();
-    if (inFlightRef.current !== null) return inFlightRef.current;
-    const run = writePending();
-    inFlightRef.current = run;
-    try {
-      await run;
-    } finally {
-      inFlightRef.current = null;
+    if (inFlightRef.current === null) {
+      const run = writeWaiting();
+      inFlightRef.current = run;
+      try {
+        await run;
+      } finally {
+        inFlightRef.current = null;
+      }
+    } else {
+      await inFlightRef.current;
+    }
+    return stepsRef.current.flatMap((step) => {
+      const edit = waitingRef.current.get(step.id);
+      if (edit === undefined || canonical(edit.wire) === rowSays(step)) return [];
+      return [
+        {
+          id: step.id,
+          position: step.position,
+          stepType: step.stepType,
+          why: edit.storable ? ("failed" as const) : ("held" as const),
+        },
+      ];
+    });
+  }
+
+  async function writeWaiting(): Promise<void> {
+    // What this run has already been refused, so one refusal neither repeats for
+    // ever nor keeps the other steps' edits from being sent.
+    let refused: ReadonlyMap<number, string> = new Map();
+    for (;;) {
+      const next = [...waitingRef.current].find(
+        ([stepId, edit]) => edit.storable && refused.get(stepId) !== canonical(edit.wire),
+      );
+      if (next === undefined) return;
+      const [stepId, { wire }] = next;
+      const step = stepsRef.current.find((held) => held.id === stepId);
+      const sent = canonical(wire);
+      // The step went while the edit waited, which a delete can do, or its row
+      // already says this. Nothing to write and nothing to report.
+      if (step === undefined || sent === rowSays(step)) {
+        waitingRef.current = without(waitingRef.current, stepId);
+        continue;
+      }
+
+      setSaves((previous) => ({ ...previous, [stepId]: { kind: "saving" } }));
+      const result = await postBeta<unknown>("/api/beta/flows", setStepBody(stepId, wire));
+      if (!result.ok) {
+        // The edit goes on waiting, so the next flush sends it again. It is not
+        // retried on its own: what is left here is a lost connection, or an
+        // invalid_input from a bound storableEdit cannot ask about, and neither
+        // gets better by asking twice in a row. A flush runs on every pick.
+        refused = new Map([...refused, [stepId, sent]]);
+        setSaves((previous) => ({ ...previous, [stepId]: { kind: "failed", failure: result.failure } }));
+        continue;
+      }
+      landedRef.current = new Map([...landedRef.current, [stepId, sent]]);
+      setSaves((previous) => ({ ...previous, [stepId]: { kind: "saved" } }));
+      startRefresh(() => router.refresh());
+      const now = waitingRef.current.get(stepId);
+      if (now !== undefined && canonical(now.wire) === sent) {
+        waitingRef.current = without(waitingRef.current, stepId);
+      }
     }
   }
 
-  async function writePending(): Promise<void> {
-    const pending = pendingRef.current;
-    if (pending === null) return;
-    const step = stepsRef.current.find((held) => held.id === pending.stepId);
-    // The step went while the edit waited, which a delete can do. Nothing to
-    // write it onto and nothing to report.
-    if (step === undefined) {
-      pendingRef.current = null;
-      return;
-    }
-    const sent = canonical(pending.wire);
-    if (sent === canonical(draftOf(step, stepsRef.current, offeredResists))) {
-      pendingRef.current = null;
-      return;
-    }
-
-    setSaves((previous) => ({ ...previous, [pending.stepId]: { kind: "saving" } }));
-    const result = await postBeta<unknown>("/api/beta/flows", setStepBody(pending.stepId, pending.wire));
-    if (!result.ok) {
-      // The edit stays in pendingRef, so the next keystroke sends it again. It
-      // is not retried on its own: what is left here is invalid_input, from a
-      // bound storableEdit cannot ask about or an option this designer may no
-      // longer pick, and nothing about either gets better by waiting. A flush
-      // runs on every pick. step_booked was the refusal this was written for and
-      // setStep no longer gives it.
-      setSaves((previous) => ({ ...previous, [pending.stepId]: { kind: "failed", failure: result.failure } }));
-      return;
-    }
-    setSaves((previous) => ({ ...previous, [pending.stepId]: { kind: "saved" } }));
-    startRefresh(() => router.refresh());
-
-    const now = pendingRef.current;
-    if (now !== null && now.stepId === pending.stepId && canonical(now.wire) === sent) {
-      pendingRef.current = null;
-      return;
-    }
-    await writePending();
-  }
-
+  /**
+   * Every command but a save, after whatever is waiting has gone.
+   *
+   * An edit that could not be saved does not stop one: a move, an add and a
+   * delete read none of the values it is about, and a step whose boxes hold a
+   * half-typed figure has to stay deletable.
+   */
   async function send(body: Record<string, unknown>): Promise<{ step: { id: number } | null } | null> {
     await flush();
     setBusy(true);
@@ -1419,7 +1474,14 @@ export default function FlowEditor({
     setRailPx(clampRail(to, shell.width));
   }
 
+  /** The one command here that reads the row's values, so it is not sent over one that differs from its boxes. */
   async function duplicate(step: StepView) {
+    const unsaved = await flush();
+    const copied = blockHolding(blocks, step.id)?.members ?? [step];
+    if (unsaved.some((held) => copied.some((member) => member.id === held.id))) {
+      setFailure({ key: "betaFlowDuplicateUnsaved" });
+      return;
+    }
     const data = await send({ type: "duplicate_step", stepId: step.id });
     if (data?.step) setSelectedId(data.step.id);
   }
@@ -1472,28 +1534,26 @@ export default function FlowEditor({
    * designer has now changed, and leaving it up would have them reading a
    * complaint about a value that is no longer on screen.
    *
-   * THE QUEUE IS THE GUARD, AND THIS IS THE ONLY WRITE TO IT. An edit the
-   * server would refuse is kept in `edits` and left out of `pendingRef`, which
-   * is where both senders read from: the timer through flush, and the beacon on
-   * the way out of the document. One condition covers both, and neither can
-   * grow its own opinion about what is sendable. Keeping it in `edits` is the
-   * other half: the boxes still hold what was typed, so the designer finds
-   * their half-filled stage where they left it when they come back to the row.
+   * WHETHER IT MAY BE SENT IS DECIDED HERE AND NOWHERE ELSE. An edit the server
+   * would refuse waits marked unstorable, and both senders skip it on that mark:
+   * the timer through flush, and the beacon on the way out of the document.
+   * Neither can grow its own opinion about what is sendable. Keeping it in
+   * `edits` is the other half: the boxes still hold what was typed, so the
+   * designer finds their half-filled stage where they left it when they come
+   * back to the row.
    *
-   * Clearing the slot matters as much as not filling it. An edit that was
-   * storable a keystroke ago is already queued, and a designer who empties a
-   * box to retype it would otherwise have the timer store the value they had
-   * just taken off the screen.
+   * It takes the place of the edit before it, which matters as much as not being
+   * sent. An edit that was storable a keystroke ago is already waiting, and a
+   * designer who empties a box to retype it would otherwise have the timer store
+   * the value they had just taken off the screen.
    */
   function editDraft(step: StepView, draft: Draft, wire: Draft) {
     setEdits((previous) => ({ ...previous, [step.id]: { draft, wire } }));
     setSaves((previous) => forget(previous, step.id));
     cancelTimer();
-    if (!storableEdit(step.stepType, wire)) {
-      pendingRef.current = null;
-      return;
-    }
-    pendingRef.current = { stepId: step.id, wire };
+    const storable = storableEdit(step.stepType, wire);
+    waitingRef.current = new Map([...waitingRef.current, [step.id, { wire, storable }]]);
+    if (!storable) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       void flush();
@@ -1502,10 +1562,7 @@ export default function FlowEditor({
 
   /** Everything this editor remembers about one step's edit, gone together: the boxes, the queue and the last word from the server. */
   function forgetEdit(stepId: number) {
-    if (pendingRef.current?.stepId === stepId) {
-      cancelTimer();
-      pendingRef.current = null;
-    }
+    waitingRef.current = without(waitingRef.current, stepId);
     setEdits((previous) => {
       const next = { ...previous };
       delete next[stepId];
@@ -1519,20 +1576,31 @@ export default function FlowEditor({
    *
    * An edit outlives its own save, so without this the next keystroke on a step
    * edited before the closing would send the step's boxes as they were then, the
-   * filled ones empty again.
+   * filled ones empty again. One still waiting after a refused save takes them
+   * for the same reason.
    */
   function takeFills(fills: readonly CompletionFill[]) {
+    const filledBy = (fill: CompletionFill) => ({
+      ...(fill.equipmentId === undefined ? {} : { equipmentId: fill.equipmentId }),
+      ...(fill.actualParams === undefined ? {} : { actual: fill.actualParams }),
+      ...(fill.measuredEquipmentId === undefined
+        ? {}
+        : { measuredEquipmentId: fill.measuredEquipmentId }),
+    });
+    waitingRef.current = new Map(
+      [...waitingRef.current].map(([stepId, edit]) => {
+        const fill = fills.find((one) => one.stepId === stepId);
+        return [
+          stepId,
+          fill === undefined ? edit : { ...edit, wire: { ...edit.wire, ...filledBy(fill) } },
+        ] as const;
+      }),
+    );
     setEdits((previous) =>
       fills.reduce((held, fill) => {
         const edit = held[fill.stepId];
         if (edit === undefined) return held;
-        const filled = {
-          ...(fill.equipmentId === undefined ? {} : { equipmentId: fill.equipmentId }),
-          ...(fill.actualParams === undefined ? {} : { actual: fill.actualParams }),
-          ...(fill.measuredEquipmentId === undefined
-            ? {}
-            : { measuredEquipmentId: fill.measuredEquipmentId }),
-        };
+        const filled = filledBy(fill);
         return {
           ...held,
           [fill.stepId]: { draft: { ...edit.draft, ...filled }, wire: { ...edit.wire, ...filled } },
@@ -1542,7 +1610,7 @@ export default function FlowEditor({
   }
 
   /**
-   * Hands the waiting edit to the browser on the way out of the document.
+   * Hands the waiting edits to the browser on the way out of the document.
    *
    * sendBeacon and not the fetch every other write here uses, because a fetch
    * started while the page is unloading is cancelled with the page and the
@@ -1555,23 +1623,23 @@ export default function FlowEditor({
    * fires at all. Both can run for one edit and that costs nothing, because
    * set_step replaces the whole object and writing it twice is writing it once.
    *
-   * It reads pendingRef and never the draft, which is what keeps it from being
-   * a second sender with its own rules. An edit the server would refuse is not
-   * in that slot, so the beacon carries nothing and the half-filled boxes go
-   * with the document. There is nowhere else for them to go: the row would
+   * It reads waitingRef and never the draft, which is what keeps it from being
+   * a second sender with its own rules. An edit the server would refuse is
+   * marked there, so the beacon skips it and the half-filled boxes go with the
+   * document. There is nowhere else for them to go: the row would
    * refuse them, and a beacon answers nothing, so nobody would be told.
    */
   useEffect(() => {
     const leave = () => {
-      const pending = pendingRef.current;
-      if (pending === null) return;
-      pendingRef.current = null;
-      navigator.sendBeacon(
-        "/api/beta/flows",
-        new Blob([JSON.stringify(setStepBody(pending.stepId, pending.wire))], {
-          type: "application/json",
-        }),
-      );
+      const leaving = waitingRef.current;
+      waitingRef.current = new Map();
+      for (const [stepId, edit] of leaving) {
+        if (!edit.storable) continue;
+        navigator.sendBeacon(
+          "/api/beta/flows",
+          new Blob([JSON.stringify(setStepBody(stepId, edit.wire))], { type: "application/json" }),
+        );
+      }
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -1587,8 +1655,8 @@ export default function FlowEditor({
   }
 
   // Flushed on the way out, so the row the designer is leaving holds what they
-  // typed into it before the pane shows them another one. This is also what
-  // keeps pendingRef a single slot.
+  // typed into it before the pane shows them another one. What could not be
+  // saved goes on waiting, and the row stays marked for it.
   function pick(step: StepView) {
     void flush();
     setSelectedId(step.id);
@@ -1679,7 +1747,9 @@ export default function FlowEditor({
             closed={chip.closed}
             flowFinished={chip.flowFinished}
             review={chip.completionReview}
-            onBeforeAsk={flush}
+            onBeforeAsk={async () => {
+              await flush();
+            }}
             onFilled={takeFills}
           />
         </div>
@@ -2072,10 +2142,14 @@ export default function FlowEditor({
               }
               onFix={goFix}
               // A booking prices its minutes off the values on the row, so the
-              // waiting keystroke goes first. Without this a designer who types
-              // a dose and reaches straight for a window is quoted for the dose
-              // they replaced.
-              onBeforeBooking={flush}
+              // waiting keystroke goes first and one that could not go is
+              // answered with. Without this a designer who types a dose and
+              // reaches straight for a window is quoted for the dose they
+              // replaced. A step the booking reads nothing of does not hold it up.
+              onBeforeBooking={async () => {
+                const read = readByBooking(steps, selectedBlock?.members ?? []);
+                return (await flush()).filter((held) => read.some((step) => step.id === held.id));
+              }}
               onBookingChanged={() => router.refresh()}
               onEdit={(draft, wire) => editDraft(selected, draft, wire)}
               onRevert={() => revert(selected)}
