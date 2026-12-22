@@ -1505,20 +1505,29 @@ export default function FlowEditor({
     if (data?.step) setSelectedId(data.step.id);
   }
 
-  /** Whether deleting this block loses anything, with a value typed a moment ago and not saved yet counted. */
+  /**
+   * Whether deleting this block loses anything, on the rows or in the boxes.
+   *
+   * BOTH, because until a save lands they are two different things. Asking the
+   * boxes alone let a memo that had just been emptied, and whose save had failed,
+   * be deleted off the row without a word.
+   */
   function losesValues(members: readonly StepView[]): boolean {
     return members.some((member) => {
-      const typed = edits[member.id]?.wire;
-      return holdsAnything({
-        params: typed?.params ?? member.plannedParams,
-        materials: typed?.materials ?? member.materials,
-        actual: typed?.actual ?? member.actualParams,
-        note: typed?.note ?? member.note,
-        equipmentId: typed === undefined ? (member.equipment?.id ?? null) : typed.equipmentId,
-        measuredEquipmentId:
-          typed === undefined ? (member.measuringEquipment?.id ?? null) : typed.measuredEquipmentId,
+      const stored = {
+        params: member.plannedParams,
+        materials: member.materials,
+        actual: member.actualParams,
+        note: member.note,
+        equipmentId: member.equipment?.id ?? null,
+        measuredEquipmentId: member.measuringEquipment?.id ?? null,
         hasRequestFile: member.requestFile !== null,
-      });
+      };
+      const typed = edits[member.id]?.wire;
+      return (
+        holdsAnything(stored) ||
+        (typed !== undefined && holdsAnything({ ...typed, hasRequestFile: false }))
+      );
     });
   }
 

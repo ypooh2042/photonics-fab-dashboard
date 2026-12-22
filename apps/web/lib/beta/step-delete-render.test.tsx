@@ -4,6 +4,12 @@ import { BODY_MADE_AT, flowStage, ko, refusal, STEP_MADE_AT, stepOf } from "./te
 
 /** What a step's delete says before it is confirmed, and the arrow on the button that adds one. */
 
+await vi.hoisted(async () => {
+  const { JSDOM } = await import("jsdom");
+  const { window } = new JSDOM("<!doctype html>");
+  Object.assign(globalThis, { window, document: window.document });
+});
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
@@ -64,6 +70,20 @@ describe("deleting a step", () => {
     await stage.press(ko("betaFlowDelete"));
     stage.button(ko("betaDeleteConfirm"));
     expect(said()).not.toContain(ko("betaFlowDeleteWarning"));
+  });
+
+  it("speaks of a memo the row still holds although its box was just emptied", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning", { note: "두 번 헹굼" })] });
+    await stage.type("stepNote", "");
+    await stage.press(ko("betaFlowDelete"));
+    expect(said()).toContain(ko("betaFlowDeleteWarning"));
+  });
+
+  it("speaks of a memo typed a moment ago that no row holds yet", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning")] });
+    await stage.type("stepNote", "두 번 헹굼");
+    await stage.press(ko("betaFlowDelete"));
+    expect(said()).toContain(ko("betaFlowDeleteWarning"));
   });
 
   it("speaks for the whole commission from whichever member is open", async () => {
