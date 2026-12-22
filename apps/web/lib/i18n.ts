@@ -4291,6 +4291,10 @@ export const dictionary = {
   betaEquipmentReason: { ko: "사유", en: "Reason" },
   betaEquipmentEdit: { ko: "수정", en: "Edit" },
   betaEquipmentChangeStatus: { ko: "상태 변경", en: "Change status" },
+  betaEquipmentDeleteWarning: {
+    ko: "장비 정보와 함께 사진과 사용법 PDF도 삭제되며 되돌릴 수 없습니다.",
+    en: "Deleting this machine permanently removes its details, photo and PDF manual.",
+  },
   betaEquipmentDelete: { ko: "삭제", en: "Delete" },
   betaEquipmentPhotoUpload: { ko: "사진 올리기", en: "Upload photo" },
   betaEquipmentPhotoReplace: { ko: "사진 바꾸기", en: "Replace photo" },

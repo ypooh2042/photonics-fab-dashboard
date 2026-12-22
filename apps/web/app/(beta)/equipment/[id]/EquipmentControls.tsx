@@ -74,6 +74,7 @@ export default function EquipmentControls({
       </div>
       {armed ? (
         <>
+          <p className="notice notice-error">{t("betaEquipmentDeleteWarning")}</p>
           <div className="record-actions record-confirm">
             <button
               type="button"

@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "장비 삭제를 확인하기 전에 사진과 사용법 PDF도 함께 지워진다는 안내가 나옵니다.",
+        en: "Before you confirm deletion, a warning explains that the machine photo and PDF manual will also be deleted.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "식각 실측 표를 옆으로 밀어도 날짜가 보이고, 수치가 오른쪽으로 정렬됩니다.",
         en: "Etch measurements keep the date visible as you scroll sideways and align numeric values to the right.",
       },

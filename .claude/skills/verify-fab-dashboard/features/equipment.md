@@ -68,7 +68,8 @@ offers a control only when the route would accept it.
   ```
 
   Back to `available` clears the reason and keeps the changer and the time.
-- **Delete.** `<name> · 삭제` arms the question; `<name> · 삭제 확인` deletes and
+- **Delete.** `<name> · 삭제` shows a warning about permanent removal of
+  machine details, the photo and the PDF manual. `<name> · 삭제 확인` deletes and
   returns to the list with the machine's tab open. The photo and manual rows cascade and their files are unlinked.
   A machine any flow step names, as its 장비 or as its 측정 장비, is refused
   with `equipment_in_use` (409): the
