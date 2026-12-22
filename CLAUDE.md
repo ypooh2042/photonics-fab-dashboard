@@ -14,6 +14,32 @@ that are about the checkout, the gates and the live data, because getting one of
 them wrong costs either a research database or a night of chasing a build error
 that is not in your branch.
 
+## Where the work happens
+
+**Since 2026-12-23 the work happens in the Orca worktree**,
+`~/orca/workspaces/fab-dashboard/KIMGROUP-fab-dashboard`, on the branch
+`ypooh2042/KIMGROUP-fab-dashboard`. The site people use still runs from the main
+checkout, `~/fab-dashboard`, on `master`. Nothing changed in the Orca worktree
+reaches it before the Deploy section below. `pwd` and `git worktree list` say
+which one you are in.
+
+The Orca worktree has its own `node_modules`, installed with `npm ci`, so all six
+gates run there with the paths written below. Install again after
+`package-lock.json` changes, and in the main checkout as well before a deploy.
+
+These exist only in the main checkout, because git does not carry them:
+
+| Path under `~/fab-dashboard` | What it is |
+|---|---|
+| `data/` | the live database and every uploaded file |
+| `apps/web/.env.local`, `.env` | the running instance's secrets, never copied |
+| `docs/<process>/` | the process articles and their pictures. The site reads them on each request, so an edit there is live at once |
+| `new_site_sources/` | the source material the owner drops in |
+| `services/gds-analyzer/venv` | the Python that has klayout |
+
+`.claude/RUN-STATE.md` is in the Orca worktree, and the main checkout's is a link
+to it, so the two read one queue.
+
 ## The rule that outranks the rest
 
 **`data/` is the live research database and there is no staging copy.** Never
@@ -26,7 +52,9 @@ sqlite3 'file:data/fab_dashboard.sqlite?mode=ro' 'SELECT ...'
 
 `npm run db:migrate` reads `--db`, then `DB_PATH`, and then falls through to
 that file. Always pass `--db` when you mean a copy. Same for
-`npm run slots:place -- --db ...`.
+`npm run slots:place -- --db ...`. From a worktree the fallback is that
+worktree's own `data/`, which does not exist, so a live migration names the live
+file with `--db` or runs in the main checkout.
 
 **Never write `apps/web/.env.local`.** It holds the running instance's hashes.
 
@@ -75,15 +103,16 @@ suppressing it.
 installs the latest Next release and fails in static export with an error that
 looks like a defect in your branch.
 
-**From a worktree, gate six's path is the main checkout's.** An agent worktree
-has no `node_modules` of its own, so from `<worktree>/apps/web` the relative
+**From an agent worktree, gate six's path belongs to the checkout around it.** An
+agent worktree sits at `.claude/worktrees/<name>/` inside the Orca worktree or
+the main checkout and has no `node_modules` of its own, so from `<worktree>/apps/web` the relative
 `../../node_modules/.bin/next` is a path that does not exist and the gate dies
 with `No such file` before it compiles anything. Node's upward resolution saves
 the other five gates, which run through `npm` or `npx` from the repo root, but
-this one names the binary by path. Use the absolute
-`~/fab-dashboard/node_modules/.bin/next build`, **from the
-worktree's own `apps/web`**. Measured by u211 on 2026-12-14; three earlier units
-paid a round for it each.
+this one names the binary by path. Use the absolute path of the surrounding
+checkout, `<checkout>/node_modules/.bin/next build`, **from the agent worktree's
+own `apps/web`**. Measured by u211 on 2026-12-14; three earlier units paid a
+round for it each.
 
 **The paragraph above said "or `cd` to the main checkout", and that sentence
 broke the live site.** A delegate read it, ran gate six from
@@ -99,7 +128,8 @@ checkout is the deploy target, by the Deploy section below, which makes gate six
 there an unreviewed release of whatever branch is checked out. The gate is still
 real from a worktree: `next build` writes `.next` inside the worktree, measured
 four times on 2026-12-14. Only the root chat builds in the main checkout, and
-only to deploy.
+only to deploy. The root chat's own work is in the Orca worktree, where a build
+replaces nothing that anybody is using.
 
 **A delegate's `tsc` in a worktree is a real gate, and the reason is worth
 knowing before somebody "fixes" it.** An agent worktree at
@@ -109,9 +139,10 @@ Measured on 2026-11-27, it is not false. The worktree sits *inside* the main
 checkout, so Node's upward resolution finds `~/fab-dashboard/node_modules`;
 from such a worktree `require.resolve("zod")` and `require.resolve("typescript")`
 both land there, tsc reads 1363 files against the main checkout's 1371, and an
-injected error is caught either way. **The gate would go hollow only if a
-worktree were created outside this checkout**, and then it would fail loudly on
-unresolved imports rather than quietly.
+injected error is caught either way. **A worktree created outside any checkout
+with an install finds nothing above it**, and then the gate fails loudly on
+unresolved imports rather than quietly. The Orca worktree is outside, which is
+why it has an install of its own.
 
 **The test gate has a second requirement since the render tests landed.** A
 render test imports `jsdom` and `dom-accessibility-api`, so the upward resolution
@@ -163,8 +194,9 @@ hardlinking the repo, so an install that lands at its root is shared storage and
 costs almost no disk, which is why nobody notices one sitting there.
 
 **Never run `npm install` or `npm ci` inside an agent worktree.** Upward
-resolution already finds the main checkout's packages, which is what the two
-paragraphs above this one are about. `apps/web/node_modules/.vite`, which the
+resolution already finds the surrounding checkout's packages, which is what the
+two paragraphs above this one are about. The Orca worktree is not an agent
+worktree: it runs its own `next` against its own packages, which is one runtime. `apps/web/node_modules/.vite`, which the
 test gate writes, is harmless and measured: the build passes with it in place.
 It is a full install at the worktree root that breaks gate six.
 
@@ -206,10 +238,25 @@ A `next build` in the main checkout **is** the deploy: the service's
 `WorkingDirectory` is that tree. So a build in the main checkout also replaces
 the bundle any locally running verification instance is serving.
 
+From the Orca worktree, with the gates passed and the work committed:
+
 ```
-cd apps/web && ../../node_modules/.bin/next build
+git -C ~/fab-dashboard merge --ff-only ypooh2042/KIMGROUP-fab-dashboard
+cd ~/fab-dashboard/apps/web && ../../node_modules/.bin/next build
 systemctl --user restart fab-dashboard-web.service
+git -C ~/fab-dashboard push origin master
 ```
+
+If the merge is not a fast-forward, stop and find out why. A migration goes in
+between the merge and the build, after a backup.
+
+**The history before v1.0 is private.** `master` starts from the public v1.0
+commit, and the 1,242 commits before it are on the local branch
+`archive/before-v1.0`, because they hold the process articles the owner took out
+of this repository. A commit hash in a comment or a document that `master` does
+not know is there: `git show <hash>` still finds it on this machine. A local
+`pre-push` hook refuses a push that carries any of it, and it is not to be
+bypassed with `--no-verify`.
 
 The analyzer is `fab-dashboard-gds.service`, with health at `/health`.
 

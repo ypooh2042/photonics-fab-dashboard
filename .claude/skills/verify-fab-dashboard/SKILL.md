@@ -11,7 +11,7 @@ A passing `npm run test:web` proves nothing about the page. This skill exists be
 
 ## The rule that outranks everything else
 
-`<repo>/data/` holds live research data. Every flow, step and measured value the lab has recorded, every uploaded GDS, and the old site's records under `legacy/`. There is no staging copy of it.
+`~/fab-dashboard/data/`, in the main checkout, holds live research data. Every flow, step and measured value the lab has recorded, every uploaded GDS, and the old site's records under `legacy/`. There is no staging copy of it.
 
 Never point anything at it. `control-fab` refuses to start if its database path resolves inside that directory, and deleting a layout unlinks its stored files, so a verification run against the live file can destroy uploads. Work only through this harness, which builds its own database from scratch.
 
@@ -51,6 +51,8 @@ Several agents run against this repo at once, so **set `FAB_VERIFY_PORT` and che
 **Invoke the worktree's own copy of this script, not the main checkout's.** `control-fab` line 6 is `REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"`, so the tree it hard-links and builds comes from the **script's own path** and never from `$PWD`. Run `~/fab-dashboard/.claude/skills/verify-fab-dashboard/control-fab` from inside a worktree and it starts cleanly, passes `check-repo-isolation`, passes `doctor`, and serves **master**. Measured: an agent verifying a rewritten layout picker got a `drive click` back showing the old inline combobox, which reads exactly like the change having failed, and it cost a full round to find.
 
 `.claude` is tracked, so every worktree has its own `control-fab`. Use `<worktree>/.claude/skills/verify-fab-dashboard/control-fab` and `REPO` resolves to the worktree.
+
+The Orca worktree, where the work happens since 2026-12-23, has a `node_modules` of its own from `npm ci`, and `control-fab` uses that one. The rest of this section is about the other two directories there, and about all three in an agent worktree.
 
 A worktree carries none of the gitignored directories, and three of them are load-bearing:
 
@@ -943,7 +945,7 @@ figures are new has no published sibling to compare against, so copy the bytes
 rather than reasoning about it:
 
 ```
-cp -r <repo>/data/step-photos /tmp/fab-verify-$FAB_VERIFY_PORT/data/
+cp -r ~/fab-dashboard/data/step-photos /tmp/fab-verify-$FAB_VERIFY_PORT/data/
 ```
 
 The destination carries the port suffix like every other harness path, and

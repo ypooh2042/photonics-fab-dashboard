@@ -28,9 +28,11 @@ NODE_MODULES="$REPO/node_modules"
 # then verifying, which is the order every brief asks for, is exactly what
 # creates that condition.** Measured by the unit that hit it; it cleared the
 # cache by hand to get past it.
+_common="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+MAIN_CHECKOUT="$REPO"
+[ -n "$_common" ] && MAIN_CHECKOUT="$(dirname "$_common")"
 if [ ! -x "$NODE_MODULES/.bin/tsx" ]; then
-  _common="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  [ -n "$_common" ] && NODE_MODULES="$(dirname "$_common")/node_modules"
+  NODE_MODULES="$MAIN_CHECKOUT/node_modules"
 fi
 
 # Throwaway credentials, minted per run. Nothing here unlocks the real site.
@@ -41,10 +43,17 @@ ACCOUNT_PW="VerifyAccount_$$"
 say() { printf '%s\n' "$*" >&2; }
 die() { say "control-fab: $*"; exit 1; }
 
+# BOTH CHECKOUTS, because the live data is in the main one and this script is
+# usually run from a worktree. Asking about $REPO alone let a FAB_VERIFY_DIR
+# that names the main checkout through.
 guard_live_data() {
-  case "$(readlink -f "$DB")" in
-    "$(readlink -f "$REPO")"/data/*) die "refusing to run: DB resolves inside the live data directory" ;;
-  esac
+  local db checkout
+  db="$(readlink -m "$DB")"
+  for checkout in "$REPO" "$MAIN_CHECKOUT"; do
+    case "$db" in
+      "$(readlink -f "$checkout")"/data/*) die "refusing to run: DB resolves inside the live data directory" ;;
+    esac
+  done
 }
 
 cmd_start() {
