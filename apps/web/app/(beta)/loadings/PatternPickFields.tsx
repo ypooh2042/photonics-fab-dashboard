@@ -202,11 +202,8 @@ export default function PatternPickFields({
                   key={row.key}
                 >
                   <label>
-                    {/* The user agent's own checkbox, unlike the radios on this
-                        surface, which are drawn. D107 found the native radio
-                        inverted across the two themes; a checkbox's two states
-                        differ by a mark being there at all, which no colour
-                        scheme turns around. */}
+                    {/* design-system.css draws the empty box, and the tick is
+                        the user agent's own, for the layer picker's reason. */}
                     <input
                       type="checkbox"
                       name={`exposeLayer${row.key}`}

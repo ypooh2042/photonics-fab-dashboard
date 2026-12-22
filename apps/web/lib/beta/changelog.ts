@@ -55,6 +55,13 @@ export const RELEASES: readonly Release[] = [
         ko: "로그인: 연결이 끊기면 버튼이 멈춰 있지 않고, 비밀번호가 아니라 연결 문제라고 알려 줍니다.",
         en: "Login: when the connection drops, the button comes back and the page says it is the connection, not your password.",
       },
+      // Small controls, unavailable
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "누를 수 없는 빈 체크박스는 흐리게 보여 누를 수 있는 것과 구별됩니다.",
+        en: "An empty checkbox you cannot press is now fainter than one you can.",
+      },
       // Booking
       {
         kind: "added",

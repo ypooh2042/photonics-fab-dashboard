@@ -221,10 +221,8 @@ export default function MarkerFields({
       </div>
 
       {/* `추가로 R, S 마커까지 설정 가능함. 체크박스 누르면 활성화되는 형식.` The
-          box is the user agent's own, like the layer picker's and for its
-          measured reason: D107 found the drawn radio inverted across the two
-          themes, and what a checkbox puts in the box is a mark rather than a
-          fill, so its two states differ by the mark being there at all.
+          empty box is drawn by design-system.css and the tick is the user
+          agent's own, like the layer picker's and for its reason.
 
           R AND S KEEP WHAT WAS TYPED WHILE THE DIALOG IS OPEN. Their boxes exist
           only while the box is ticked and the draft holds the position either

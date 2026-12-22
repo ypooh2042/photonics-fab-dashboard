@@ -218,14 +218,11 @@ export default function ExposureLayerPickDialog({
                             disabled={busy || row.locked}
                             onChange={() => setTicked(toggled(ticked, row.key))}
                           />
-                          {/* The user agent's own checkbox, unlike the radios
-                              on this surface, which are drawn. D107 found the
-                              native radio inverted across the two themes: the
-                              filled state was the unchosen one in dark. What a
-                              checkbox puts in the box is a mark rather than a
-                              fill, so its two states differ by the mark being
-                              there at all, which no colour scheme turns
-                              around. */}
+                          {/* The empty box is drawn by design-system.css and
+                              the tick is the user agent's own. In dark a
+                              browser fills even an empty box, which is what
+                              D107 found of the radio, so the well is drawn;
+                              the tick is a mark and needs no help. */}
                           <span className="body-strong">{row.key}</span>
                           <span className="step-sum">
                             {row.areaUm2 === null

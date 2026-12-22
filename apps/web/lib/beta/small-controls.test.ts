@@ -14,3 +14,11 @@ it("keeps the native check and forced-colors controls", () => {
   expect(empty?.atRules).toContain("@media (forced-colors: none)");
   expect(empty && declaration(empty, "background-color")).toBe("var(--color-canvas)");
 });
+
+it("draws an empty checkbox nobody can press fainter than one they can", () => {
+  const live = 'input[type="checkbox"]:not(:checked):not(:indeterminate)';
+  const locked = rules.find((rule) => rule.selector === `.beta-root ${live}:disabled`);
+  expect(locked).toBeDefined();
+  expect(locked?.atRules).toContain("@media (forced-colors: none)");
+  expect(locked && declaration(locked, "border-color")).toBe("var(--color-hairline)");
+});

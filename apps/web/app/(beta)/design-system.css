@@ -5115,7 +5115,9 @@
 }
 
 /* In a dark color scheme the browser fills even an empty checkbox.
-   Draw only the empty well and leave the checkmark and mixed state native. */
+   Draw only the empty well and leave the checkmark and mixed state native.
+   A well nobody can press takes the divider's line instead of the control's,
+   because drawing the well also took away the browser's own faded one. */
 @media (forced-colors: none) {
   .beta-root input[type="checkbox"]:not(:checked):not(:indeterminate) {
     appearance: none;
@@ -5125,6 +5127,10 @@
     border: 1px solid var(--color-control-border);
     border-radius: 2px;
     background-color: var(--color-canvas);
+  }
+
+  .beta-root input[type="checkbox"]:not(:checked):not(:indeterminate):disabled {
+    border-color: var(--color-hairline);
   }
 }
 
