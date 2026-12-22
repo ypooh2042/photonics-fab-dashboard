@@ -928,10 +928,8 @@
   outline-offset: 1px;
 }
 
-/* A SENTENCE UNDER A BOX, AND THE ONLY FINE PRINT ON THIS SURFACE THAT WRAPS.
-   `--type-fine-print` is `12px/1`, which is right for the twelve other things
-   that spend it: units, counts, badges, chrome that is one line by
-   construction. A hint is prose, and at `line-height: 1` a hint that reaches a
+/* Field hints and step summaries can wrap. Units, counts and badges
+   keep the compact fine-print line height. A hint that reaches a
    second line has no leading at all between them.
 
    It went unseen because every hint was one line until the hard mask's arrived
@@ -3046,8 +3044,23 @@
    one rule covers every step's sentence rather than the clean's alone. */
 .beta-root .step-sum {
   font: var(--type-fine-print);
+  line-height: 1.43;
   letter-spacing: var(--track-fine-print);
   color: var(--on-surface-muted);
+}
+
+/* The rail truncates its summaries to one line. Keep its row height. */
+.beta-root .step-line .step-sum {
+  line-height: 1;
+}
+
+.beta-root .flow-detail-inner > header {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.beta-root .flow-detail-inner > header > .body-note {
+  margin-block-start: 0;
 }
 
 /* Every row carries one, which is the change from the two arrows this replaced:

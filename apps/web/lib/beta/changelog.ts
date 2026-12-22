@@ -50,6 +50,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "공정 편집에서 여러 줄로 이어지는 설명과 경고의 줄 간격을 넓혔습니다.",
+        en: "Multi-line instructions and warnings in the flow editor have more space between lines.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "장비 삭제를 확인하기 전에 사진과 사용법 PDF도 함께 지워진다는 안내가 나옵니다.",
         en: "Before you confirm deletion, a warning explains that the machine photo and PDF manual will also be deleted.",
       },
