@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import {
@@ -110,7 +110,7 @@ export default function BookingPanel({
   seatAsk,
   slots,
   booking,
-  busy,
+  busy: editorBusy,
   fixOf,
   onFix,
   onBeforeSend,
@@ -151,6 +151,10 @@ export default function BookingPanel({
   const [failure, setFailure] = useState<PostFailure | null>(null);
   /** What stopped the last question from being asked: steps whose boxes and rows disagree. */
   const [unsaved, setUnsaved] = useState<readonly UnsavedStep[]>([]);
+  /** Whether a booking or a cancellation is out, from its press on, for the reason the editor's own sendingRef gives. */
+  const committingRef = useRef(false);
+  const [committing, setCommitting] = useState(false);
+  const busy = editorBusy || committing;
 
   const isCommission = subject.kind === "commission";
 
@@ -215,6 +219,19 @@ export default function BookingPanel({
     const data = await sendSaved({ type: "preflight", subject, slotId });
     setChecking(false);
     if (data?.preflight) setPreflight(data.preflight);
+  }
+
+  /** One booking or cancellation at a time, shut at the press and not once the save before it is over. */
+  async function once(work: () => Promise<void>) {
+    if (committingRef.current) return;
+    committingRef.current = true;
+    setCommitting(true);
+    try {
+      await work();
+    } finally {
+      committingRef.current = false;
+      setCommitting(false);
+    }
   }
 
   async function book() {
@@ -358,7 +375,7 @@ export default function BookingPanel({
             type="button"
             className={actionClass({ form: "labelled", prominence: "secondary", tone: "danger" })}
             disabled={busy}
-            onClick={() => void cancel()}
+            onClick={() => void once(cancel)}
           >
             {t(busy ? "betaBookCancelling" : "betaBookCancel")}
           </button>
@@ -507,7 +524,7 @@ export default function BookingPanel({
                   type="button"
                   className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
                   disabled={busy}
-                  onClick={() => void book()}
+                  onClick={() => void once(book)}
                 >
                   {t(busy ? "betaBookCommitting" : "betaBookCommit")}
                 </button>

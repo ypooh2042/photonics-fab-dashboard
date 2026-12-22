@@ -715,6 +715,8 @@ export default function FlowEditor({
    * because the write re-enters itself when the designer typed while it was out.
    */
   const inFlightRef = useRef<Promise<void> | null>(null);
+  /** Whether a command is out, from its press on. A ref, because a second press can come before `busy` is drawn. */
+  const sendingRef = useRef(false);
   // The current props, for the same reason waitingRef is a ref: the write that
   // lands reads the flow to decide whether the row already says what it sent,
   // and by then the closure's own copy is a refresh out of date.
@@ -1171,20 +1173,38 @@ export default function FlowEditor({
    *
    * An edit that could not be saved does not stop one: a move, an add and a
    * delete read none of the values it is about, and a step whose boxes hold a
-   * half-typed figure has to stay deletable.
+   * half-typed figure has to stay deletable. A copy does read them, so `copied`
+   * names the steps whose edits have to be on their rows first.
+   *
+   * ONE AT A TIME, SHUT AT THE PRESS. `busy` used to be set once the flush was
+   * over, so a second press during a slow autosave waited for the same flush and
+   * then sent the command again: two chip preps, two copies.
    */
-  async function send(body: Record<string, unknown>): Promise<{ step: { id: number } | null } | null> {
-    await flush();
+  async function send(
+    body: Record<string, unknown>,
+    copied: readonly StepView[] = [],
+  ): Promise<{ step: { id: number } | null } | null> {
+    if (sendingRef.current) return null;
+    sendingRef.current = true;
     setBusy(true);
     setFailure(null);
-    const result = await postBeta<{ step: { id: number } | null }>("/api/beta/flows", body);
-    setBusy(false);
-    if (!result.ok) {
-      setFailure(result.failure);
-      return null;
+    try {
+      const unsaved = await flush();
+      if (unsaved.some((held) => copied.some((step) => step.id === held.id))) {
+        setFailure({ key: "betaFlowDuplicateUnsaved" });
+        return null;
+      }
+      const result = await postBeta<{ step: { id: number } | null }>("/api/beta/flows", body);
+      if (!result.ok) {
+        setFailure(result.failure);
+        return null;
+      }
+      startRefresh(() => router.refresh());
+      return result.data;
+    } finally {
+      sendingRef.current = false;
+      setBusy(false);
     }
-    startRefresh(() => router.refresh());
-    return result.data;
   }
 
   /** A block position, not a step position: the place after the block the reader has open. */
@@ -1478,15 +1498,9 @@ export default function FlowEditor({
     setRailPx(clampRail(to, shell.width));
   }
 
-  /** The one command here that reads the row's values, so it is not sent over one that differs from its boxes. */
   async function duplicate(step: StepView) {
-    const unsaved = await flush();
     const copied = blockHolding(blocks, step.id)?.members ?? [step];
-    if (unsaved.some((held) => copied.some((member) => member.id === held.id))) {
-      setFailure({ key: "betaFlowDuplicateUnsaved" });
-      return;
-    }
-    const data = await send({ type: "duplicate_step", stepId: step.id });
+    const data = await send({ type: "duplicate_step", stepId: step.id }, copied);
     if (data?.step) setSelectedId(data.step.id);
   }
 
