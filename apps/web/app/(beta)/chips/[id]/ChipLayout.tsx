@@ -38,15 +38,19 @@ export default function ChipLayout({
   chipId,
   layout,
   layouts,
+  picking,
+  onPicking,
 }: {
   readonly chipId: number;
   readonly layout: ChipLayoutView;
   /** Every live layout this designer owns, which is what the list may offer. */
   readonly layouts: readonly LayoutChoiceView[];
+  /** Whether the list is open, held by the editor because a booking refused for want of a layout opens it too. */
+  readonly picking: boolean;
+  readonly onPicking: (picking: boolean) => void;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
 
@@ -74,7 +78,7 @@ export default function ChipLayout({
       setFailure(result.failure);
       return;
     }
-    setPicking(false);
+    onPicking(false);
     router.refresh();
   }
 
@@ -91,7 +95,7 @@ export default function ChipLayout({
           // sentence held from a session the designer walked away from would
           // open the next one already refused.
           setFailure(null);
-          setPicking(true);
+          onPicking(true);
         }}
       />
       <ChipLayoutDialog
@@ -102,7 +106,7 @@ export default function ChipLayout({
         failure={failure}
         onConfirm={(pick) => void save(pick)}
         onClose={() => {
-          setPicking(false);
+          onPicking(false);
           setFailure(null);
         }}
       />

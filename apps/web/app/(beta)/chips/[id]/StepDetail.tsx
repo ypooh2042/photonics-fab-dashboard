@@ -89,6 +89,8 @@ import EquipmentField from "./EquipmentField";
 import MeasuringEquipmentField from "./MeasuringEquipmentField";
 import StepParamFields from "../../StepParamFields";
 import AlignMarksField, { marksDraftOf, type MarksDraft } from "./AlignMarksField";
+import type { BookingFix } from "@/lib/beta/booking-fix";
+import type { BookingBlock } from "@/lib/beta/booking-verdict";
 import BookingPanel from "./BookingPanel";
 import type { BookableSlotView } from "./SlotPickerDialog";
 import EtchOutlook from "./EtchOutlook";
@@ -231,6 +233,9 @@ export default function StepDetail({
   slots,
   commission,
   seatAsk,
+  layoutId,
+  fixOf,
+  onFix,
   onBeforeBooking,
   onBookingChanged,
   onEdit,
@@ -298,6 +303,11 @@ export default function StepDetail({
   commission: CommissionView | null;
   /** Which kind of exposure that commission books as, read off its exposure member by the editor. Null for a standalone step. */
   seatAsk: SeatAsk | null;
+  /** The layout this chip names, which the booking panel's verdict was read against. */
+  layoutId: number | null;
+  /** Where a refused booking is put right, and the way there. */
+  fixOf: (block: BookingBlock) => BookingFix | null;
+  onFix: (fix: BookingFix) => void;
   /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. */
   onBeforeBooking: () => Promise<void>;
   onBookingChanged: () => void;
@@ -1702,6 +1712,9 @@ export default function StepDetail({
           first member is a resist coating, which no window runs on its own. */}
       {commission !== null || anySlotRunsStepType(step.stepType) ? (
         <BookingPanel
+          // A verdict read against one layout says nothing about the next one,
+          // so choosing another starts the panel over.
+          key={layoutId ?? "none"}
           subject={
             commission === null
               ? { kind: "step", stepId: step.id }
@@ -1712,6 +1725,8 @@ export default function StepDetail({
           slots={slots}
           booking={booking}
           busy={busy}
+          fixOf={fixOf}
+          onFix={onFix}
           onBeforeSend={onBeforeBooking}
           onChanged={onBookingChanged}
         />

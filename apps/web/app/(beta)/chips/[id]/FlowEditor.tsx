@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
+import { bookingFixOf, prepBefore, type BookingFix } from "@/lib/beta/booking-fix";
 import { blockBox, dropBeforeBlock, dropPositionAt, type BlockBox } from "@/lib/beta/block-drag";
 import {
   fixedThicknessForStep,
@@ -623,6 +624,7 @@ export default function FlowEditor({
   const [edits, setEdits] = useState<Record<number, StepEdit>>({});
   const [saves, setSaves] = useState<Record<number, SaveState>>({});
   const [adding, setAdding] = useState(false);
+  const [pickingLayout, setPickingLayout] = useState(false);
   // The generator's two answers. One is the standard flow and no extra cycle, so
   // a designer who presses the button without touching either box gets exactly
   // the order the lab runs.
@@ -971,10 +973,8 @@ export default function FlowEditor({
     for (const member of members) {
       const kind = exposureKindOf(member.stepType, paramsOf(member));
       if (kind === null) continue;
-      const prep = steps.findLast(
-        (step) => step.stepType === "chip_prep" && step.position < member.position,
-      );
-      if (prep === undefined) return { kind, thicknessUm: null };
+      const prep = prepBefore(steps, member.position);
+      if (prep === null) return { kind, thicknessUm: null };
       const { substrate } = edits[prep.id]?.wire.materials ?? storedMaterials(prep);
       const details = substrate?.kind === "listed" ? detailsByOption.get(substrate.optionId) : undefined;
       return { kind, thicknessUm: prepThicknessUm(paramsOf(prep), details ?? null) };
@@ -1120,6 +1120,41 @@ export default function FlowEditor({
         ? { type: "add_commission", chipId: chip.id, atPosition }
         : { type: "add_step", chipId: chip.id, stepType, atPosition },
     );
+  }
+
+  /**
+   * A new layout starts the booking panel over, which takes away the button that
+   * opened the layout list. Focus goes to the slot picker, the next press there.
+   */
+  const layoutId = chip.layout.kind === "none" ? null : chip.layout.id;
+  const bookedLayoutRef = useRef(layoutId);
+  useEffect(() => {
+    if (bookedLayoutRef.current === layoutId) return;
+    bookedLayoutRef.current = layoutId;
+    const held = document.activeElement;
+    if (held !== null && held !== document.body) return;
+    shellRef.current?.querySelector<HTMLElement>(".book-card button")?.focus();
+  }, [layoutId]);
+
+  /**
+   * Goes to where a refused booking is put right.
+   *
+   * A prep step goes in at the FRONT of the flow and not after the open block,
+   * which is where the tray would put it: the gate reads the thickness off a
+   * prep before the exposure, so one added behind it would leave the same
+   * refusal standing.
+   */
+  function goFix(fix: BookingFix) {
+    if (fix.kind === "choose_layout") {
+      setPickingLayout(true);
+      return;
+    }
+    if (fix.kind === "add_prep") {
+      void addAt({ type: "add_step", chipId: chip.id, stepType: "chip_prep", atPosition: 1 });
+      return;
+    }
+    const target = steps.find((step) => step.id === fix.stepId);
+    if (target !== undefined) pick(target);
   }
 
   async function addAt(body: Record<string, unknown>) {
@@ -1562,7 +1597,13 @@ export default function FlowEditor({
               step count beside it, where the absence of one was said and the
               presence of one was not, so the filename was readable only from
               the listing. One fact, one place. */}
-          <ChipLayout chipId={chip.id} layout={chip.layout} layouts={layouts} />
+          <ChipLayout
+            chipId={chip.id}
+            layout={chip.layout}
+            layouts={layouts}
+            picking={pickingLayout}
+            onPicking={setPickingLayout}
+          />
           <span className="step-sum">
             {unbroken(countPhrase(steps.length, "betaChipsSteps", lang))}
           </span>
@@ -1969,6 +2010,15 @@ export default function FlowEditor({
               slots={slots}
               commission={selectedCommission}
               seatAsk={selectedSeatAsk}
+              layoutId={layoutId}
+              fixOf={(block) =>
+                bookingFixOf(block, {
+                  flow: steps,
+                  body: selectedBlock?.members ?? [],
+                  openStepId: selected.id,
+                })
+              }
+              onFix={goFix}
               // A booking prices its minutes off the values on the row, so the
               // waiting keystroke goes first. Without this a designer who types
               // a dose and reaches straight for a window is quoted for the dose

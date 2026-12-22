@@ -3152,6 +3152,18 @@ export const dictionary = {
     ko: "기판 두께를 적지 않아 윈도우에 넣을 수 있는지 알 수 없습니다. 칩 준비 스텝에 적어 주세요.",
     en: "There is no telling which window takes this chip without its substrate thickness. Fill it in on the chip prep step.",
   },
+  // The same refusal on a flow with no prep step before the exposure, where the
+  // sentence above sent the reader to a step that is not there.
+  betaBookBlockThicknessNoPrep: {
+    ko: "노광 앞에 칩 준비 스텝이 없어 기판 두께를 알 수 없습니다.",
+    en: "There is no chip prep step before the exposure, so the substrate thickness is unknown.",
+  },
+  // The buttons under a refusal, one per place it can be put right. The one
+  // that creates a step says so.
+  betaBookFixOpenPrep: { ko: "칩 준비 스텝 열기", en: "Open the chip prep step" },
+  betaBookFixAddPrep: { ko: "칩 준비 스텝 추가", en: "Add a chip prep step" },
+  betaBookFixOpenExposure: { ko: "노광 스텝 열기", en: "Open the exposure step" },
+  betaBookFixChooseLayout: { ko: "레이아웃 고르기", en: "Choose a layout" },
   betaBookThicknessThis: { ko: "이 칩", en: "This chip" },
   betaBookThicknessSeated: { ko: "이미 의뢰된 칩", en: "Chips already in" },
   betaBookBlockLoadingFull: {

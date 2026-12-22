@@ -12,6 +12,7 @@ import {
   type BookingWarning,
   thicknessFacts,
 } from "@/lib/beta/booking-verdict";
+import { BOOKING_FIX_KEYS, type BookingFix } from "@/lib/beta/booking-fix";
 import type { BookedWindow } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { EXPOSURE_KIND_RULES } from "@/lib/beta/exposure-alignment";
@@ -101,6 +102,8 @@ export default function BookingPanel({
   slots,
   booking,
   busy,
+  fixOf,
+  onFix,
   onBeforeSend,
   onChanged,
 }: {
@@ -118,6 +121,9 @@ export default function BookingPanel({
   slots: readonly BookableSlotView[];
   booking: BookingView | null;
   busy: boolean;
+  /** Where a refusal is put right, worked out by the editor because only it can see the whole flow. */
+  fixOf: (block: BookingBlock) => BookingFix | null;
+  onFix: (fix: BookingFix) => void;
   /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. */
   onBeforeSend: () => Promise<void>;
   onChanged: () => void;
@@ -449,6 +455,9 @@ export default function BookingPanel({
           preflight={preflight}
           t={t}
           lang={lang}
+          busy={busy}
+          fixOf={fixOf}
+          onFix={onFix}
           /* The commit sits inside the verdict, directly under the line that
              clears it and above the figures that support it. Measured at 1440
              with it after the figures: a designer read `조건을 모두
@@ -498,11 +507,17 @@ export function Verdict({
   preflight,
   t,
   lang,
+  busy,
+  fixOf,
+  onFix,
   commit,
 }: {
   preflight: BookingPreflight;
   t: (key: DictKey) => string;
   lang: Lang;
+  busy: boolean;
+  fixOf: (block: BookingBlock) => BookingFix | null;
+  onFix: (fix: BookingFix) => void;
   commit: ReactNode;
 }) {
   const { hold, coveredSteps, blocks, warnings } = preflight;
@@ -526,7 +541,7 @@ export function Verdict({
         <p className="book-ok">{t("betaBookClear")}</p>
       ) : null}
       {blocks.map((block) => (
-        <Block key={block.kind} block={block} t={t} />
+        <Block key={block.kind} block={block} fix={fixOf(block)} busy={busy} onFix={onFix} t={t} />
       ))}
 
       {/* BETWEEN THE ANSWER AND THE BUTTON, on purpose. The one thing this box
@@ -610,10 +625,23 @@ export function Verdict({
   );
 }
 
-function Block({ block, t }: { block: BookingBlock; t: (key: DictKey) => string }) {
+function Block({
+  block,
+  fix,
+  busy,
+  onFix,
+  t,
+}: {
+  block: BookingBlock;
+  /** The one place this refusal is put right, or null where there is no single one. */
+  fix: BookingFix | null;
+  busy: boolean;
+  onFix: (fix: BookingFix) => void;
+  t: (key: DictKey) => string;
+}) {
   return (
     <div className="notice notice-error book-block">
-      <p>{t(BOOKING_BLOCK_KEYS[block.kind])}</p>
+      <p>{t(fix?.kind === "add_prep" ? "betaBookBlockThicknessNoPrep" : BOOKING_BLOCK_KEYS[block.kind])}</p>
       {block.kind === "over_capacity" ? (
         <p className="book-figures">
           {t("betaBookNeeds")} {withUnit(String(block.reservedMinutes), t("betaSlotsMinutes"))}
@@ -653,6 +681,18 @@ function Block({ block, t }: { block: BookingBlock; t: (key: DictKey) => string 
           {t("betaBookMeasured")} {block.stepIs}
         </p>
       ) : null}
+      {fix === null ? null : (
+        <div className="record-actions">
+          <button
+            type="button"
+            className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+            disabled={busy}
+            onClick={() => onFix(fix)}
+          >
+            {t(BOOKING_FIX_KEYS[fix.kind])}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
