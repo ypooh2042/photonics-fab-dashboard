@@ -65,15 +65,13 @@ describe("what a record is made of", () => {
    * EITHER GUARD COUNTS, AND IT USED TO BE ONLY THE WIDE ONE. D41 gave the
    * chip row two tracks below 734px, so that the pen and the can sit on the
    * spine's own last line rather than under it, and that is a track rule in a
-   * narrow guard rather than a desktop rule that escaped. Collecting both
+   * narrow guard rather than a desktop rule that escaped. Collecting these
    * blocks keeps the assertion pointed at what it was written for, which is a
-   * rule under no `@media` at all; the pair of widths is exhaustive and
-   * disjoint, so nothing can be in both and nothing between them is left
-   * unguarded.
+   * rule under no `@media` at all; the wider flow layout also places tags and the spine in tracks.
    */
   it("places the head only inside a breakpoint that has tracks to place it in", () => {
     const guarded: string[] = [];
-    for (const open of [...STYLESHEET.matchAll(/@media \((?:min-width: 735px|max-width: 734px)\) \{/g)]) {
+    for (const open of [...STYLESHEET.matchAll(/@media \((?:min-width: (?:735|1200)px|max-width: 734px)\) \{/g)]) {
       const from = (open.index ?? 0) + open[0].length - 1;
       let depth = 0;
       let i = from;
@@ -122,4 +120,12 @@ describe("what a record is made of", () => {
     );
     expect(loose).toEqual([]);
   });
+});
+
+it("reserves space for fifteen full targets or forty-four at minimum pitch beside a wide flow", () => {
+  const wide = STYLESHEET.split("@media (min-width: 1200px) {").find((block) =>
+    block.split("\n}")[0].includes(".record-list:has(.step-spine)"),
+  );
+  expect(wide).toBeDefined();
+  expect(wide?.split("\n}")[0]).toContain("minmax(max(calc(312px + var(--space-lg)), 33%), 1fr)");
 });

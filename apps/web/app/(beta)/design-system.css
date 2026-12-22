@@ -1414,7 +1414,7 @@
 
    ONLY THE SECOND HALF SURVIVES, AND THE FIRST HALF GOT WORSE. A second reader
    measured the rightmost ink on this build against the rightmost hairline at
-   1440: the chips list now stops at 742.5 against a hairline at 1415.5, the
+   1440: the chips list then stopped at 742.5 against a hairline at 1415.5, the
    accounts list at 846.5 and the catalog at 890.5. 742.5 is 197px short of the
    940 that was used to reject packing left, so on that figure alone this is
    the rejected shape made more so. What changed the verdict is the half the
@@ -1424,7 +1424,8 @@
    673px of rule drawn over nothing, and the honest reading of that is not that
    the records are too narrow but that `page-tool` is wider than a list of
    these records needs. That is page-frame.ts's question and not this file's,
-   and it is written down rather than answered here.
+   and remains open for other lists. D206 uses the fourth track for progress
+   on wide flow lists below.
 
    What the `1fr` cost is every pixel between a record and its own information,
    because a track that takes the slack puts the slack wherever it sits, and it
@@ -1614,6 +1615,35 @@
      unscoped, beside `.record-actions` above. This comment stays here because
      it is the measurement of why the chips list needs the full span, and that
      is an argument about this list rather than about the class. */
+}
+
+/* D206. At 1068px long names squeezed even the dates onto two lines.
+   From 1200px reserve a third of the list, at least 44 × 7px plus two 2px
+   end pads and the inset. That also fits 15 × 18px at full pitch. Tags share
+   the second line with the chain, while a warning and its actions still get the full width below both. */
+@media (min-width: 1200px) {
+  .beta-root .record-list:has(.step-spine) {
+    grid-template-columns:
+      minmax(0, max-content)
+      minmax(0, max-content)
+      minmax(min-content, auto)
+      minmax(max(calc(312px + var(--space-lg)), 33%), 1fr);
+  }
+
+  .beta-root .record-list > .record > .step-spine {
+    grid-column: 4;
+    grid-row: 1;
+    align-self: start;
+    padding-inline-start: var(--space-lg);
+  }
+
+  .beta-root .record-list > .record:has(> .record-tags) > .step-spine {
+    grid-row: 1 / span 2;
+  }
+
+  .beta-root .record-list > .record:has(> .step-spine) > .record-tags {
+    grid-column: 1 / 4;
+  }
 }
 
 /* What a record is called, in one voice, because the part has a name now and
@@ -2176,7 +2206,7 @@
    open where the pointer is, which is what says the spine is continuous.
 
    `transform` and nothing else, which is the constraint the whole shape is
-   built around. The spine spans every track of a `.record-list` subgrid, so
+   built around. The spine sits in a `.record-list` subgrid, so
    anything here that took layout width would size a column each sibling row
    shares: the admin catalog measured one armed row moving every other row's
    controls 116px. A scale paints outside the box and the box does not change,

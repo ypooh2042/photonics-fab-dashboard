@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "넓은 화면에서는 내 공정의 진행 점이 공정 이름과 같은 줄 오른쪽에 보입니다.",
+        en: "On wide screens, progress dots appear to the right of each flow name.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "휴대폰에서 짧은 공정의 진행 점을 누르기 쉽게 간격을 넓혔습니다.",
         en: "On phones, the progress dots on short flows are farther apart for easier tapping.",
       },
