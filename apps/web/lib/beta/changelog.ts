@@ -168,6 +168,12 @@ export const RELEASES: readonly Release[] = [
         en: "In My process, select a flow name to edit it.",
       },
       {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "공정 편집: 스텝을 지우기 전에 적어 둔 값이 함께 지워진다고 알려 주고, 두 번째 버튼은 '삭제 확인'으로 바뀝니다.",
+        en: "Flow editor: before a step is deleted, the page says the values entered on it go too, and the second button now reads Confirm delete.",
+      },
+      {
         kind: "fixed",
         date: "2026-12-23",
         ko: "휴대폰의 공정 편집: 스텝 목록에서 눌러도 아무 일이 없던 아래쪽 버튼이 이제 선택한 스텝을 엽니다.",

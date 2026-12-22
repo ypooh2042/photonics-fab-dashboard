@@ -1,0 +1,93 @@
+import { describe, expect, it, vi } from "vitest";
+import { holdsAnything, type StepHoldings } from "./step-holds";
+import { flowStage, ko, stepOf } from "./testing/flow-editor-stage";
+
+/** What a step's delete says before it is confirmed, and the arrow on the button that adds one. */
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
+
+const stage = flowStage();
+const said = () => stage.page().querySelector(".flow-detail")?.textContent ?? "";
+
+const EMPTY: StepHoldings = {
+  params: {},
+  materials: {},
+  actual: null,
+  note: null,
+  equipmentId: null,
+  measuredEquipmentId: null,
+  hasRequestFile: false,
+};
+
+describe("whether a step holds anything", () => {
+  it("reads an emptied box, an empty list and a blank memo as nothing", () => {
+    expect(holdsAnything(EMPTY)).toBe(false);
+    expect(
+      holdsAnything({ ...EMPTY, params: { durationS: undefined, stages: [{}] }, actual: {}, note: " " }),
+    ).toBe(false);
+    expect(holdsAnything({ ...EMPTY, materials: { resist: { kind: "typed", text: "" } } })).toBe(false);
+  });
+
+  it.each<[string, Partial<StepHoldings>]>([
+    ["a planned figure", { params: { stages: [{ rpm: 4000 }] } }],
+    ["a recorded no", { params: { rfAshing: false } }],
+    ["a material", { materials: { resist: { kind: "listed", optionId: 1 } } }],
+    ["a measured figure", { actual: { depthNm: 0 } }],
+    ["a memo", { note: "다시 할 것" }],
+    ["a machine", { equipmentId: 3 }],
+    ["a measuring machine", { measuredEquipmentId: 3 }],
+    ["a request document", { hasRequestFile: true }],
+  ])("counts %s", (_what, over) => {
+    expect(holdsAnything({ ...EMPTY, ...over })).toBe(true);
+  });
+});
+
+describe("deleting a step", () => {
+  it("asks under another name, says the values go too, and deletes on the second press", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning", { note: "두 번 헹굼" })] });
+    expect(said()).not.toContain(ko("betaFlowDeleteWarning"));
+
+    await stage.press(ko("betaFlowDelete"));
+    expect(said()).toContain(ko("betaFlowDeleteWarning"));
+    expect(stage.posts()).toEqual([]);
+
+    await stage.press(ko("betaDeleteConfirm"));
+    expect(stage.posts()).toEqual([{ type: "delete_step", stepId: 1 }]);
+  });
+
+  it("does not speak of values on a step that holds none", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning")] });
+    await stage.press(ko("betaFlowDelete"));
+    stage.button(ko("betaDeleteConfirm"));
+    expect(said()).not.toContain(ko("betaFlowDeleteWarning"));
+  });
+
+  it("speaks for the whole commission from whichever member is open", async () => {
+    stage.show({
+      steps: [
+        stepOf(1, 1, "resist_coating", { commissionId: 7 }),
+        stepOf(2, 2, "ebeam_litho", { commissionId: 7, note: "300" }),
+        stepOf(3, 3, "etch", { commissionId: 7 }),
+      ],
+      commissions: [{ id: 7, booking: null }],
+      openStepId: 3,
+    });
+    await stage.press(ko("betaFlowDeleteCommission"));
+    expect(said()).toContain(ko("betaFlowDeleteCommissionWarning"));
+    await stage.press(ko("betaDeleteConfirm"));
+    expect(stage.posts()).toEqual([{ type: "delete_commission", commissionId: 7 }]);
+  });
+});
+
+describe("the button that opens the step list", () => {
+  it("points down at the list it opens underneath, and up once it is open", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning")] });
+    const button = () => stage.page().querySelector<HTMLElement>(".rail-foot > [aria-expanded]")!;
+    expect(button().querySelector(".caret")?.textContent).toBe("▾");
+    await stage.press(button());
+    expect(button().querySelector(".caret")?.textContent).toBe("▴");
+    expect(button().nextElementSibling?.className).toBe("type-list");
+  });
+});

@@ -1750,6 +1750,10 @@ export const dictionary = {
   betaFlowDuplicate: { ko: "스텝 복제", en: "Duplicate this step" },
   betaFlowDelete: { ko: "스텝 삭제", en: "Delete this step" },
   betaFlowDeleting: { ko: "삭제 중...", en: "Deleting..." },
+  betaFlowDeleteWarning: {
+    ko: "적어 둔 값이 함께 지워집니다.",
+    en: "The values entered here are deleted with it.",
+  },
   betaFlowNote: { ko: "이 스텝 메모", en: "Note on this step" },
   // The heading over a done step's measured boxes, and the word each of those
   // boxes' names ends in so it never shares a name with the planned box.
@@ -2495,6 +2499,10 @@ export const dictionary = {
   },
   betaFlowCommissionMemberOf: { ko: "의뢰 묶음의 스텝", en: "Part of a commission" },
   betaFlowDeleteCommission: { ko: "의뢰 묶음 삭제", en: "Delete this commission" },
+  betaFlowDeleteCommissionWarning: {
+    ko: "세 스텝에 적어 둔 값이 함께 지워집니다.",
+    en: "The values entered on all three steps are deleted with it.",
+  },
   betaFlowDuplicateCommission: { ko: "의뢰 묶음 복제", en: "Duplicate this commission" },
   betaFlowDeletingCommission: { ko: "삭제 중...", en: "Deleting..." },
   betaBookUnslotted: { ko: "슬롯 미지정", en: "No slot named" },

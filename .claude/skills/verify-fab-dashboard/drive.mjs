@@ -2324,7 +2324,7 @@ function shellColumns(page) {
  *
  * An aria-hidden child is removed before the text is read, and that is not a
  * nicety: the add control in the flow editor carries an aria-hidden caret, so
- * reading raw textContent names it `스텝 추가\u25B4`, which matches no role
+ * reading raw textContent names it `스텝 추가\u25BE`, which matches no role
  * query, and one run of the press verb reported that it never reached the
  * button. `drive buttons` and `drive reach` still print the raw text form, so
  * the two readings of one control differ by the caret.

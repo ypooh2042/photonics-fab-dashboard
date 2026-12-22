@@ -241,6 +241,7 @@ export default function StepDetail({
   onEdit,
   onRevert,
   onDuplicate,
+  deleteLosesValues,
   onDelete,
 }: {
   step: StepView;
@@ -315,6 +316,8 @@ export default function StepDetail({
   onEdit: (draft: Draft, wire: Draft) => void;
   onRevert: () => void;
   onDuplicate: () => void;
+  /** Whether what the delete takes away, this step or its whole commission, holds anything anybody would miss. */
+  deleteLosesValues: boolean;
   onDelete: () => void;
 }) {
   const { t, lang } = useLanguage();
@@ -1749,6 +1752,15 @@ export default function StepDetail({
       {removable ? (
         <>
           <div className="record">
+            {asking && deleteLosesValues ? (
+              <p className="notice notice-error">
+                {t(
+                  commission === null
+                    ? "betaFlowDeleteWarning"
+                    : "betaFlowDeleteCommissionWarning",
+                )}
+              </p>
+            ) : null}
             <div className="record-actions">
               {/* Labelled for what it will do, like the delete beside it. A
                   member's duplicate copies the whole body as a second
@@ -1789,13 +1801,15 @@ export default function StepDetail({
                     disabled={busy}
                     onClick={onDelete}
                   >
-                    {commission === null
-                      ? t(busy ? "betaFlowDeleting" : "betaFlowDelete")
-                      : t(
-                          busy
-                            ? "betaFlowDeletingCommission"
-                            : "betaFlowDeleteCommission",
-                        )}
+                    {/* Not the first button's words again: two presses under
+                        one name read as the first one not having taken. */}
+                    {t(
+                      !busy
+                        ? "betaDeleteConfirm"
+                        : commission === null
+                          ? "betaFlowDeleting"
+                          : "betaFlowDeletingCommission",
+                    )}
                   </button>
                   <button
                     className={actionClass({

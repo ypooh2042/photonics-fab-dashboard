@@ -137,7 +137,7 @@ browser does, with `aria-hidden` children removed. So does `drive buttons`'
 `controls`, and `drive reach`'s target list. The raw text content is still
 printed beside each of those, and the two differ wherever a hidden glyph is in
 the markup: the flow editor's add button is `스텝 추가` to a role query and
-`스텝 추가▴` to a text read. Match on the form without the hidden glyph.
+`스텝 추가▾` to a text read. Match on the form without the hidden glyph.
 
 ## `drag` used to drag the wrong row
 

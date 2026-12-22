@@ -44,6 +44,7 @@ import { defaultedParams, summarize, yesNoAnswers } from "@/lib/beta/flow-fields
 import { offeredMeasurement } from "@/lib/beta/measured-fields";
 import { materialName, nameNestedChoice, type MaterialView } from "@/lib/beta/material-view";
 import { clampRail, railCeiling, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN } from "@/lib/beta/rail-width";
+import { holdsAnything } from "@/lib/beta/step-holds";
 import {
   MAX_PATTERNINGS,
   recommendedFlow,
@@ -1423,6 +1424,23 @@ export default function FlowEditor({
     if (data?.step) setSelectedId(data.step.id);
   }
 
+  /** Whether deleting this block loses anything, with a value typed a moment ago and not saved yet counted. */
+  function losesValues(members: readonly StepView[]): boolean {
+    return members.some((member) => {
+      const typed = edits[member.id]?.wire;
+      return holdsAnything({
+        params: typed?.params ?? member.plannedParams,
+        materials: typed?.materials ?? member.materials,
+        actual: typed?.actual ?? member.actualParams,
+        note: typed?.note ?? member.note,
+        equipmentId: typed === undefined ? (member.equipment?.id ?? null) : typed.equipmentId,
+        measuredEquipmentId:
+          typed === undefined ? (member.measuringEquipment?.id ?? null) : typed.measuredEquipmentId,
+        hasRequestFile: member.requestFile !== null,
+      });
+    });
+  }
+
   /**
    * Deletes the step, or the whole commission the step belongs to.
    *
@@ -1945,9 +1963,10 @@ export default function FlowEditor({
               </div>
             ) : null}
             {/* It says which of the two things it will do, in its own label and
-                in a caret, because the list rising from below was the only
-                signal that the press had been taken and the label said `스텝
-                추가` in both states. The caret is aria-hidden: aria-expanded
+                in a caret, because the list appearing was the only signal that
+                the press had been taken and the label said `스텝 추가` in both
+                states. The list opens under this button at every width, so the
+                caret points down while it is shut. The caret is aria-hidden: aria-expanded
                 already tells a screen reader the same thing, and the label
                 beside it is what gets read. */}
             <button
@@ -1958,7 +1977,7 @@ export default function FlowEditor({
             >
               {t(adding ? "betaFlowAddStepClose" : "betaFlowAddStep")}
               <span className="caret" aria-hidden="true">
-                {adding ? "\u25BE" : "\u25B4"}
+                {adding ? "\u25B4" : "\u25BE"}
               </span>
             </button>
             {adding ? (
@@ -2061,6 +2080,7 @@ export default function FlowEditor({
               onEdit={(draft, wire) => editDraft(selected, draft, wire)}
               onRevert={() => revert(selected)}
               onDuplicate={() => void duplicate(selected)}
+              deleteLosesValues={losesValues(selectedBlock?.members ?? [])}
               onDelete={() => void remove(selected)}
             />
           )}
