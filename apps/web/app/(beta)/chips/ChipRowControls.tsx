@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
@@ -96,6 +96,12 @@ export default function ChipRowControls({
   // the page rather than a rule every row has to keep.
   const phase = arming?.chipId === chipId ? arming.phase : "idle";
   const busy = phase === "deleting";
+  const answers = useRef<HTMLDivElement>(null);
+
+  // Reveal the end of the question without moving focus off the can.
+  useLayoutEffect(() => {
+    if (phase === "armed") answers.current?.scrollIntoView({ block: "nearest" });
+  }, [phase]);
 
   /**
    * This row's own way out, which is 취소 or Escape, and the one that hands
@@ -200,7 +206,7 @@ export default function ChipRowControls({
       {phase === "idle" ? null : (
         <>
           <p className="notice notice-error">{t("betaChipsDeleteWarning")}</p>
-          <div className="record-actions record-confirm" onKeyDown={disarmOnEscape}>
+          <div ref={answers} className="record-actions record-confirm" data-chip-delete onKeyDown={disarmOnEscape}>
             <button
               className={actionClass({ form: "labelled", prominence: "primary", tone: "danger" })}
               type="button"

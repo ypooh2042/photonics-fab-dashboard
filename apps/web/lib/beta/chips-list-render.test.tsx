@@ -1,3 +1,5 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
 import { expect, it, vi } from "vitest";
@@ -61,4 +63,33 @@ it("keeps the progress group before the pen in reading order", async () => {
   const spine = row.querySelector(".step-spine")!;
   const pen = row.querySelector(".record-controls a.icon-btn")!;
   expect(spine.compareDocumentPosition(pen)).toBe(4);
+});
+
+it("reveals both delete answers without taking focus from the can", async () => {
+  const view = new JSDOM("<!doctype html><body><div id=root></div></body>").window;
+  const reveal = vi.fn();
+  view.HTMLElement.prototype.scrollIntoView = reveal;
+  vi.stubGlobal("window", view);
+  vi.stubGlobal("self", view);
+  vi.stubGlobal("document", view.document);
+  vi.stubGlobal("HTMLElement", view.HTMLElement);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(view.document.getElementById("root")!);
+  try {
+    const page = await BetaChipsPage();
+    await act(async () => root.render(<LanguageProvider initialLang="ko">{page}</LanguageProvider>));
+    const can = view.document.querySelector<HTMLButtonElement>('button[aria-label$="칩 삭제"]')!;
+    can.focus();
+    await act(async () => can.click());
+    expect(reveal.mock.contexts).toContain(view.document.querySelector(".record-confirm"));
+    expect(view.document.activeElement).toBe(can);
+    await act(async () => {
+      can.dispatchEvent(new view.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(view.document.querySelector(".record-confirm")).toBeNull();
+    expect(view.document.activeElement).toBe(can);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });

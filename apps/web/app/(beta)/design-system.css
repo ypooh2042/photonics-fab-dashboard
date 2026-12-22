@@ -1321,6 +1321,10 @@
   order: -2;
 }
 
+.beta-root .record-confirm[data-chip-delete] {
+  scroll-margin-block-end: var(--space-md);
+}
+
 /* D41, WHICH IS THE ONE RECORD WHOSE CONTROLS MUST NOT SORT AHEAD OF WHAT IT
    SAYS. Stacked at 400px a chip row read name → facts → pen and can → chain →
    current step, so the thumb going from "which chip is this" to "how far along

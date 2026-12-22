@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-23",
     lines: [
       {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "내 공정 맨 아래에서도 삭제 경고와 삭제 확인, 취소 버튼이 함께 보입니다.",
+        en: "The delete warning and both choices stay in view at the bottom of My process.",
+      },
+      {
         kind: "changed",
         date: "2026-12-23",
         ko: "최종 완료를 미뤄도 스텝 완료 표시는 남고, 내 공정에서 완료 처리를 다시 열 수 있습니다.",
