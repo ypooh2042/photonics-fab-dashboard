@@ -41,6 +41,13 @@ export const RELEASES: readonly Release[] = [
     version: "1.1",
     date: "2026-12-23",
     lines: [
+      // Sign-in, where it goes next
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "로그인: 로그인한 뒤에는 이 사이트 안의 주소로만 이동합니다.",
+        en: "Login: logging in now only takes you to addresses on this site.",
+      },
       // Booking
       {
         kind: "added",

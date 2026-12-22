@@ -13,4 +13,14 @@ describe("the address a login goes back to", () => {
       expect(localPath(away), String(away)).toBeNull();
     }
   });
+
+  it("refuses an address whose cleaned spelling would lead somewhere else", () => {
+    const away = ["/..//lab.example/x", "/.//lab.example/x", "/chips/..//lab.example", "/..\\/lab.example", "/%2e%2e//lab.example", "/..////lab.example", "/..//here.invalid/x", "/.//"];
+    for (const next of away) expect(localPath(next), next).toBeNull();
+  });
+
+  it("keeps a dotted address that stays here", () => {
+    expect(localPath("/chips/../slots?day=1#top")).toBe("/slots?day=1#top");
+    expect(localPath("/chips//3")).toBe("/chips//3");
+  });
 });
