@@ -12,9 +12,10 @@ db/schema.sql           고정된 최초 스키마. 바꿀 때는 db/migrations/
 deploy/                 nginx, systemd 설정과 배포 절차
 scripts/                마이그레이션과 데이터 도구
 docs/                   설계 문서
+playbook/               에이전트에게 일을 나눠 맡기는 절차와 역할별 지시문
 ```
 
-코드를 고치기 전에 [CLAUDE.md](CLAUDE.md)(체크아웃, 게이트, 라이브 데이터 규칙)와 [apps/web/AGENTS.md](apps/web/AGENTS.md)(Next.js 버전 주의)를 먼저 읽으세요.
+코드를 고치기 전에 [AGENTS.md](AGENTS.md)(체크아웃, 게이트, 라이브 데이터 규칙)와 [apps/web/AGENTS.md](apps/web/AGENTS.md)(Next.js 버전 주의)를 먼저 읽으세요.
 
 ## 화면과 코드의 이름
 
@@ -55,4 +56,4 @@ python3 -m venv venv && venv/bin/pip install -r requirements.txt
 
 ## 검사와 배포
 
-커밋 전 여섯 게이트는 [CLAUDE.md](CLAUDE.md), 배포 절차는 [deploy/README.md](deploy/README.md), 버전 번호를 올리는 기준은 [docs/versioning.md](docs/versioning.md)에 있습니다.
+커밋 전 여섯 게이트는 [AGENTS.md](AGENTS.md), 배포 절차는 [deploy/README.md](deploy/README.md), 버전 번호를 올리는 기준은 [docs/versioning.md](docs/versioning.md)에 있습니다.

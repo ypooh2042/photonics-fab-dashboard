@@ -15,7 +15,7 @@ import { renderFieldNeeds } from "../apps/web/lib/beta/field-needs";
  * docblock carries that argument.
  *
  * `--live` opens the database with `readonly` and `fileMustExist`, which is
- * better-sqlite3's own way of promising not to create anything. CLAUDE.md's
+ * better-sqlite3's own way of promising not to create anything. AGENTS.md's
  * `file:…?mode=ro` rule is about the `sqlite3` CLI, which creates a file on open
  * for even a read query; better-sqlite3 takes the whole string as a path, so the
  * URI form there looks for a directory named `file:` and throws. Measured on the

@@ -1,0 +1,4 @@
+# Orca가 새 워크트리를 만든 직후에 돌린다. 하는 일과 이유는 스크립트 머리에 있다.
+scripts:
+  setup: |
+    bash scripts/setup-worktree.sh

@@ -5,6 +5,8 @@
 # `git add -A` in a worktree committed the link. apps/web/.gitignore already had
 # it right, which is why only the root one was ever swept in.
 node_modules
+# scripts/setup-worktree.sh copies into this name first and renames it when done.
+.node_modules.partial
 .next/
 data/
 logs/

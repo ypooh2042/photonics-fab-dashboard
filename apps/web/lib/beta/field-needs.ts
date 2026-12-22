@@ -14,7 +14,7 @@ import { translate, type DictKey } from "../i18n";
  * regenerating fails the commit gate rather than leaving a stale page.
  *
  * NO LIVE FIGURES IN THE RENDER, DELIBERATELY. This repository is public and
- * CLAUDE.md names live-data figures among the things to re-check before every
+ * AGENTS.md names live-data figures among the things to re-check before every
  * commit. How many of the lab's own steps fill a given box is live data, so the
  * committed document carries the rungs and the keys, which are code, and the
  * fill counts are printed to a terminal on demand by `scripts/field-needs.ts
