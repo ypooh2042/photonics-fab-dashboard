@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "휴대폰에서 짧은 공정의 진행 점을 누르기 쉽게 간격을 넓혔습니다.",
+        en: "On phones, the progress dots on short flows are farther apart for easier tapping.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "내 공정, 내 레이아웃, 공정 장비 목록이 비어 있으면 시작하는 방법을 안내합니다.",
         en: "Empty process, layout and equipment lists now explain how to get started.",
       },

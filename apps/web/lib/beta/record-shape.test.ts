@@ -17,6 +17,12 @@ const STYLESHEET = readFileSync(
 
 const defines = (name: string) => new RegExp(`\\.${name}[\\s,:.{)]`).test(STYLESHEET);
 
+it("enlarges phone targets only for a chain of several steps in a list", () => {
+  const phone = STYLESHEET.split("@media (max-width: 734px) {")
+    .slice(1).map((block) => block.split("\n}")[0]).join("\n");
+  expect(phone).toMatch(/\.record-list \.spine-step:not\(:only-child\) \{\s*flex-basis: 28px;\s*height: 32px;/);
+});
+
 describe("what a record is made of", () => {
   it("names only classes the stylesheet actually defines", () => {
     const named = [RECORD, RECORD_LIST, RECORD_NAME, RECORD_FACTS, RECORD_CONTROLS];

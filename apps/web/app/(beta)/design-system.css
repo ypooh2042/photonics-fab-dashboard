@@ -2080,6 +2080,15 @@
   margin-inline-end: 36px;
 }
 
+/* On phones a short chain has room for a wider target. Keep the shared
+   shrink factor and 7px floor so a long chain scrolls at the same length. */
+@media (max-width: 734px) {
+  .beta-root .record-list .spine-step:not(:only-child) {
+    flex-basis: 28px;
+    height: 32px;
+  }
+}
+
 .beta-root .spine-step::before {
   content: "";
   position: absolute;
