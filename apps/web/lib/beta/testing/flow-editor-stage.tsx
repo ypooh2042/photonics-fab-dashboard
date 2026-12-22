@@ -1,0 +1,208 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { JSDOM } from "jsdom";
+import { afterEach, beforeEach, vi } from "vitest";
+import FlowEditor, {
+  type ChipLayoutView,
+  type CommissionView,
+  type StepView,
+} from "@/app/(beta)/chips/[id]/FlowEditor";
+import type { BookableSlotView } from "@/app/(beta)/chips/[id]/SlotPickerDialog";
+import { LanguageProvider } from "@/components/LanguageContext";
+import { translate, type DictKey } from "@/lib/i18n";
+import type { BookingBlock } from "../booking-verdict";
+import type { StepType } from "../step-registry";
+
+/**
+ * The flow editor, mounted in a document a test can press.
+ *
+ * Whole and not one panel at a time, so a test names a button the reader names
+ * and goes on holding when the props between two components change. A test using
+ * it mocks `next/navigation` itself, because vitest hoists that call per file.
+ */
+
+export const ko = (key: DictKey) => translate(key, "ko");
+
+export function stepOf(
+  id: number,
+  position: number,
+  stepType: StepType,
+  over: Partial<StepView> = {},
+): StepView {
+  return {
+    id,
+    position,
+    commissionId: null,
+    stepType,
+    plannedParams: {},
+    actualParams: null,
+    done: false,
+    materials: {},
+    nestedMaterials: {},
+    equipment: null,
+    measuringEquipment: null,
+    requestFile: null,
+    note: null,
+    booking: null,
+    rehearsals: null,
+    ...over,
+  };
+}
+
+export function slotOf(id: number, over: Partial<BookableSlotView> = {}): BookableSlotView {
+  return {
+    id,
+    flowStepType: "ebeam_litho",
+    slotStepType: "ebeam_litho",
+    takesCommission: true,
+    stepTypeKey: "betaSlotsStepEbeamLitho",
+    when: `day ${id}`,
+    beamCurrentNa: null,
+    rations: { kind: "unlimited" },
+    operatorMemo: null,
+    hasRequirements: false,
+    owner: null,
+    chipSquareMm: null,
+    census: null,
+    holdsThisChip: false,
+    ...over,
+  };
+}
+
+export interface Staged {
+  readonly steps: readonly StepView[];
+  readonly commissions?: readonly CommissionView[];
+  readonly slots?: readonly BookableSlotView[];
+  readonly layout?: ChipLayoutView;
+  readonly openStepId?: number;
+  /** What the booking gate answers with when a slot is chosen. */
+  readonly blocks?: readonly BookingBlock[];
+}
+
+export interface FlowStage {
+  readonly show: (staged: Staged) => void;
+  readonly page: () => Document;
+  /** The one button that says exactly this. */
+  readonly button: (name: string) => HTMLButtonElement;
+  readonly press: (target: string | HTMLElement) => Promise<void>;
+  /** Opens the slot picker and settles on its first slot. */
+  readonly pickFirstSlot: () => Promise<void>;
+  /** Every body posted so far, in order. */
+  readonly posts: () => readonly Readonly<Record<string, unknown>>[];
+}
+
+/** Registers the document's setup and teardown for the file that calls it. */
+export function flowStage(): FlowStage {
+  let dom: JSDOM;
+  let root: Root;
+  let posted: Record<string, unknown>[];
+  let blocks: readonly BookingBlock[];
+
+  beforeEach(() => {
+    dom = new JSDOM("<!doctype html><body><div id=root></div></body>", { url: "http://lab.example/" });
+    const view = dom.window;
+    view.HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+    view.HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new view.Event("close"));
+    };
+    posted = [];
+    blocks = [];
+    vi.stubGlobal("window", view);
+    vi.stubGlobal("document", view.document);
+    vi.stubGlobal("HTMLElement", view.HTMLElement);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posted = [...posted, body];
+      return Response.json(
+        body.type === "preflight"
+          ? {
+              preflight: {
+                slotId: body.slotId,
+                subject: body.subject,
+                coveredSteps: 1,
+                hold: null,
+                checks: [],
+                warnings: [],
+                blocks,
+              },
+            }
+          : { step: null },
+      );
+    });
+    root = createRoot(view.document.getElementById("root")!);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    dom.window.close();
+    vi.unstubAllGlobals();
+  });
+
+  const page = () => dom.window.document;
+
+  function button(name: string): HTMLButtonElement {
+    const found = [...page().querySelectorAll("button")].filter((one) => one.textContent === name);
+    if (found.length !== 1) throw new Error(`${found.length} buttons say ${name}`);
+    return found[0];
+  }
+
+  async function press(target: string | HTMLElement): Promise<void> {
+    const pressed = typeof target === "string" ? button(target) : target;
+    await act(async () => {
+      pressed.focus();
+      pressed.click();
+    });
+  }
+
+  return {
+    page,
+    button,
+    press,
+    posts: () => posted,
+    async pickFirstSlot() {
+      await press(ko("betaBookPickOpen"));
+      await press(page().querySelector<HTMLElement>(".slot-pick-row-name")!);
+      await press(ko("betaBookPickDialogConfirm"));
+    },
+    show(staged) {
+      blocks = staged.blocks ?? [];
+      act(() =>
+        root.render(
+          <LanguageProvider initialLang="ko">
+            <FlowEditor
+              measureClass=""
+              chip={{
+                id: 1,
+                name: "chip",
+                layout: staged.layout ?? { kind: "linked", id: 1, name: "a.gds" },
+                ebeamMode: "commissioned",
+                fixedChipSizeMm: null,
+                closed: false,
+                substrate: null,
+                tags: [],
+                tagsOffered: [],
+                flowFinished: false,
+                completionReview: { owed: [], fills: [], instruments: [] },
+              }}
+              steps={staged.steps}
+              commissions={staged.commissions ?? []}
+              offered={{}}
+              namedDetails={[]}
+              slots={staged.slots ?? []}
+              layouts={[]}
+              layoutLayers={[]}
+              layoutPatternFileId={null}
+              machines={{}}
+              etchFits={[]}
+              openStepId={staged.openStepId ?? null}
+            />
+          </LanguageProvider>,
+        ),
+      );
+    },
+  };
+}
