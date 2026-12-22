@@ -11,13 +11,18 @@ const HERE = "http://here.invalid";
  *
  * It is asked twice, because what is handed back is text a browser reads again:
  * the cleaned spelling has to lead to the address it was cleaned from.
+ *
+ * A page is handed a list when the address names `next` twice, and the first
+ * one counts, as it does for `URLSearchParams.get`.
  */
-export function localPath(next: string | null | undefined): string | null {
-  if (!next?.startsWith("/")) return null;
+export function localPath(next: string | readonly string[] | null | undefined): string | null {
+  const named = typeof next === "string" ? next : next?.[0];
+  if (!named?.startsWith("/")) return null;
   try {
-    const url = new URL(next, HERE);
+    const url = new URL(named, HERE);
     if (url.origin !== HERE) return null;
-    const cleaned = `${url.pathname}${url.search}${url.hash}`;
+    // Cut from `href`, because `search` and `hash` drop a bare `?` or `#`.
+    const cleaned = url.href.slice(HERE.length);
     return new URL(cleaned, HERE).href === url.href ? cleaned : null;
   } catch {
     return null;

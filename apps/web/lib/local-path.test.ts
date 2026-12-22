@@ -8,6 +8,17 @@ describe("the address a login goes back to", () => {
     expect(localPath("/slots/notices#rules")).toBe("/slots/notices#rules");
   });
 
+  it("keeps an address that ends in an empty query or anchor", () => {
+    expect(localPath("/chips/1?step=1#")).toBe("/chips/1?step=1#");
+    expect(localPath("/chips?")).toBe("/chips?");
+  });
+
+  it("reads the first when the address bar names two", () => {
+    expect(localPath(["/chips", "/account"])).toBe("/chips");
+    expect(localPath(["//lab.example", "/account"])).toBeNull();
+    expect(localPath([])).toBeNull();
+  });
+
   it("refuses every spelling that leaves it", () => {
     for (const away of ["https://example.com", "//example.com", "/\\example.com", "/\t/example.com", "javascript:alert(1)", "chips", "", null, undefined]) {
       expect(localPath(away), String(away)).toBeNull();

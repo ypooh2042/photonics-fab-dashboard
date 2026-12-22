@@ -9,7 +9,7 @@ import LoginForm from "./LoginForm";
 export default async function BetaLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const outcome = await resolveSession();
   if (outcome.kind === "active") redirect("/account");
