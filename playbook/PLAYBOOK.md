@@ -88,7 +88,7 @@ git cherry-pick ypooh2042/KIMGROUP-fab-dashboard..<워커 브랜치>
 
 - 커밋 메시지도 공개된다. 얹기 전에 본문까지 읽는다.
 - 여섯 게이트는 **합친 뒤의 작업 브랜치에서 다시** 돌린다(`scripts/gates.sh`). 워커가 자기 워크트리에서 통과한 것은 합친 결과를 말해 주지 않는다.
-- 다 쓴 워크트리는 커밋이 얹혔는지 확인한 뒤 `ORCA worktree rm --worktree name:<이름>`으로 지운다. `--force`가 필요하다고 나오면 남은 변경이 무엇인지 먼저 본다.
+- 다 쓴 워크트리는 커밋이 얹혔는지 확인한 뒤 `ORCA worktree rm --worktree name:<이름>`으로 지운다. `--force`가 필요하다고 나오면 남은 변경이 무엇인지 먼저 본다. 브랜치는 남으므로 `git branch -D <브랜치>`로 따로 지운다.
 
 ## 6. 배포와 푸시
 
