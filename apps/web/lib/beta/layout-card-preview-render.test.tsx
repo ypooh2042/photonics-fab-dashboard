@@ -110,7 +110,9 @@ describe("a card whose marker layer reaches past its pattern", () => {
     const caller = owner();
     readyLayout(caller, { originalFilename: "chip.gds", gds: Buffer.from("G"), analysis: wider, tone: null });
 
-    const facts = card(layouts.listLayouts(caller)[0]).querySelector(".record-facts")!.textContent!.replace(/\s+/g, " ");
+    const raw = card(layouts.listLayouts(caller)[0]).querySelector(".record-facts")!.textContent!;
+    expect(raw).toContain("(-1000,\u00a0-1000)\u00a0~ (1000,\u00a01000)\u00a0µm");
+    const facts = raw.replace(/\s+/g, " ");
 
     expect(facts).toContain("패턴 영역 (-1000, -1000) ~ (1000, 1000) µm");
     expect(facts).not.toContain("패턴 크기");

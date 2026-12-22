@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "내 공정, 내 레이아웃, 공정 장비 목록이 비어 있으면 시작하는 방법을 안내합니다.",
+        en: "Empty process, layout and equipment lists now explain how to get started.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "새 공정 플로우를 만들면 바로 편집 화면에서 스텝을 추가할 수 있습니다.",
         en: "Creating a process flow opens its editor so you can add steps right away.",
       },

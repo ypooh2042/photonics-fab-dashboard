@@ -252,7 +252,7 @@ export const dictionary = {
   // beta layouts: a designer's own uploaded GDS files
   betaLayoutsNav: { ko: "내 레이아웃", en: "My layouts" },
   betaLayoutsHeading: { ko: "내 레이아웃 목록", en: "My layout list" },
-  betaLayoutsEmpty: { ko: "아직 올린 레이아웃이 없습니다.", en: "No layouts uploaded yet." },
+  betaLayoutsEmpty: { ko: "제목 옆 +로 레이아웃 파일(.gds, .gds2, .oas)을 선택하세요.", en: "Select + beside the heading to choose a layout file (.gds, .gds2, .oas)." },
   betaLayoutsUpload: { ko: "올리기", en: "Upload" },
   // The plus's own line while the bytes travel. Analysis is no longer part of
   // the upload, so the card says 분석 중... and this says what is happening here.
@@ -1045,7 +1045,7 @@ export const dictionary = {
   // 공정 플로우 and not 칩, because it is the page's own line and the page is
   // titled 내 공정 플로우. The can on a row keeps 칩 삭제: that one really does
   // take the piece of silicon's whole record, which is what its warning says.
-  betaChipsEmpty: { ko: "아직 공정 플로우가 없습니다.", en: "No process flows yet." },
+  betaChipsEmpty: { ko: "제목 옆 +를 눌러 첫 공정 플로우를 만드세요.", en: "Select + beside the heading to create your first process flow." },
   // The name of what the + adds, which is what AddButton reads as its subject,
   // so it is a noun phrase and not 추가하기. It heads nothing: the section it
   // titled is gone and the + now sits on the page's own heading line, where
@@ -4269,6 +4269,14 @@ export const dictionary = {
   // Unit 305, the machine registry. `공정 장비 탭을 신설… 11개 공정 기준으로
   // 정리`. One contiguous block at the end, which is where this file takes a
   // feature. The labels are the owner's words.
+  betaEquipmentEmpty: {
+    ko: "등록된 장비가 없으니 필요한 장비는 관리자에게 등록을 요청하세요.",
+    en: "Ask an administrator to register the first machine.",
+  },
+  betaEquipmentEmptyEdit: {
+    ko: "제목 옆 +를 눌러 첫 장비를 등록하세요.",
+    en: "Select + beside the heading to add the first machine.",
+  },
   betaEquipmentNav: { ko: "공정 장비", en: "Equipment" },
   betaEquipmentAdd: { ko: "장비 추가", en: "Add equipment" },
   betaEquipmentGroupMeasurement: { ko: "측정", en: "Measurement" },

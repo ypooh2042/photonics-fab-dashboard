@@ -63,7 +63,9 @@ export interface LayoutChoice {
 export default function NewChipForm({
   layouts,
   substrates,
+  empty = false,
 }: {
+  readonly empty?: boolean;
   readonly layouts: readonly LayoutChoice[];
   /** What the lab publishes under `substrate`, which the page reads because this component cannot query. */
   readonly substrates: readonly ChoiceOption[];
@@ -158,6 +160,7 @@ export default function NewChipForm({
           />
         )}
       </div>
+      {empty && !adding ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       {adding ? (
         <form className={FIELD_PACK} onSubmit={submit}>
           <label className={nameBox.className}>

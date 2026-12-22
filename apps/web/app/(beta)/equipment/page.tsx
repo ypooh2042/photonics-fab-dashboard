@@ -43,7 +43,11 @@ export default async function BetaEquipmentPage({
         <EquipmentGuide />
       </div>
 
-      {open === undefined ? null : (
+      {open === undefined ? (
+        <p className="notice">
+          {t(canEditEquipment(me) ? "betaEquipmentEmptyEdit" : "betaEquipmentEmpty")}
+        </p>
+      ) : (
         <>
           <EquipmentTabs listing={listing} current={open} t={t} />
           {/* Keyed on the tab, so another process's row opens at its first card. */}

@@ -262,9 +262,8 @@ export default async function BetaChipsPage() {
 
   return (
     <section className={`product-tile-light ${frameClass("tool")}`}>
-      <NewChipForm layouts={layouts} substrates={substrates} />
+      <NewChipForm layouts={layouts} substrates={substrates} empty={chips.length === 0} />
 
-      {chips.length === 0 ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       {/* D32. One armed row for the whole listing, held by the provider rather
           than by each row's own copy of ChipRowControls. Everything inside
           stays a server component: the rows are passed down as React nodes,

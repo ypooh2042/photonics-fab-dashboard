@@ -2,8 +2,8 @@
 
 import { useLanguage } from "@/components/LanguageContext";
 import { RECORD, RECORD_CONTROLS, RECORD_FACTS, RECORD_NAME } from "@/lib/beta/record-shape";
-import { factRun, withUnit } from "@/lib/beta/fact-run";
-import { extentRatio, patternRegion, previewBox, regionCorners } from "@/lib/beta/layout-extent";
+import { FACT_SEPARATOR, unbroken, withUnit } from "@/lib/beta/fact-run";
+import { extentRatio, patternRegion, previewBox } from "@/lib/beta/layout-extent";
 import { displayLayoutName } from "@/lib/beta/layout-name";
 import type { ShelfLayout } from "@/lib/beta/layout-shelf";
 import { DownloadIcon } from "../glyphs";
@@ -153,9 +153,8 @@ export default function LayoutRecord({
    * app/(beta)/layouts/LayoutUsers.tsx keeps the disclosure, which is a
    * control and does belong in that column.
    *
-   * `factRun` AND NOT `join(" · ")`, which is a second reader's finding: a run
-   * of several facts wraps, and a plain join broke `전체 크기 40.000 × 40.000`
-   * from its `mm`. lib/beta/fact-run.ts holds the rule.
+   * Protect each corner separately. The whole region can be wider than
+   * the card, leaving the final m of µm on its own under overflow-wrap.
    *
    * THE PATTERN REGION IS THE ONE MEASURED FACT, on the owner's word: 바깥에
    * 나와 있는 파일 크기 문구랑 패턴 크기 문구는 삭제하고, 대신에 "패턴 영역"을
@@ -175,15 +174,18 @@ export default function LayoutRecord({
    * `.record-list`: one class stays right in both shapes and the list's wrapper
    * `<div>` goes.
    */
+  const region = layout.analysis === "ready" ? patternRegion(layout) : null;
   const facts = (
     <p className={`${RECORD_FACTS} meta`}>
-      {factRun([
-        ...(rowTail === null ? [] : [rowTail]),
-        ...(layout.analysis === "ready"
-          ? [`${t("betaLayoutsPatternRegion")} ${withUnit(regionCorners(patternRegion(layout)), "µm")}`]
-          : []),
-        ...(usedBy.length === 0 ? [t("betaLayoutsUsedByNone")] : []),
-      ])}
+      {[
+        rowTail && unbroken(rowTail),
+        region && [
+          unbroken(t("betaLayoutsPatternRegion")),
+          unbroken(`(${region.xmin}, ${region.ymin}) ~`),
+          withUnit(`(${region.xmax}, ${region.ymax})`, "µm"),
+        ].join(" "),
+        usedBy.length === 0 && unbroken(t("betaLayoutsUsedByNone")),
+      ].filter(Boolean).join(FACT_SEPARATOR)}
     </p>
   );
 
