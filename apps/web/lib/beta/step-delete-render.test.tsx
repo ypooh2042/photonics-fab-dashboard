@@ -1,7 +1,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { holdsAnything, type StepHoldings } from "./step-holds";
-import { BODY_MADE_AT, flowStage, ko, refusal, STEP_MADE_AT, stepOf } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, refusal, slotOf, STEP_MADE_AT, stepOf } from "./testing/flow-editor-stage";
 
 /** What a step's delete says before it is confirmed, and the arrow on the button that adds one. */
 
@@ -175,6 +175,25 @@ describe("the step open after a delete", () => {
     await deleteBody();
     stage.show({ steps: [stepOf(1, 1, "cleaning"), stepOf(20, 2, "dicing")], commissions: [] });
     expect(title()).toBe(ko("betaStepDicing"));
+  });
+});
+
+describe("a delete being confirmed when the step is booked", () => {
+  it("has to be asked for again once the booking is cancelled", async () => {
+    const booking = {
+      id: 1,
+      window: { slot: slotOf(1, { flowStepType: "cvd", takesCommission: false }), alongside: [] },
+      reservedMinutes: null,
+      slotClosed: false,
+      deferredFrom: null,
+      warnings: [],
+    };
+    stage.show({ steps: [stepOf(1, 1, "cvd")] });
+    await stage.press(ko("betaFlowDelete"));
+    stage.button(ko("betaDeleteConfirm"));
+    stage.show({ steps: [stepOf(1, 1, "cvd", { booking })] });
+    stage.show({ steps: [stepOf(1, 1, "cvd")] });
+    stage.button(ko("betaFlowDelete"));
   });
 });
 

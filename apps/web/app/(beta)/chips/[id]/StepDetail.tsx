@@ -383,6 +383,9 @@ export default function StepDetail({
    * gated and the boxes that describe one do not.
    */
   const removable = booking === null;
+  // A booking takes the delete away, and the confirmation with it, so that
+  // cancelling the booking does not bring back a question nobody asked again.
+  if (asking && !removable) setAsking(false);
   const spec = STEP_REGISTRY[step.stepType];
   const stepName = `${t(spec.label)} · ${t("betaFlowStepWord")} ${step.position}`;
   const exposedField = fieldsOf(step.stepType).find((field) => field.kind === "exposureLayers");
