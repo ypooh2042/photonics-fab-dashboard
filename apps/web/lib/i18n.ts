@@ -20,6 +20,13 @@ export const dictionary = {
   // language toggle
   languageToggleLabel: { ko: "EN", en: "한국어" },
 
+  missingPageHeading: { ko: "찾는 페이지가 없습니다", en: "Page not found" },
+  missingPageReason: {
+    ko: "페이지가 지워졌거나 주소가 바뀌었을 수 있습니다.",
+    en: "The page may have been removed or its address may have changed.",
+  },
+  missingPageHome: { ko: "홈으로", en: "Back home" },
+
   // login page
   loginSharedPassword: { ko: "연구실 공용 비밀번호", en: "Shared lab password" },
   loginError: { ko: "비밀번호가 올바르지 않습니다.", en: "Incorrect password." },

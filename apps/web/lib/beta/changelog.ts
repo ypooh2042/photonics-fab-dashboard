@@ -43,6 +43,12 @@ export const RELEASES: readonly Release[] = [
     lines: [
       // Controls
       // Missing pages
+      {
+        kind: "added",
+        date: "2026-12-23",
+        ko: "없는 주소를 열면 안내와 함께 홈으로 돌아가는 링크가 보입니다.",
+        en: "Missing pages now explain what may have happened and offer a link back home.",
+      },
       // Sign-in
       {
         kind: "changed",
