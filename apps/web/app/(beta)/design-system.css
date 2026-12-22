@@ -854,11 +854,9 @@
   color: var(--on-surface-muted);
 }
 
-/* Addition, not from the doc: it pads every tile at 80px, a pace it calls out
-   as unusually low at line 280. Only the page header gets that here; the rest
-   use spacing.xxl so later queue and table screens inherit a workable rhythm. */
+/* Keep the title close to the navigation and the full tile spacing below. */
 .beta-root main > :first-child {
-  padding-block: var(--space-section);
+  padding-block: var(--space-xl) var(--space-xxl);
 }
 
 .beta-root .product-tile-light {
@@ -887,7 +885,7 @@
   }
 
   .beta-root main > :first-child {
-    padding-block: var(--space-xxl);
+    padding-block: var(--space-lg) var(--space-xxl);
   }
 }
 
@@ -2703,7 +2701,7 @@
   --size-flow-start: 560px;
 }
 
-/* The tiles pad themselves and `main > :first-child` pads the first one at 80px.
+/* The tiles pad themselves and `main > :first-child` sets the opening tile’s spacing.
    This page is a viewport-height shell instead, so it opts out of both rather
    than fighting them with a negative margin. */
 .beta-root main > .flow-page {
@@ -8012,10 +8010,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-lg);
   align-items: start;
-  /* The render's own clearance under the heading, which `.layout-hero` carried
-     when it was the hero. It is on the wrapper now so the picture and the
-     chain start on one line. */
-  margin: var(--space-xl) 0 0;
+  margin: 0;
 }
 
 .beta-root .flow-hero-art {

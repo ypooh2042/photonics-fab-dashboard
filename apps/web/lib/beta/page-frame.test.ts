@@ -136,3 +136,8 @@ describe("the bar's destinations", () => {
     expect(currentEntry("/chipsomething")).toBeNull();
   });
 });
+
+it("keeps room below the first tile while shortening the gap under navigation", () => {
+  expect(STYLESHEET).toMatch(/main > :first-child\s*\{\s*padding-block: var\(--space-xl\) var\(--space-xxl\)/);
+  expect(STYLESHEET).toMatch(/main > :first-child\s*\{\s*padding-block: var\(--space-lg\) var\(--space-xxl\)/);
+});
