@@ -38,6 +38,18 @@ export interface Release {
  */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.1",
+    date: "2026-12-23",
+    lines: [
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "모든 페이지에서 제목 위의 빈 자리를 줄여 내용이 더 위에서 시작합니다.",
+        en: "Every page starts higher up, with less empty space above its heading.",
+      },
+    ],
+  },
+  {
     version: "1.0",
     date: "2026-12-22",
     lines: [
