@@ -66,7 +66,7 @@ export default function AccountRow({
   designations,
 }: {
   account: AccountSummary;
-  /** What this row's controls call the person, settled over the whole list by account-names.ts. */
+  /** Control labels and any login ID needed to distinguish namesakes. */
   names: AccountNames;
   isSelf: boolean;
   /**
@@ -121,7 +121,8 @@ export default function AccountRow({
    * account-names.ts says why both. This was D277, and a row naming itself from
    * `account` alone is how pressing `김하나 · 삭제` came to retire the other one.
    */
-  const named = (verb: string) => `${names[lang]} · ${verb}`;
+  const { label, login } = names[lang];
+  const named = (verb: string) => `${label} · ${verb}`;
   /** The same for what an open question draws, which says the command too: a box, its eye and two answers. */
   const namedFor = (command: StatusCommandType) => (part: string) =>
     named(`${t(ROW_ACTION[command].label)} · ${part}`);
@@ -196,6 +197,12 @@ export default function AccountRow({
             <>
               <p className="notice notice-error">{t("betaAdminDeleteWarning")}</p>
               <p className="body">
+                {/* The ID identifies the account but is never part of the text to type. */}
+                {login ? (
+                  <span className="meta">
+                    {t("betaFieldUsername")} {login} <br />
+                  </span>
+                ) : null}
                 <strong>{requiredPhrase}</strong>
               </p>
             </>

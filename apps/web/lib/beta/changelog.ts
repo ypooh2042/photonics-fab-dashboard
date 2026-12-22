@@ -56,6 +56,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         date: "2026-12-23",
+        ko: "관리자 전용 계정 관리에서 이름이 같으면 삭제 확인과 장비 담당자 이름 옆에 로그인 ID가 표시됩니다. 화면 읽기 프로그램도 버튼과 입력 칸이 어느 계정의 것인지 읽어 줍니다.",
+        en: "On the admin-only Accounts page, login IDs now distinguish people with the same name in deletion prompts and equipment owner details. Screen readers identify the account for each button and input.",
+      },
+      {
+        kind: "fixed",
+        date: "2026-12-23",
         ko: "내 공정 플로우에서 화면이 좁을 때 예약된 슬롯과 닫힌 슬롯의 날짜가 두 줄로 나뉘던 문제를 고쳤습니다.",
         en: "In My process flows, dates for booked and closed slots now stay on one line even on narrow screens.",
       },

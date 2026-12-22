@@ -1,6 +1,7 @@
 import type { AccountSummary } from "@/lib/beta/accounts";
+import { FACT_SEPARATOR, NBSP } from "@/lib/beta/fact-run";
 import { displayNameFor } from "@/lib/beta/person-name";
-import { uniqueNames } from "@/lib/beta/unique-names";
+import { nameTail, uniqueNames } from "@/lib/beta/unique-names";
 import type { Lang } from "@/lib/i18n";
 
 /**
@@ -19,15 +20,21 @@ import type { Lang } from "@/lib/i18n";
  * for a moment. Each language climbs on its own, because two people can share an
  * English name and not a Korean one.
  */
-export type AccountNames = Readonly<Record<Lang, string>>;
+type AccountName = { readonly label: string; readonly login: string | null };
+export type AccountNames = Readonly<Record<Lang, AccountName>>;
 
 /**
  * The display name as it is heard. A run of spaces is one space to a browser
  * computing an accessible name, so two names differing only there are one name,
- * and the ladder has to be told so.
+ * and the ladder has to be told so. Restore its separator after folding
+ * spaces so its final sweep also catches a literal "김하나 · hana_one"
+ * matching the name it built for another account (the dot follows a NBSP).
  */
 function heardName(account: AccountSummary, lang: Lang): string {
-  return displayNameFor(account, lang).normalize("NFC").replace(/\s+/g, " ");
+  return displayNameFor(account, lang)
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .replaceAll(FACT_SEPARATOR.replace(NBSP, " "), FACT_SEPARATOR);
 }
 
 /**
@@ -36,21 +43,27 @@ function heardName(account: AccountSummary, lang: Lang): string {
  * living namesake to be told apart from. `username` is null on exactly those
  * rows, and UNIQUE on the rest, so one rung always settles a pair.
  */
-function namesIn(accounts: readonly AccountSummary[], lang: Lang): ReadonlyMap<number, string> {
+function namesIn(accounts: readonly AccountSummary[], lang: Lang): ReadonlyMap<number, AccountName> {
+  const named = uniqueNames(
+    accounts.flatMap((account) =>
+      account.username === null
+        ? []
+        : [
+            {
+              key: account.userId,
+              facts: [heardName(account, lang)],
+              tiebreakers: [account.username],
+            },
+          ],
+    ),
+  );
   return new Map(
-    uniqueNames(
-      accounts.flatMap((account) =>
-        account.username === null
-          ? []
-          : [
-              {
-                key: account.userId,
-                facts: [heardName(account, lang)],
-                tiebreakers: [account.username],
-              },
-            ],
-      ),
-    ).map(({ key, name }) => [key, name]),
+    named.map(({ key, name, facts, tiebreakers }) => {
+      // The final sweep can add a key to either row. Only a login ID belongs
+      // beside the phrase or the holder's name, never that key.
+      const first = nameTail(facts[0], name)?.split(FACT_SEPARATOR)[0];
+      return [key, { label: name, login: first === tiebreakers[0] ? first : null }];
+    }),
   );
 }
 
@@ -62,8 +75,8 @@ export function nameAccounts(
   return accounts.map((account) => ({
     account,
     names: {
-      ko: ko.get(account.userId) ?? heardName(account, "ko"),
-      en: en.get(account.userId) ?? heardName(account, "en"),
+      ko: ko.get(account.userId) ?? { label: heardName(account, "ko"), login: null },
+      en: en.get(account.userId) ?? { label: heardName(account, "en"), login: null },
     },
   }));
 }

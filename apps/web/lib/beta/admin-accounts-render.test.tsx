@@ -159,6 +159,56 @@ describe("the roster's names", () => {
     expect(names()).toContain("Kim Min · min_b · 중지");
   });
 
+  it("distinguishes a literal display name from a name extended with a login ID", async () => {
+    await open(ADMIN, TWIN_A, TWIN_B, account(4, "third", ["김하나 · hana_one", null]));
+    expectEachToAnswerOnce();
+  });
+
+  it("shows the login ID beside the exact delete phrase only for namesakes", async () => {
+    await open(ADMIN, TWIN_A, TWIN_B, OTHER);
+    for (const who of ["김하나 · hana_one", "김하나 · hana_two", "이두리"])
+      await press(`${who} · 삭제`);
+
+    const phrases = [...dom.window.document.querySelectorAll(".record strong")];
+    expect(phrases.map((phrase) => phrase.textContent)).toEqual([
+      "김하나를 삭제합니다.", "김하나를 삭제합니다.", "이두리를 삭제합니다.",
+    ]);
+    expect(phrases.map((phrase) => spoken(phrase.parentElement!.textContent!))).toEqual([
+      "로그인 ID hana_one 김하나를 삭제합니다.",
+      "로그인 ID hana_two 김하나를 삭제합니다.",
+      "이두리를 삭제합니다.",
+    ]);
+  });
+
+  it("keeps the stored spaces in the phrase when the names sound alike", async () => {
+    await open(ADMIN, account(2, "min_a", ["Kim Min", null]), account(3, "min_b", ["Kim  Min", null]));
+    await press("Kim Min · min_b · 삭제");
+    const phrase = dom.window.document.querySelector(".record strong")!;
+    expect(phrase.textContent).toBe("Delete Kim  Min.");
+    expect(phrase.parentElement!.textContent).toContain("min_b");
+  });
+
+  it("identifies the holder, not the open row, only when the holder shares a name", async () => {
+    await open(ADMIN, { ...TWIN_A, equipment: ["cvd"] }, TWIN_B, { ...OTHER, equipment: ["dicing"] });
+    await press("김하나 · hana_two · 장비 담당");
+    const row = dom.window.document.querySelector(".disclosure-run")!.closest(".record")!;
+    const owners = [...row.querySelectorAll("p.meta")].map((line) => spoken(line.textContent!))
+      .filter((line) => line.includes("담당자"));
+    expect(owners).toEqual(["CVD · 담당자 김하나 (hana_one)", "다이싱 · 담당자 이두리"]);
+  });
+
+  it("updates the visible ID and owner when only the English names coincide", async () => {
+    await open(ADMIN, { ...TWIN_A, equipment: ["cvd"] }, { ...TWIN_B, displayName: "김나래" }, OTHER);
+    await press("김하나 · 삭제");
+    const doc = dom.window.document;
+    const prompt = doc.querySelector(".record strong")!.parentElement!;
+    expect(prompt.textContent).toBe("김하나를 삭제합니다.");
+    expect(spoken(doc.body.textContent!)).not.toContain("담당자 김하나 (hana_one)");
+    await act(async () => doc.querySelector<HTMLElement>(".button-dark-utility")!.click());
+    expect(spoken(prompt.textContent!)).toBe("Login ID hana_one Delete Kim Hana.");
+    expect(spoken(doc.body.textContent!)).toContain("CVD · Owner Kim Hana (hana_one)");
+  });
+
   it.each([
     ["임시 비밀번호 발급", ["비밀번호", "비밀번호 표시", "실행", "취소"]],
     ["중지", ["사유", "실행", "취소"]],

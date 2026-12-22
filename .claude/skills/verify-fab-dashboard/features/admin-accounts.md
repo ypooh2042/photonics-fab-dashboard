@@ -73,9 +73,8 @@ Preconditions:
   `<name> · 삭제` opens that person's row. Measured by the round that made it so:
   `drive buttons` reports 27 controls with `collisions: []`, and pressing the third
   row's `중지` moved that one row of five in `users` and wrote one `audit_log` entry.
-  **Two accounts with the same display name send you back to the first row**, which
-  is the half of D162 that is still open; that round hit it, drove `김하나 · 삭제`
-  on a roster holding two of them, and could not choose which one retired.
+  When current accounts share a display name in the selected language, use
+  `<name> · <login ID> · 삭제` to open the intended row.
 - `control-fab sql` runs sqlite3, which leaves `foreign_keys` OFF. Proving that `site_admin.user_id` restricts the admin's own deletion needs `control-fab sql "PRAGMA foreign_keys=ON; DELETE FROM users WHERE id=<admin>;"` in one statement, which answers `FOREIGN KEY constraint failed`.
 - The office cannot retire itself, so retiring whoever granted a capability means moving the office first. `./admin_account transfer` only accepts an `active` target, so a retired account can never take the office back.
 - The offered action set is narrower than the server accepts. `suspend` is legal from a waiting row but is not offered there. A test that asserts the two sets are equal will fail correctly.
