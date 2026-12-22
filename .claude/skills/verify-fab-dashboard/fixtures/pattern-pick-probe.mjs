@@ -2,8 +2,8 @@
 //
 // `namedControl` queries `button` and `link` only, so every press-first argument
 // in this harness misses a radio and the one gesture the `+` popup is made of
-// could not be driven at all. SKILL.md records that measurement; this is the
-// instrument it asks for.
+// could not be driven at all. references/finding-and-pressing.md records that
+// measurement; this is the instrument it asks for.
 //
 // WHAT IT PROVES THAT A SCREENSHOT CANNOT. React's `key` never reaches the
 // document and a production bundle strips the duplicate-key warning, so a group
@@ -99,7 +99,7 @@ page.on("pageerror", (e) => problems.push(String(e)));
 
 /**
  * The URL behind a failed resource, because the console line does not carry
- * one. SKILL.md: a layout row that outlived its bytes makes
+ * one. references/evidence-and-cleanup.md: a layout row that outlived its bytes makes
  * `/api/beta/files/<id>` answer 404 and no component can stop Chromium logging
  * it, and that is the one recorded exception. A refusal answers the same 404,
  * so `whyFile404` reads this instance's database and only a soft-deleted row

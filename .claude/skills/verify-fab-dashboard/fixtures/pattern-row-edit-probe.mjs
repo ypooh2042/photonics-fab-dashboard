@@ -4,7 +4,7 @@
 //
 // NO `drive` VERB CAN TYPE INTO THESE BOXES. `fillFields` addresses a control as
 // `[name="…"]` and the corner boxes are named by `aria-label` alone, which is the
-// same trap SKILL.md records for the selects on /loadings.
+// same trap references/forms-and-dialogs.md records for the selects on /loadings.
 //
 // Usage, after a scene that holds a Batch with a pattern in its list:
 //   FAB_VERIFY_PORT=8136 FAB_VERIFY_PLAYWRIGHT=<playwright-core/index.js> \

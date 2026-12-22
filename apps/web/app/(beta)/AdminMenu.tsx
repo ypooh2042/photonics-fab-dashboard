@@ -52,7 +52,8 @@ export default function AdminMenu({
              관리` each answered two controls, the bar's link and this one, and
              the harness takes the first match, so every recipe that pressed
              either name pressed the bar and this strip could not be driven at
-             all. SKILL.md states that rule about itself.
+             all. The harness states that rule about itself, in
+             references/finding-and-pressing.md of verify-fab-dashboard.
 
              THE BAR SAID `계정 관리` WHEN THAT WAS MEASURED. Unit 145 renamed it
              to `관리자 메뉴`, so that one collision is gone by the rename rather

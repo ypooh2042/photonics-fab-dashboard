@@ -12,8 +12,8 @@
 #
 # The theme comes from a cookie rather than from an argument, because a reader
 # who pressed the control is a cookie and `pane-tail.mjs` takes no theme. This
-# appends one to a copy of the jar, which is what the skill's dark-theme trap
-# says to do.
+# appends one to a copy of the jar, which is what "The three
+# theme states" in references/color-and-surface.md says to do.
 #
 # Usage, after `control-fab start --build` with a signed-in jar:
 #

@@ -5,7 +5,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - Launch with `<repo>/.claude/skills/verify-fab-dashboard/control-fab start`, or `start --build` when the working tree holds the change under test. From a git worktree `--build` is the only form that works, because there is no prior `.next` to serve.
-- **Set `FAB_VERIFY_PORT` to a port nothing else holds, and set nothing else.** Several agents run against this repo at once; 8001 is the live site and 8002, 8003 and 8005 are in use. Check with `ss -ltnp` first. The instance then serves `http://127.0.0.1:$FAB_VERIFY_PORT` from `/tmp/fab-verify-$FAB_VERIFY_PORT/data/fab_dashboard.sqlite`, which `start` builds from `db/schema.sql` plus every migration. SKILL.md says why the directory follows the port rather than being overridden beside it.
+- **Set `FAB_VERIFY_PORT` to a port nothing else holds, and set nothing else.** Several agents run against this repo at once; 8001 is the live site and 8002, 8003 and 8005 are in use. Check with `ss -ltnp` first. The instance then serves `http://127.0.0.1:$FAB_VERIFY_PORT` from `/tmp/fab-verify-$FAB_VERIFY_PORT/data/fab_dashboard.sqlite`, which `start` builds from `db/schema.sql` plus every migration. [One port, one directory](../references/harness-internals.md#one-port-one-directory) says why the directory follows the port rather than being overridden beside it.
 - Run `check-repo-isolation` after every `start --build` and read its exit status. Nothing in the real repository may have a second name.
 - Run `control-fab doctor` and require `own password 200` and `wrong pw 401`. Anything else means the instance is not isolated.
 - The verification database starts empty. Every account a recipe needs, it creates.

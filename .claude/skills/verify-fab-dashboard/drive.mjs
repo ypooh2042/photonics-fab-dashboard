@@ -2129,8 +2129,8 @@ if (mode === "surfaces") {
     const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
     const luminance = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
     // CIE L* rather than an sRGB distance, because sRGB is not perceptually
-    // uniform and the whole question here is what an eye reports. SKILL.md
-    // carries the worked pair.
+    // uniform and the whole question here is what an eye reports.
+    // references/color-and-surface.md carries the worked pair.
     // Unrounded. Every figure below is a difference of two of these, and
     // rounding first then subtracting put the quiet capsule's ring at 4.4 where
     // it is 4.5. Round once, at the end.
@@ -2234,11 +2234,12 @@ if (mode === "surfaces") {
         backdrop: hex(backdrop),
         backdropL: to1(star(backdrop)),
         // The backdrop above is this element's ancestors, so for one that floats
-        // over a neighbour it is not what paints underneath. SKILL.md says which
-        // figures that costs and what answers instead.
+        // over a neighbour it is not what paints underneath.
+        // references/color-and-surface.md says which figures that costs and
+        // what answers instead.
         position: style.position,
-        // Signed separation from the surface behind it. SKILL.md says why the
-        // sign is half the answer.
+        // Signed separation from the surface behind it.
+        // references/color-and-surface.md says why the sign is half the answer.
         deltaL: to1(star(fill) - star(backdrop)),
         ratio: ratio(fill, backdrop),
         borders,
