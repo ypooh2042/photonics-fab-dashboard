@@ -2660,7 +2660,7 @@ describe("the materials a flow names, read back", () => {
  * whichever chip that is. A page left open on the old row would then delete the
  * new one, so a delete says which row it was shown.
  */
-describe("a delete sent from a page that is out of date", () => {
+describe("a write sent from a page that is out of date", () => {
   const STALE = expect.objectContaining({ code: "stale_state" });
 
   /** Rows are made within one second here, where a person's are minutes apart. */
@@ -2722,6 +2722,26 @@ describe("a delete sent from a page that is out of date", () => {
     addCommission(designer, shown.id);
     expect(() => run(designer, pressed)).toThrow(STALE);
     expect(typesOf(shown.id)).toEqual([...COMMISSION_BODY]);
+  });
+
+  it("saves nothing over the step of another chip that has taken the id", () => {
+    const designer = insertPerson("designer_one");
+    const shown = newChip(designer, "run A3");
+    const other = newChip(designer, "run A4");
+    const old = stepOfType(designer, shown.id, "cvd");
+    const { seen } = deleteStepWire(old?.id);
+    run(designer, deleteStepWire(old?.id));
+    const taken = stepOfType(designer, other.id, "cvd");
+    expect(taken?.id).toBe(old?.id);
+    const save = { type: "set_step", stepId: old?.id, plannedParams: {}, plannedMaterials: {} };
+
+    run(designer, { ...save, note: "theirs", seen: deleteStepWire(taken?.id).seen });
+    expect(() => run(designer, { ...save, note: "late", seen })).toThrow(STALE);
+    expect(readStepsOf(designer, other.id)[0].note).toBe("theirs");
+
+    // A page from before the field says nothing, and is let through.
+    run(designer, { ...save, note: "from an open page" });
+    expect(readStepsOf(designer, other.id)[0].note).toBe("from an open page");
   });
 
   it("refuses one that does not say which row it was shown, which is a page from before the field", () => {

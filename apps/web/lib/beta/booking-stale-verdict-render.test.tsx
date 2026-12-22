@@ -126,6 +126,26 @@ describe("a verdict whose ground has gone", () => {
     expect(offersCommit()).toBe(false);
   });
 
+  it("goes when that refresh comes after the step's own memo was saved here", async () => {
+    stage.show(BODY);
+    await stage.type("stepNote", "천천히");
+    await stage.pickFirstSlot();
+    expect(offersCommit()).toBe(true);
+    stage.show(exposureAt(600));
+    expect(offersCommit()).toBe(false);
+    expect(card().textContent).toContain(ko("betaBookValuesChanged"));
+    await stage.pickFirstSlotAgain();
+    expect(offersCommit()).toBe(true);
+  });
+
+  it("goes when the slot is put at another current while it stays open", async () => {
+    stage.show({ ...BODY, slots: [slotOf(1, { beamCurrentNa: 1 })] });
+    await stage.pickFirstSlot();
+    expect(offersCommit()).toBe(true);
+    stage.show({ ...BODY, slots: [slotOf(1, { beamCurrentNa: 5 })] });
+    expect(offersCommit()).toBe(false);
+  });
+
   it("stays when only the memo changes, which no booking reads", async () => {
     stage.show(BODY);
     await stage.pickFirstSlot();
@@ -140,6 +160,26 @@ describe("a verdict whose ground has gone", () => {
     expect(offersCommit()).toBe(false);
     expect(card().textContent).not.toContain(ko("betaBookClear"));
     expect(card().textContent).not.toContain(ko("betaBookValuesChanged"));
+  });
+
+  it("books nothing when the dose changes while the press waits for a save", async () => {
+    let land: () => void = () => {};
+    stage.show(BODY);
+    await stage.pickFirstSlot();
+    await stage.type("stepNote", "천천히");
+    stage.answerWith((body) =>
+      body.type === "set_step"
+        ? new Promise<Response>((resolve) => {
+            land = () => resolve(Response.json({ step: null }));
+          })
+        : null,
+    );
+    await stage.press(ko("betaBookCommit"));
+    stage.answerWith(() => null);
+    await stage.type("doseUcCm21", "600");
+    await stage.settle(() => land());
+    expect(stage.posts().map((post) => post.type)).toEqual(["preflight", "set_step", "set_step"]);
+    expect(card().textContent).toContain(ko("betaBookValuesChanged"));
   });
 
   it("goes when the server refuses the booking it cleared", async () => {

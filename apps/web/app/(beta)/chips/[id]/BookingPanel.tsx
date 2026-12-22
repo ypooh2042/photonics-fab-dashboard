@@ -30,6 +30,7 @@ import { squareMillimetres } from "@/lib/beta/layout-extent";
 import type { SeatAsk } from "@/lib/beta/loading-seats";
 import { chosenSlotLabel } from "@/lib/beta/slot-pick-naming";
 import { STEP_REGISTRY } from "@/lib/beta/step-registry";
+import { slotFacts, stillStands, type BookingReads, type VerdictGround } from "@/lib/beta/verdict-ground";
 import { countPhrase, type DictKey, type Lang } from "@/lib/i18n";
 import BookingWarningBox from "../../BookingWarningBox";
 import SlotPickerDialog, { type BookableSlotView } from "./SlotPickerDialog";
@@ -138,8 +139,8 @@ export default function BookingPanel({
   onFix: (fix: BookingFix) => void;
   /** Where the exposure this books stands now, or null for a standalone step. */
   exposurePosition: number | null;
-  /** The values this booking is judged by, as the boxes hold them, in one string to compare. */
-  valuesRead: string;
+  /** The values this booking is judged by. */
+  valuesRead: BookingReads;
   /** Awaited before anything is asked of the server, so the row this panel prices holds what the designer typed. Answers with the steps this booking reads whose edits did not save. */
   onBeforeSend: () => Promise<readonly UnsavedStep[]>;
   onChanged: () => void;
@@ -159,18 +160,21 @@ export default function BookingPanel({
   /** What stopped the last question from being asked: steps whose boxes and rows disagree. */
   const [unsaved, setUnsaved] = useState<readonly UnsavedStep[]>([]);
   /**
-   * The values the answer on screen was read at, whether it is a verdict or the
-   * steps that stopped one. Once the boxes hold others the answer is withdrawn
-   * and the designer is told to pick again: a missing dose went on being
-   * reported after it was typed and saved. Compared with the boxes and not with
-   * the rows, so the refresh that follows a save does not withdraw the verdict
-   * that save was made for.
+   * What the answer on screen was read off, whether it is a verdict or the steps
+   * that stopped one. Once that has changed the answer is withdrawn and the
+   * designer is told to pick again: a missing dose went on being reported after
+   * it was typed and saved. verdict-ground.ts says what counts as changed.
    */
-  const [judgedAt, setJudgedAt] = useState<string | null>(null);
-  const valuesRef = useRef(valuesRead);
+  const [judgedAt, setJudgedAt] = useState<VerdictGround | null>(null);
+  const groundOf = (slotId: number | null): VerdictGround => ({
+    ...valuesRead,
+    slot: slotFacts(slots.find((slot) => slot.id === slotId)),
+  });
+  // The latest render's, for a press that has waited for a save to compare with.
+  const groundRef = useRef(groundOf);
   useEffect(() => {
-    valuesRef.current = valuesRead;
-  }, [valuesRead]);
+    groundRef.current = groundOf;
+  });
   /** Which question is the last one asked. An answer to any before it is dropped, because the slot it is about is no longer the chosen one. */
   const askedRef = useRef(0);
   /** Whether a booking or a cancellation is out, from its press on, for the reason the editor's own sendingRef gives. */
@@ -204,7 +208,7 @@ export default function BookingPanel({
   const chosenLabel = chosenSlotLabel(offered, chosen, t, lang);
   /** An answer about a slot that has left the list, or about other values, is not an answer to what is on screen. */
   const answered = chosenLabel !== null && (preflight !== null || unsaved.length > 0);
-  const standing = answered && judgedAt === valuesRead;
+  const standing = answered && stillStands(judgedAt, groundOf(chosen));
 
   /**
    * A question or a commit, neither of which is sent while the boxes and the row
@@ -217,10 +221,18 @@ export default function BookingPanel({
    * dose they replaced. Where that keystroke cannot be written the verdict goes
    * with it: what it cleared is not what the boxes say.
    */
-  async function sendSaved(body: Record<string, unknown>, wanted: () => boolean) {
+  async function sendSaved(
+    body: Readonly<Record<string, unknown>> & { readonly slotId: number },
+    wanted: () => boolean,
+    clearedAt?: VerdictGround | null,
+  ) {
     const stopped = await onBeforeSend();
     if (!wanted()) return null;
-    setJudgedAt(valuesRef.current);
+    const ground = groundRef.current(body.slotId);
+    // The boxes stay open while the save is out. A value changed there has
+    // withdrawn the verdict this press was read off, so the press goes with it.
+    if (clearedAt !== undefined && !stillStands(clearedAt, ground)) return null;
+    setJudgedAt(ground);
     setUnsaved(stopped);
     if (stopped.length === 0) return send(body, wanted);
     setFailure(null);
@@ -276,7 +288,7 @@ export default function BookingPanel({
 
   async function book() {
     if (chosen === null) return;
-    const data = await sendSaved({ type: "book", subject, slotId: chosen }, asking());
+    const data = await sendSaved({ type: "book", subject, slotId: chosen }, asking(), judgedAt);
     // The fresh verdict either way. A commit that lost a race leaves the
     // refusal on screen with the minutes that now hold rather than the ones the
     // designer read a moment ago.

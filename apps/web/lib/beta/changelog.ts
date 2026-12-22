@@ -80,22 +80,15 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         date: "2026-12-23",
-        ko: "슬롯에 예약: 저장되지 않은 값이 칸에 남아 있으면 이전 값으로 예약하지 않고 어느 스텝인지 알려 줍니다. 슬롯을 확인한 뒤 값이 바뀌거나 슬롯이 닫히면 앞의 확인 결과는 사라집니다. 예약 중에 다른 값을 고쳐도 계획한 빔 전류는 바뀌지 않습니다.",
-        en: "Book into a slot: when a box holds a value that is not saved, the booking no longer goes ahead on the old one, and the page names the step. The result of a check goes away once a value changes or the slot closes. Editing a booked exposure leaves its planned beam current as it was.",
+        ko: "슬롯에 예약: 저장되지 않은 값이 칸에 남아 있으면 이전 값으로 예약하지 않고 어느 스텝인지 알려 줍니다. 슬롯을 확인한 뒤 값이나 슬롯이 바뀌면 앞의 확인 결과는 사라집니다. 예약 중에 다른 값을 고쳐도 계획한 빔 전류는 바뀌지 않습니다.",
+        en: "Book into a slot: when a box holds a value that is not saved, the booking no longer goes ahead on the old one, and the page names the step. The result of a check goes away once a value or the slot changes. Editing a booked exposure leaves its planned beam current as it was.",
       },
-      // Booking, the button that adds a missing prep
+      // Editor, a page left open
       {
         kind: "fixed",
         date: "2026-12-23",
-        ko: "슬롯에 예약: 막힌 예약에서 칩 준비 스텝을 추가해도 완료 표시가 그대로 남고, 두 번 눌러도 하나만 생깁니다. 노광 스텝을 여는 버튼은 순서를 바꾼 뒤에도 노광을 엽니다.",
-        en: "Book into a slot: adding a missing chip prep step keeps the steps you marked done, and pressing twice adds only one. The button to the exposure step still opens it after you reorder the flow.",
-      },
-      // Editor, delete
-      {
-        kind: "fixed",
-        date: "2026-12-23",
-        ko: "공정 편집: 오래 열어 둔 화면에서 삭제를 눌러도 그사이 새로 만든 다른 스텝은 지워지지 않습니다. 삭제가 거절되면 적던 값이 그대로 남습니다.",
-        en: "Flow editor: deleting from a page left open for a while no longer removes a different step made since then. If a delete is refused, what you were typing stays.",
+        ko: "공정 편집: 오래 열어 둔 화면에서 삭제하거나 값을 고쳐도 그사이 새로 만든 다른 스텝은 지워지거나 바뀌지 않습니다. 삭제가 거절되면 적던 값이 그대로 남습니다.",
+        en: "Flow editor: deleting or editing from a page left open for a while no longer removes or changes a different step made since then. If a delete is refused, what you were typing stays.",
       },
       // Missing pages
       {
@@ -153,7 +146,7 @@ export const RELEASES: readonly Release[] = [
         ko: "공정 편집: 왼쪽 스텝 목록의 숫자에 단위가 붙고, 무엇의 답인지 알 수 없던 예·아니오는 빠졌습니다. 줄이 길어 잘리면 마우스를 올려 전체를 볼 수 있습니다.",
         en: "Flow editor: the figures in the step list on the left now carry their units, and a yes or no with no question beside it is gone. Point at a line that is cut off to read all of it.",
       },
-      // Editor, delete
+      // Editor, a page left open
       {
         kind: "changed",
         date: "2026-12-23",

@@ -47,6 +47,7 @@ import { paramsAsRun } from "@/lib/beta/exposure-current";
 import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { FACT_SEPARATOR, factRun, unbroken } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
+import type { StepSeen } from "@/lib/beta/flows";
 import { blocksOf, flowBands, labelsBand, movedBlockTo, type FlowBlock } from "@/lib/beta/flow-blocks";
 import { defaultedParams, summarize, yesNoAnswers } from "@/lib/beta/flow-fields";
 import { offeredMeasurement } from "@/lib/beta/measured-fields";
@@ -72,6 +73,7 @@ import {
   type CatalogDetails,
   type StepType,
 } from "@/lib/beta/step-registry";
+import type { BookingReads } from "@/lib/beta/verdict-ground";
 import { countPhrase, type DictKey, type Lang } from "@/lib/i18n";
 import type { CompletionFill } from "@/lib/beta/completion-fill";
 import type { CompletionReview } from "@/lib/beta/completion-review";
@@ -299,12 +301,16 @@ function canonical(draft: Draft): string {
 interface StepEdit {
   readonly draft: Draft;
   readonly wire: Draft;
+  /** When the row it was typed over was made, because the id alone may be another row's by now. */
+  readonly madeAt: string;
 }
 
 /** An edit no write has landed for, and whether the server would store it as it stands. */
 interface WaitingEdit {
   readonly wire: Draft;
   readonly storable: boolean;
+  /** The row it was typed over, which goes with it so that it lands on no other. */
+  readonly seen: StepSeen;
 }
 
 /** A map without one of its keys, or the map itself where it never held it. */
@@ -325,10 +331,11 @@ function without<V>(map: ReadonlyMap<number, V>, key: number): ReadonlyMap<numbe
 const AUTOSAVE_AFTER_MS = 800;
 
 /** The wire shape of one step's save, which three call sites send and one of them sends after the page is gone. */
-function setStepBody(stepId: number, wire: Draft): Record<string, unknown> {
+function setStepBody(stepId: number, { wire, seen }: WaitingEdit): Record<string, unknown> {
   return {
     type: "set_step",
     stepId,
+    seen,
     plannedParams: wire.params,
     plannedMaterials: wire.materials,
     note: wire.note.trim() === "" ? null : wire.note,
@@ -712,6 +719,12 @@ export default function FlowEditor({
    * put back to that value would read as saved.
    */
   const landedRef = useRef<ReadonlyMap<number, string>>(new Map());
+  /**
+   * Steps whose last save got no answer, so what their rows hold is not known.
+   * A save can land and lose only its answer. A box then put back to the value
+   * the props hold read as saved, and the row was booked at the other one.
+   */
+  const unansweredRef = useRef<ReadonlySet<number>>(new Set());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * The write in flight, or null. Awaiting it is how every other caller gets a
@@ -734,6 +747,12 @@ export default function FlowEditor({
 
   const selected = steps.find((step) => step.id === selectedId) ?? null;
 
+  /** What was typed over this very row, and never what was typed over one that had its id before. */
+  function editOf(step: StepView): StepEdit | undefined {
+    const edit = edits[step.id];
+    return edit?.madeAt === step.createdAt ? edit : undefined;
+  }
+
   /**
    * Which developers the selected step may offer.
    *
@@ -754,7 +773,7 @@ export default function FlowEditor({
   const selectedDraft =
     selected === null
       ? null
-      : (edits[selected.id]?.draft ?? draftOf(selected, steps, offeredResists));
+      : (editOf(selected)?.draft ?? draftOf(selected, steps, offeredResists));
   const draftMaterials = selectedDraft?.materials ?? {};
   const resistHere = resistInForce(
     steps.map((step, index) =>
@@ -934,7 +953,7 @@ export default function FlowEditor({
       ? null
       : etchMeasurementOf(
           steps.map((step) => {
-            const held = edits[step.id]?.wire ?? draftOf(step, steps, offeredResists);
+            const held = editOf(step)?.wire ?? draftOf(step, steps, offeredResists);
             return {
               position: step.position,
               stepType: step.stepType,
@@ -1034,13 +1053,13 @@ export default function FlowEditor({
    * picker counts the seat the designer is looking at.
    */
   function seatAskOf(members: readonly StepView[]): SeatAsk | null {
-    const paramsOf = (step: StepView) => edits[step.id]?.wire.params ?? step.plannedParams;
+    const paramsOf = (step: StepView) => editOf(step)?.wire.params ?? step.plannedParams;
     for (const member of members) {
       const kind = exposureKindOf(member.stepType, paramsOf(member));
       if (kind === null) continue;
       const prep = prepBefore(steps, member.position);
       if (prep === null) return { kind, thicknessUm: null };
-      const { substrate } = edits[prep.id]?.wire.materials ?? storedMaterials(prep);
+      const { substrate } = editOf(prep)?.wire.materials ?? storedMaterials(prep);
       const details = substrate?.kind === "listed" ? detailsByOption.get(substrate.optionId) : undefined;
       return { kind, thicknessUm: prepThicknessUm(paramsOf(prep), details ?? null) };
     }
@@ -1059,7 +1078,7 @@ export default function FlowEditor({
    * save that stored everything it had.
    */
   function isDirty(step: StepView): boolean {
-    const edit = edits[step.id];
+    const edit = editOf(step);
     return (
       edit !== undefined &&
       canonical(edit.wire) !== canonical(draftOf(step, steps, offeredResists))
@@ -1067,17 +1086,22 @@ export default function FlowEditor({
   }
 
   /**
-   * What a booking of this body is judged by, as the boxes hold it. No memo and
-   * no machine, which it does not read, and every default filled in, because the
-   * first save of a step writes its defaults and saving a memo changes no answer.
+   * What a booking of this body is judged by, in the boxes and on the rows. No
+   * memo and no machine, which it does not read, and every default filled in,
+   * because the first save of a step writes its defaults and saving a memo
+   * changes no answer.
    */
-  function bookingReadsOf(members: readonly StepView[]): string {
-    return JSON.stringify(
-      readByBooking(steps, members).map((step) => {
-        const { params, materials } = edits[step.id]?.wire ?? draftOf(step, steps, offeredResists);
-        return [step.id, ordered(defaultedParams(step.stepType, params)), ordered(materials)];
-      }),
-    );
+  function bookingReadsOf(members: readonly StepView[]): BookingReads {
+    const read = readByBooking(steps, members);
+    const inOneString = (valuesOf: (step: StepView) => Draft) =>
+      JSON.stringify(
+        read.map((step) => {
+          const { params, materials } = valuesOf(step);
+          return [step.id, ordered(defaultedParams(step.stepType, params)), ordered(materials)];
+        }),
+      );
+    const stored = (step: StepView) => draftOf(step, steps, offeredResists);
+    return { boxes: inOneString((step) => editOf(step)?.wire ?? stored(step)), rows: inOneString(stored) };
   }
 
   function forget(previous: Record<number, SaveState>, stepId: number): Record<number, SaveState> {
@@ -1092,8 +1116,9 @@ export default function FlowEditor({
     timerRef.current = null;
   }
 
-  /** What this step's row holds, in canonical form. */
-  function rowSays(step: StepView): string {
+  /** What this step's row holds, in canonical form, or null where that is not known. */
+  function rowSays(step: StepView): string | null {
+    if (unansweredRef.current.has(step.id)) return null;
     return landedRef.current.get(step.id) ?? canonical(draftOf(step, stepsRef.current, offeredResists));
   }
 
@@ -1134,7 +1159,8 @@ export default function FlowEditor({
     }
     return stepsRef.current.flatMap((step) => {
       const edit = waitingRef.current.get(step.id);
-      if (edit === undefined || canonical(edit.wire) === rowSays(step)) return [];
+      if (edit === undefined || edit.seen.createdAt !== step.createdAt) return [];
+      if (canonical(edit.wire) === rowSays(step)) return [];
       return [
         {
           id: step.id,
@@ -1155,9 +1181,11 @@ export default function FlowEditor({
         ([stepId, edit]) => edit.storable && refused.get(stepId) !== canonical(edit.wire),
       );
       if (next === undefined) return;
-      const [stepId, { wire }] = next;
-      const step = stepsRef.current.find((held) => held.id === stepId);
-      const sent = canonical(wire);
+      const [stepId, edit] = next;
+      const step = stepsRef.current.find(
+        (held) => held.id === stepId && held.createdAt === edit.seen.createdAt,
+      );
+      const sent = canonical(edit.wire);
       // The step went while the edit waited, which a delete can do, or its row
       // already says this. Nothing to write and nothing to report.
       if (step === undefined || sent === rowSays(step)) {
@@ -1166,7 +1194,12 @@ export default function FlowEditor({
       }
 
       setSaves((previous) => ({ ...previous, [stepId]: { kind: "saving" } }));
-      const result = await postBeta<unknown>("/api/beta/flows", setStepBody(stepId, wire));
+      const result = await postBeta<unknown>("/api/beta/flows", setStepBody(stepId, edit));
+      const unanswered = !result.ok && result.failure.key === ACCOUNT_ERROR_KEYS.internal;
+      unansweredRef.current = new Set([
+        ...[...unansweredRef.current].filter((held) => held !== stepId || !result.ok),
+        ...(unanswered ? [stepId] : []),
+      ]);
       if (!result.ok) {
         // The edit goes on waiting, so the next flush sends it again. It is not
         // retried on its own: what is left here is a lost connection, or an
@@ -1547,7 +1580,7 @@ export default function FlowEditor({
         measuredEquipmentId: member.measuringEquipment?.id ?? null,
         hasRequestFile: member.requestFile !== null,
       };
-      const typed = edits[member.id]?.wire;
+      const typed = editOf(member)?.wire;
       return (
         holdsAnything(stored) ||
         (typed !== undefined && holdsAnything({ ...typed, hasRequestFile: false }))
@@ -1593,15 +1626,13 @@ export default function FlowEditor({
     const neighbour =
       staying.find((one) => one.position > step.position) ?? staying.at(-1) ?? null;
     const body = commissions.find((held) => held.id === step.commissionId);
-    // Which row this page is showing goes with the id, because by now the id may
-    // be another row's: StepSeen in lib/beta/flows.ts has the case.
     const data =
       step.commissionId === null
         ? await send(
             {
               type: "delete_step",
               stepId: step.id,
-              seen: { chipId: chip.id, stepType: step.stepType, createdAt: step.createdAt },
+              seen: seenOf(step),
             },
             { onRefused },
           )
@@ -1641,12 +1672,21 @@ export default function FlowEditor({
    * the value they had just taken off the screen.
    */
   function editDraft(step: StepView, draft: Draft, wire: Draft) {
-    setEdits((previous) => ({ ...previous, [step.id]: { draft, wire } }));
+    setEdits((previous) => ({ ...previous, [step.id]: { draft, wire, madeAt: step.createdAt } }));
     setSaves((previous) => forget(previous, step.id));
     cancelTimer();
+    queue(step, wire);
+  }
+
+  function queue(step: StepView, wire: Draft) {
     const storable = storableEdit(step.stepType, wire);
-    waitingRef.current = new Map([...waitingRef.current, [step.id, { wire, storable }]]);
+    waitingRef.current = new Map([...waitingRef.current, [step.id, { wire, storable, seen: seenOf(step) }]]);
     if (storable) saveSoon();
+  }
+
+  /** Which row this page is showing, for the server to hold a write to: StepSeen in lib/beta/flows.ts has the case. */
+  function seenOf(step: StepView): StepSeen {
+    return { chipId: chip.id, stepType: step.stepType, createdAt: step.createdAt };
   }
 
   function saveSoon() {
@@ -1700,7 +1740,7 @@ export default function FlowEditor({
         const filled = filledBy(fill);
         return {
           ...held,
-          [fill.stepId]: { draft: { ...edit.draft, ...filled }, wire: { ...edit.wire, ...filled } },
+          [fill.stepId]: { ...edit, draft: { ...edit.draft, ...filled }, wire: { ...edit.wire, ...filled } },
         };
       }, previous),
     );
@@ -1734,7 +1774,7 @@ export default function FlowEditor({
         if (!edit.storable) continue;
         navigator.sendBeacon(
           "/api/beta/flows",
-          new Blob([JSON.stringify(setStepBody(stepId, edit.wire))], { type: "application/json" }),
+          new Blob([JSON.stringify(setStepBody(stepId, edit))], { type: "application/json" }),
         );
       }
     };
@@ -1747,8 +1787,13 @@ export default function FlowEditor({
 
   // The waiting edit goes with it. Without that, the x would put the boxes back
   // and the timer would then write the values the designer had just discarded.
+  // The boxes go back to what the props hold. The row may not hold that, where a
+  // save is out or got no answer, so it is queued as well: a flush sends it only
+  // if the row turns out to say something else.
   function revert(step: StepView) {
     forgetEdit(step.id);
+    if (inFlightRef.current === null && !unansweredRef.current.has(step.id)) return;
+    queue(step, draftOf(step, steps, offeredResists));
   }
 
   // Flushed on the way out, so the row the designer is leaving holds what they
@@ -2221,7 +2266,7 @@ export default function FlowEditor({
               etchMeasurement={etchMeasurement}
               etchFit={etchFit}
               draft={
-                edits[selected.id]?.draft ??
+                editOf(selected)?.draft ??
                 draftOf(selected, steps, offeredResists)
               }
               dirty={isDirty(selected)}

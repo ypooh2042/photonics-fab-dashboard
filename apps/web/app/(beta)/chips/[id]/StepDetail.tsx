@@ -91,6 +91,7 @@ import StepParamFields from "../../StepParamFields";
 import AlignMarksField, { marksDraftOf, type MarksDraft } from "./AlignMarksField";
 import type { BookingFix, BookingWayOn, UnsavedStep } from "@/lib/beta/booking-fix";
 import type { BookingBlock } from "@/lib/beta/booking-verdict";
+import type { BookingReads } from "@/lib/beta/verdict-ground";
 import BookingPanel from "./BookingPanel";
 import type { BookableSlotView } from "./SlotPickerDialog";
 import EtchOutlook from "./EtchOutlook";
@@ -314,7 +315,7 @@ export default function StepDetail({
   /** Where the exposure being booked stands now, or null for a step booked on its own. */
   exposurePosition: number | null;
   /** The values that booking is judged by, for BookingPanel to compare. */
-  bookingReads: string;
+  bookingReads: BookingReads;
   /** Awaited before the panel asks the server anything, because a window prices its minutes off the values on the row. Answers with the steps it could not save. */
   onBeforeBooking: () => Promise<readonly UnsavedStep[]>;
   onBookingChanged: () => void;

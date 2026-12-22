@@ -2526,7 +2526,7 @@ export function moveBlock(caller: ActiveCaller, stepId: FlowStepId, toPosition: 
 }
 
 /**
- * What a page showing a step says about it when it asks for the step's delete.
+ * What a page showing a step says about it when it deletes the step or saves it.
  *
  * AN ID IS NOT A ROW FOR GOOD. Both tables are `INTEGER PRIMARY KEY`, which
  * hands a deleted last row's id to the next row made, on any chip of anybody's.
@@ -2534,8 +2534,9 @@ export function moveBlock(caller: ActiveCaller, stepId: FlowStepId, toPosition: 
  * its id: reproduced, one designer's delete on chip A took the step they had
  * just written on chip B. The chip and the kind catch most of those and the
  * moment the row was made catches the rest, a step of the same kind on the same
- * chip included. Nothing copies that moment: every insert leaves it to the
- * column's default.
+ * chip included. A save goes the same way: one that had failed and was sent
+ * again later put chip A's memo on chip B's new step. Nothing copies that
+ * moment: every insert leaves it to the column's default.
  */
 export interface StepSeen {
   readonly chipId: number;
@@ -2771,10 +2772,18 @@ export interface StepDraft {
  * the estimate is measured over has to be the geometry the operator will find
  * on the chip.
  */
-export function setStep(caller: ActiveCaller, stepId: FlowStepId, draft: StepDraft): FlowStep {
+export function setStep(
+  caller: ActiveCaller,
+  stepId: FlowStepId,
+  draft: StepDraft,
+  seen?: StepSeen,
+): FlowStep {
   const db = getDb();
   const source = readStepRow(db, stepId);
   assertOwnChip(db, caller, source.chip_id as ChipId);
+  // Its absence is let through, where a delete refuses it: what a page from
+  // before the field is typing would otherwise have nowhere to be saved.
+  if (seen !== undefined) assertRowSeen(source, seen);
 
   const stepType = stepTypeSchema.parse(source.step_type);
   const parsed = PLANNED_STEP_PARAMS[stepType].safeParse(draft.plannedParams);
@@ -2907,6 +2916,12 @@ const noteSchema = z
 
 const positionSchema = z.number().int().min(1).max(MAX_FLOW_STEPS + 1);
 
+const stepSeenSchema = z.object({
+  chipId: chipIdSchema,
+  stepType: stepTypeSchema,
+  createdAt: z.string().max(64),
+});
+
 /**
  * Every write this unit offers, as one discriminated union rather than
  * seventeen verbs on seventeen routes. A flow has a lifecycle, so the shapes
@@ -2915,8 +2930,9 @@ const positionSchema = z.number().int().min(1).max(MAX_FLOW_STEPS + 1);
  *
  * A step command names only its step. The chip is a property of the row, so
  * sending it too would be a second thing the client has to get right and a
- * second thing the ownership read has to reconcile. The two deletes do send it,
- * inside `seen`, as part of saying which row they were shown; StepSeen says why.
+ * second thing the ownership read has to reconcile. A save and the two deletes do
+ * send it, inside `seen`, as part of saying which row they were shown; StepSeen
+ * says why.
  *
  * plannedParams and plannedMaterials are records of unknown here and nothing
  * more. Which schema applies depends on the stored row's step type, so this
@@ -2993,13 +3009,13 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
     name: chipNameSchema,
     layoutId: layoutIdSchema.nullable(),
   }),
-  // `seen` is optional here and required by the function, which refuses its
+  // `seen` is optional here and required by the two deletes, which refuse its
   // absence as an out-of-date page. A 400 would tell the reader of one to check
   // what they entered.
   z.object({
     type: z.literal("delete_step"),
     stepId: flowStepIdSchema,
-    seen: z.object({ chipId: chipIdSchema, stepType: stepTypeSchema, createdAt: z.string().max(64) }).optional(),
+    seen: stepSeenSchema.optional(),
   }),
   z.object({
     type: z.literal("delete_commission"),
@@ -3045,6 +3061,7 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("set_step"),
     stepId: flowStepIdSchema,
+    seen: stepSeenSchema.optional(),
     plannedParams: z.record(z.string(), z.unknown()),
     plannedMaterials: z.record(z.string(), z.unknown()),
     note: noteSchema,
@@ -3178,7 +3195,7 @@ function dispatchFlowCommand(caller: ActiveCaller, command: FlowCommand): FlowCo
         actualParams: command.actualParams,
         equipmentId: command.equipmentId,
         measuredEquipmentId: command.measuredEquipmentId,
-      });
+      }, command.seen);
       return { chip: readChipFlow(caller, step.chipId).chip, step };
     }
   }
