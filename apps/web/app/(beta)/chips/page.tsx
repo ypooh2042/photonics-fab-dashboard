@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { FACT_SEPARATOR, unbroken, withUnit } from "@/lib/beta/fact-run";
@@ -281,7 +282,11 @@ export default async function BetaChipsPage() {
               tags: chip.tags,
               body: (
                 <>
-                  <p className={RECORD_NAME}>{chip.name}</p>
+                  <p className={RECORD_NAME}>
+                    <Link className="text-link" href={`/chips/${chip.id}`} aria-label={rowName}>
+                      {chip.name}
+                    </Link>
+                  </p>
                   <p className={`${RECORD_FACTS} meta`}>
                     {factsOf(chip, t).join(FACT_SEPARATOR)}
                   </p>

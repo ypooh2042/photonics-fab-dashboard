@@ -33,6 +33,20 @@ async function listing() {
   return new JSDOM(html).window.document;
 }
 
+it("gives duplicate flow names distinct links to the same editors as their pens", async () => {
+  const rows = (await listing()).querySelectorAll(".record");
+  expect(rows).toHaveLength(2);
+  const names = Array.from(rows, (row) => {
+    const link = row.querySelector(".record-name a.text-link");
+    const pen = row.querySelector(".record-controls a.icon-btn");
+    expect(link?.textContent).toBe("Test");
+    expect(link?.getAttribute("href")).toBe(pen?.getAttribute("href"));
+    expect(pen?.getAttribute("aria-label")).toBe(link?.getAttribute("aria-label") + " · 공정 편집");
+    return link?.getAttribute("aria-label");
+  });
+  expect(new Set(names).size).toBe(2);
+});
+
 it("keeps the progress group before the pen in reading order", async () => {
   const row = (await listing()).querySelector(".record")!;
   const spine = row.querySelector(".step-spine")!;

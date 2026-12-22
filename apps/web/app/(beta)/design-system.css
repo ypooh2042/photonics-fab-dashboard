@@ -1637,6 +1637,11 @@
   letter-spacing: var(--track-body-strong);
 }
 
+.beta-root .record-name > .text-link {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 .beta-root .record-nested > .record-name {
   font: var(--type-body);
   letter-spacing: var(--track-body);

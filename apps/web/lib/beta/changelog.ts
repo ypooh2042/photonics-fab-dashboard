@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "내 공정에서 공정 이름을 누르면 편집 화면이 열립니다.",
+        en: "In My process, select a flow name to edit it.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "공정 편집: 왼쪽 스텝 목록의 숫자에 단위가 붙고, 무엇의 답인지 알 수 없던 예·아니오는 빠졌습니다. 줄이 길어 잘리면 마우스를 올려 전체를 볼 수 있습니다.",
         en: "Flow editor: the figures in the step list on the left now carry their units, and a yes or no with no question beside it is gone. Point at a line that is cut off to read all of it.",
       },
