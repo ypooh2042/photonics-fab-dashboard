@@ -75,10 +75,13 @@ describe("a refusal with a place to put it right", () => {
     expect(html).toContain(`>${translate("betaBookFixAddPrep", "ko")}</button>`);
   });
 
-  it("says why no prep step can be added, with no button to press", () => {
-    const html = said(NO_THICKNESS, [], { thickness_missing: { kind: "prep_behind_done" } });
+  it.each([
+    ["prep_behind_done", "betaBookPrepBehindDone"],
+    ["flow_full", "betaBookFlowFull"],
+  ] as const)("says why no prep step can be added, with no button to press: %s", (kind, says) => {
+    const html = said(NO_THICKNESS, [], { thickness_missing: { kind } });
     expect(html).toContain(NO_PREP);
-    expect(html).toContain(translate("betaBookPrepBehindDone", "ko"));
+    expect(html).toContain(translate(says, "ko"));
     expect(html).not.toContain("<button");
   });
 

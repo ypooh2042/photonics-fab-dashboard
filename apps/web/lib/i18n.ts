@@ -3187,7 +3187,12 @@ export const dictionary = {
     ko: "아래 스텝의 값이 저장되지 않아 슬롯을 확인하지 않았습니다. 잠시 뒤 슬롯을 다시 고르면 저장부터 다시 합니다.",
     en: "The slot was not checked, because the step below did not save. Pick the slot again in a moment and the save is tried first.",
   },
-  // Under the sentence above, on a commission some step of which is marked done.
+  // Under the sentence above, in place of the button: a flow at its limit, and a
+  // commission some step of which is marked done.
+  betaBookFlowFull: {
+    ko: "스텝 수가 한도에 차서 칩 준비 스텝을 더 넣을 수 없습니다. 필요 없는 스텝을 지우면 넣을 수 있습니다.",
+    en: "This flow has as many steps as one can hold, so a chip prep step cannot be added. Delete a step you do not need to make room.",
+  },
   betaBookPrepBehindDone: {
     ko: "이 의뢰 공정에 완료로 표시한 스텝이 있어, 그 앞에 칩 준비를 넣으면 진행도가 되돌아갑니다. 내 공정에서 이 의뢰 공정의 완료 표시를 먼저 풀어 주세요.",
     en: "A step of this commission is marked done, and adding a chip prep before it would set the flow back. Take that mark off in My process first.",

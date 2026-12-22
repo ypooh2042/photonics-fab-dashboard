@@ -20,17 +20,30 @@ export type BookingFix =
   | { readonly kind: "choose_layout" };
 
 /** Why the one thing that would put a refusal right cannot be done from here, which is said in place of a button. */
-export type BookingDeadEnd = { readonly kind: "prep_behind_done" };
+export type BookingDeadEnd =
+  | { readonly kind: "prep_behind_done" }
+  | { readonly kind: "flow_full" };
 
 export type BookingWayOn = BookingFix | BookingDeadEnd;
 
 export const BOOKING_DEAD_END_KEYS: Readonly<Record<BookingDeadEnd["kind"], DictKey>> = {
   prep_behind_done: "betaBookPrepBehindDone",
+  flow_full: "betaBookFlowFull",
 };
 
 export function isDeadEnd(way: BookingWayOn): way is BookingDeadEnd {
   return way.kind in BOOKING_DEAD_END_KEYS;
 }
+
+/**
+ * A flow longer than this is a mistake rather than a recipe. The number is a
+ * ceiling on a page's size, not a statement about this lab's processes: the
+ * longest flow anybody has described here is in the twenties.
+ *
+ * Here and not in flows.ts, which refuses an add past it, because the button
+ * that adds one is drawn in the browser and flows.ts reads the database.
+ */
+export const MAX_FLOW_STEPS = 200;
 
 /** What each fix's button says. */
 export const BOOKING_FIX_KEYS: Readonly<Record<BookingFix["kind"], DictKey>> = {
@@ -51,7 +64,7 @@ export interface FixStep {
 
 /** The prep step whose substrate thickness an exposure at `position` is read with, which substrate-thickness-read.ts reads too. */
 export function prepBefore<S extends FixStep>(flow: readonly S[], position: number): S | null {
-  return flow.findLast((step) => step.stepType === "chip_prep" && step.position < position) ?? null;
+  return flow.filter((step) => step.stepType === "chip_prep" && step.position < position).at(-1) ?? null;
 }
 
 /**
@@ -64,9 +77,11 @@ export function prepBefore<S extends FixStep>(flow: readonly S[], position: numb
  * nothing done that is the front of the flow.
  *
  * Before the body as well, because a prep behind the exposure is not read. Where
- * a step of the body is done already the two leave no place, and nothing is added.
+ * a step of the body is done already the two leave no place, and nothing is
+ * added. Nothing is added to a full flow either.
  */
 function placeForPrep(flow: readonly FixStep[], body: readonly FixStep[]): BookingWayOn {
+  if (flow.length >= MAX_FLOW_STEPS) return { kind: "flow_full" };
   const blocks = blocksOf(flow);
   const { doneThrough } = progressOf(flow);
   const begun = blocks.filter((block) => block.members.some((step) => step.position <= doneThrough)).length;

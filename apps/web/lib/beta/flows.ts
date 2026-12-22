@@ -7,6 +7,7 @@ import {
   assertCommissionUnbooked,
   assertStepUnbooked,
 } from "./booking-guards";
+import { MAX_FLOW_STEPS } from "./booking-fix";
 import { prepThicknessUm } from "./substrate-thickness";
 import { readSubstrateThicknessUm } from "./substrate-thickness-read";
 import {
@@ -301,12 +302,7 @@ export interface ChipSummary extends Chip {
   readonly updatedAt: string;
 }
 
-/**
- * A flow longer than this is a mistake rather than a recipe. The number is a
- * ceiling on a page's size, not a statement about this lab's processes: the
- * longest flow anybody has described here is in the twenties.
- */
-export const MAX_FLOW_STEPS = 200;
+export { MAX_FLOW_STEPS };
 
 export const chipIdSchema: z.ZodType<ChipId> = z
   .number()

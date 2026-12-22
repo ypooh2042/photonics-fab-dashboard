@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingFixOf, type FixStep } from "./booking-fix";
+import { bookingFixOf, MAX_FLOW_STEPS, type FixStep } from "./booking-fix";
 import type { StepType } from "./step-registry";
 
 /** Steps standing alone, but for the three of BODY, which are one commission each time they come in order. */
@@ -65,6 +65,14 @@ describe("where a refused booking is put right", () => {
   it("adds none where the only place before the exposure is in front of a step that is done", () => {
     const flow = doneThrough(flowOf("cleaning", ...BODY), 2);
     expect(fixFor({ kind: "thickness_missing" }, flow, 1)).toEqual({ kind: "prep_behind_done" });
+  });
+
+  it("adds none to a flow that holds as many steps as one can", () => {
+    const cleanings = (count: number) => Array.from({ length: count }, () => "cleaning" as const);
+    const room = flowOf(...BODY, ...cleanings(MAX_FLOW_STEPS - BODY.length - 1));
+    expect(fixFor({ kind: "thickness_missing" }, room, 0)).toEqual({ kind: "add_prep", atPosition: 1 });
+    const full = flowOf(...BODY, ...cleanings(MAX_FLOW_STEPS - BODY.length));
+    expect(fixFor({ kind: "thickness_missing" }, full, 0)).toEqual({ kind: "flow_full" });
   });
 
   it("opens the exposure from another step of the body, and says nothing on the exposure itself", () => {

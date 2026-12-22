@@ -76,6 +76,13 @@ export const RELEASES: readonly Release[] = [
         ko: "슬롯에 예약: 기판 두께나 레이아웃, 도즈가 없어 예약이 막히면 고칠 곳으로 바로 가는 버튼이 나옵니다. 칩 준비 스텝이 없으면 그 자리에서 추가할 수 있습니다.",
         en: "Book into a slot: when a missing substrate thickness, layout or dose stops the booking, a button takes you to where it is fixed. A missing chip prep step can be added from there.",
       },
+      // Booking, the button that adds a missing prep
+      {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "슬롯에 예약: 막힌 예약에서 칩 준비 스텝을 추가해도 완료 표시가 그대로 남고, 두 번 눌러도 하나만 생깁니다. 노광 스텝을 여는 버튼은 순서를 바꾼 뒤에도 노광을 엽니다.",
+        en: "Book into a slot: adding a missing chip prep step keeps the steps you marked done, and pressing twice adds only one. The button to the exposure step still opens it after you reorder the flow.",
+      },
       // Missing pages
       {
         kind: "added",
