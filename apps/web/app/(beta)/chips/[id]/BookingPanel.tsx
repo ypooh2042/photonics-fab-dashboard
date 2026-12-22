@@ -154,6 +154,8 @@ export default function BookingPanel({
   const [failure, setFailure] = useState<PostFailure | null>(null);
   /** What stopped the last question from being asked: steps whose boxes and rows disagree. */
   const [unsaved, setUnsaved] = useState<readonly UnsavedStep[]>([]);
+  /** Which question is the last one asked. An answer to any before it is dropped, because the slot it is about is no longer the chosen one. */
+  const askedRef = useRef(0);
   /** Whether a booking or a cancellation is out, from its press on, for the reason the editor's own sendingRef gives. */
   const committingRef = useRef(false);
   const [committing, setCommitting] = useState(false);
@@ -195,18 +197,20 @@ export default function BookingPanel({
    * dose they replaced. Where that keystroke cannot be written the verdict goes
    * with it: what it cleared is not what the boxes say.
    */
-  async function sendSaved(body: Record<string, unknown>) {
+  async function sendSaved(body: Record<string, unknown>, wanted: () => boolean) {
     const stopped = await onBeforeSend();
+    if (!wanted()) return null;
     setUnsaved(stopped);
-    if (stopped.length === 0) return send(body);
+    if (stopped.length === 0) return send(body, wanted);
     setFailure(null);
     setPreflight(null);
     return null;
   }
 
-  async function send(body: Record<string, unknown>) {
+  async function send(body: Record<string, unknown>, wanted: () => boolean = () => true) {
     setFailure(null);
     const result = await postBeta<{ preflight: BookingPreflight | null }>("/api/beta/bookings", body);
+    if (!wanted()) return null;
     if (!result.ok) {
       setFailure(result.failure);
       return null;
@@ -214,12 +218,21 @@ export default function BookingPanel({
     return result.data;
   }
 
+  /** Starts a question, and answers whether it is still the last one asked. */
+  function asking(): () => boolean {
+    const asked = askedRef.current + 1;
+    askedRef.current = asked;
+    return () => askedRef.current === asked;
+  }
+
   /** The gate, run the moment 확인 lands: a designer comparing six windows is not asking six questions of the server. */
   async function pickSlot(slotId: number) {
     setChosen(slotId);
     setPreflight(null);
     setChecking(true);
-    const data = await sendSaved({ type: "preflight", subject, slotId });
+    const wanted = asking();
+    const data = await sendSaved({ type: "preflight", subject, slotId }, wanted);
+    if (!wanted()) return;
     setChecking(false);
     if (data?.preflight) setPreflight(data.preflight);
   }
@@ -239,7 +252,7 @@ export default function BookingPanel({
 
   async function book() {
     if (chosen === null) return;
-    const data = await sendSaved({ type: "book", subject, slotId: chosen });
+    const data = await sendSaved({ type: "book", subject, slotId: chosen }, asking());
     // The fresh verdict either way. A commit that lost a race leaves the
     // refusal on screen with the minutes that now hold rather than the ones the
     // designer read a moment ago.
@@ -471,8 +484,9 @@ export default function BookingPanel({
           <div className="record-actions">
             {/* Not gated on `checking`: closing the dialog returns focus here,
                 and 확인 is what starts the preflight, so a control gated on it
-                would be disabled at the instant focus came back. A second press
-                mid-preflight only reopens a list. */}
+                would be disabled at the instant focus came back. A second slot
+                can be picked mid-preflight, and askedRef is what drops the
+                first one's answer. */}
             <button
               type="button"
               className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
