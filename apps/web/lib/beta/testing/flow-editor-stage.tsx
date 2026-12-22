@@ -23,6 +23,12 @@ import type { StepType } from "../step-registry";
 
 export const ko = (key: DictKey) => translate(key, "ko");
 
+/** When every staged step was made, unless a test says otherwise. */
+export const STEP_MADE_AT = "2026-01-05 01:00:00";
+
+/** The same for a staged commission, a moment of its own so that neither passes for the other. */
+export const BODY_MADE_AT = "2026-01-05 02:00:00";
+
 export function stepOf(
   id: number,
   position: number,
@@ -43,6 +49,7 @@ export function stepOf(
     measuringEquipment: null,
     requestFile: null,
     note: null,
+    createdAt: STEP_MADE_AT,
     booking: null,
     rehearsals: null,
     ...over,

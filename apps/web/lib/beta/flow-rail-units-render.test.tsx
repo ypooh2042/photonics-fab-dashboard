@@ -24,6 +24,7 @@ function step(stepType: StepType, plannedParams: Record<string, unknown>): StepV
     actualParams: null,
     done: false,
     materials: {},
+    createdAt: "2026-01-05 01:00:00",
     nestedMaterials: {},
     equipment: null,
     measuringEquipment: null,

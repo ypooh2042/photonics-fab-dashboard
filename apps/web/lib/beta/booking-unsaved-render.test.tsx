@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { flowStage, ko, refusal, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, refusal, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
 
 /** A booking is priced off the stored row, so nothing is judged or booked while a box holds what the row does not. */
 
@@ -34,7 +34,7 @@ const BODY: Staged = {
     }),
     stepOf(13, 5, "etch", { commissionId: 1 }),
   ],
-  commissions: [{ id: 1, booking: null }],
+  commissions: [{ id: 1, createdAt: BODY_MADE_AT, booking: null }],
   slots: [slotOf(1)],
   openStepId: EXPOSURE_ID,
 };

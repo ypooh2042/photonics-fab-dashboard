@@ -89,6 +89,22 @@ function run(caller: ActiveCaller, wire: unknown) {
   return mod.runFlowCommand(caller, mod.flowCommandSchema.parse(wire));
 }
 
+/** A step's delete as the page that is showing that step as it now stands sends it. */
+function deleteStepWire(stepId: number | undefined) {
+  const seen = fixture.db
+    .prepare("SELECT chip_id AS chipId, step_type AS stepType, created_at AS createdAt FROM flow_steps WHERE id = ?")
+    .get(stepId);
+  return { type: "delete_step", stepId, seen };
+}
+
+/** The same of a commission. */
+function deleteBodyWire(commissionId: number | null | undefined) {
+  const seen = fixture.db
+    .prepare("SELECT chip_id AS chipId, created_at AS createdAt FROM commissions WHERE id = ?")
+    .get(commissionId);
+  return { type: "delete_commission", commissionId, seen };
+}
+
 /**
  * An option added the way the admin page adds one, so these tests check against
  * the same rows a designer would be offered rather than against hand-written
@@ -960,7 +976,7 @@ describe("closing a finished flow", () => {
     run(designer, { type: "move_block", stepId: steps[0].id, toPosition: 3 });
     expect(readChipOf(designer, chip.id).completedAt).not.toBeNull();
 
-    run(designer, { type: "delete_step", stepId: steps[1].id });
+    run(designer, deleteStepWire(steps[1].id));
     expect(readChipOf(designer, chip.id).completedAt).not.toBeNull();
   });
 
@@ -1142,7 +1158,7 @@ describe("a nineteen step flow", () => {
     const designer = insertPerson("designer_one");
     const { chipId, ids } = nineteenStepFlow(designer);
 
-    run(designer, { type: "delete_step", stepId: ids[9] });
+    run(designer, deleteStepWire(ids[9]));
 
     expect(positionsOf(chipId)).toEqual(contiguous(18));
     expect(idOrderOf(chipId)).toEqual([...ids.slice(0, 9), ...ids.slice(10)]);
@@ -1155,8 +1171,8 @@ describe("a nineteen step flow", () => {
     run(designer, { type: "move_block", stepId: ids[0], toPosition: 19 });
     run(designer, { type: "add_step", chipId, stepType: "cmp", atPosition: 10 });
     run(designer, { type: "duplicate_step", stepId: ids[7] });
-    run(designer, { type: "delete_step", stepId: ids[3] });
-    run(designer, { type: "delete_step", stepId: ids[11] });
+    run(designer, deleteStepWire(ids[3]));
+    run(designer, deleteStepWire(ids[11]));
 
     expect(positionsOf(chipId)).toEqual(contiguous(19));
   });
@@ -1165,7 +1181,7 @@ describe("a nineteen step flow", () => {
     const designer = insertPerson("designer_one");
     const { chipId, ids } = nineteenStepFlow(designer);
 
-    for (const id of ids) run(designer, { type: "delete_step", stepId: id });
+    for (const id of ids) run(designer, deleteStepWire(id));
 
     expect(positionsOf(chipId)).toEqual([]);
   });
@@ -2638,6 +2654,115 @@ describe("the materials a flow names, read back", () => {
   });
 });
 
+/**
+ * An id is not a row for good: a deleted row's id goes to the next one made, on
+ * whichever chip that is. A page left open on the old row would then delete the
+ * new one, so a delete says which row it was shown.
+ */
+describe("a delete sent from a page that is out of date", () => {
+  const STALE = expect.objectContaining({ code: "stale_state" });
+
+  /** Rows are made within one second here, where a person's are minutes apart. */
+  function ageRows(table: "flow_steps" | "commissions", chipId: number): void {
+    fixture.db
+      .prepare(`UPDATE ${table} SET created_at = datetime(created_at, '-10 minutes') WHERE chip_id = ?`)
+      .run(chipId);
+  }
+
+  it("leaves alone the step of another chip that has taken the id", () => {
+    const designer = insertPerson("designer_one");
+    const shown = newChip(designer, "run A3");
+    const other = newChip(designer, "run A4");
+    const old = stepOfType(designer, shown.id, "cleaning");
+    const pressed = deleteStepWire(old?.id);
+
+    run(designer, pressed);
+    const taken = stepOfType(designer, other.id, "cleaning");
+    expect(taken?.id).toBe(old?.id);
+
+    expect(() => run(designer, pressed)).toThrow(STALE);
+    expect(idOrderOf(other.id)).toEqual([taken?.id]);
+  });
+
+  it.each([
+    ["of the same kind made later", "cleaning"],
+    ["of another kind", "cvd"],
+  ])("leaves alone a step of the same chip %s", (_what, stepType) => {
+    const designer = insertPerson("designer_one");
+    const chip = newChip(designer);
+    const old = stepOfType(designer, chip.id, "cleaning");
+    if (stepType === "cleaning") ageRows("flow_steps", chip.id);
+    const pressed = deleteStepWire(old?.id);
+
+    run(designer, pressed);
+    const taken = stepOfType(designer, chip.id, stepType);
+    expect(taken?.id).toBe(old?.id);
+
+    expect(() => run(designer, pressed)).toThrow(STALE);
+    expect(typesOf(chip.id)).toEqual([stepType]);
+  });
+
+  it("leaves alone a commission that has taken the id, on another chip or on this one", () => {
+    const designer = insertPerson("designer_one");
+    const shown = newCommissionedChip(designer, "run A3");
+    const other = newCommissionedChip(designer, "run A4");
+    addCommission(designer, shown.id);
+    const id = bodiesOf(shown.id)[0];
+    ageRows("commissions", shown.id);
+    const pressed = deleteBodyWire(id);
+    run(designer, pressed);
+
+    addCommission(designer, other.id);
+    expect(bodiesOf(other.id)[0]).toBe(id);
+    expect(() => run(designer, pressed)).toThrow(STALE);
+    expect(typesOf(other.id)).toEqual([...COMMISSION_BODY]);
+
+    run(designer, deleteBodyWire(id));
+    addCommission(designer, shown.id);
+    expect(() => run(designer, pressed)).toThrow(STALE);
+    expect(typesOf(shown.id)).toEqual([...COMMISSION_BODY]);
+  });
+
+  it("refuses one that does not say which row it was shown, which is a page from before the field", () => {
+    const designer = insertPerson("designer_one");
+    const chip = newCommissionedChip(designer);
+    const step = stepOfType(designer, chip.id, "cleaning");
+    addCommission(designer, chip.id, 2);
+
+    expect(() => run(designer, { type: "delete_step", stepId: step?.id })).toThrow(STALE);
+    expect(() =>
+      run(designer, { type: "delete_commission", commissionId: bodiesOf(chip.id)[1] }),
+    ).toThrow(STALE);
+    expect(typesOf(chip.id)).toEqual(["cleaning", ...COMMISSION_BODY]);
+  });
+
+  /** Every way a row comes to be writes its own moment, or the comparison would pass a copy for its source. */
+  it("can tell apart rows made by an add, a copy, a recipe and a copied chip", () => {
+    const designer = insertPerson("designer_one");
+    const source = newCommissionedChip(designer, "run A3");
+    run(designer, { type: "generate_flow", chipId: source.id, answers: { patternings: 1, metal: false } });
+    ageRows("flow_steps", source.id);
+    ageRows("commissions", source.id);
+    const createdIn = (table: "flow_steps" | "commissions", chipId: number) =>
+      (
+        fixture.db.prepare(`SELECT id, created_at AS at FROM ${table} WHERE chip_id = ?`).all(chipId) as {
+          id: number;
+          at: string;
+        }[]
+      ).map((row) => row.at);
+    const old = createdIn("flow_steps", source.id)[0];
+    const member = readStepsOf(designer, source.id).find((step) => step.commissionId !== null);
+
+    run(designer, { type: "duplicate_step", stepId: member?.id });
+    expect(createdIn("flow_steps", source.id).filter((at) => at > old)).toHaveLength(COMMISSION_BODY.length);
+    expect(createdIn("commissions", source.id).filter((at) => at > old)).toHaveLength(1);
+
+    const copy = run(designer, { type: "duplicate_chip", chipId: source.id, name: "run A4", layoutId: null }).chip;
+    expect(createdIn("flow_steps", copy.id).every((at) => at > old)).toBe(true);
+    expect(createdIn("commissions", copy.id).every((at) => at > old)).toBe(true);
+  });
+});
+
 describe("another designer's flow", () => {
   it("answers not_found to every step command, so nothing reveals that it exists", () => {
     const designer = insertPerson("designer_one");
@@ -2651,7 +2776,7 @@ describe("another designer's flow", () => {
       { type: "set_flow_progress", chipId: chip.id, doneThrough: 1 },
       { type: "move_block", stepId: step?.id, toPosition: 1 },
       { type: "duplicate_step", stepId: step?.id },
-      { type: "delete_step", stepId: step?.id },
+      deleteStepWire(step?.id),
       { type: "set_step", plannedMaterials: {}, stepId: step?.id, plannedParams: { durationS: 60 }, note: "theirs" },
     ];
     for (const wire of attempts) {
@@ -2802,7 +2927,7 @@ describe("a commission", () => {
     stepOfType(designer, chip.id, "dicing", 3);
 
     const commissionId = bodiesOf(chip.id).find((id) => id !== null);
-    run(designer, { type: "delete_commission", commissionId });
+    run(designer, deleteBodyWire(commissionId));
 
     expect(typesOf(chip.id)).toEqual(["chip_prep", "dicing"]);
     expect(positionsOf(chip.id)).toEqual(contiguous(2));
@@ -2825,7 +2950,7 @@ describe("a commission", () => {
     addCommission(designer, chip.id);
     const etch = readStepsOf(designer, chip.id).find((step) => step.stepType === "etch");
 
-    expect(() => run(designer, { type: "delete_step", stepId: etch?.id })).toThrow(
+    expect(() => run(designer, deleteStepWire(etch?.id))).toThrow(
       expect.objectContaining({ code: "commission_indivisible" }),
     );
     expect(typesOf(chip.id)).toEqual(["resist_coating", "ebeam_litho", "etch"]);
@@ -2879,13 +3004,13 @@ describe("a commission", () => {
       return run(caller, { type: "set_step", stepId, plannedParams: params, plannedMaterials: {}, note: null });
     }
 
-    it("adds a body without asking, and the body is an id and nothing else", () => {
+    it("adds a body without asking, and the body says nothing of the exposure", () => {
       const designer = insertPerson("designer_one");
       const chip = newCommissionedChip(designer);
       addCommission(designer, chip.id, 1);
 
       expect(mod.readChipFlow(designer, chip.id).commissions).toEqual([
-        { id: bodiesOf(chip.id).find((id) => id !== null) },
+        { id: bodiesOf(chip.id).find((id) => id !== null), createdAt: expect.any(String) },
       ]);
       const columns = fixture.db.prepare("PRAGMA table_info(commissions)").all() as { name: string }[];
       expect(columns.map((column) => column.name)).not.toContain("exposure_kind");
@@ -3115,7 +3240,7 @@ describe("changing a chip's answer about its electron beam", () => {
     const designer = insertPerson("designer_one");
     const chip = newCommissionedChip(designer);
     addCommission(designer, chip.id);
-    run(designer, { type: "delete_commission", commissionId: bodiesOf(chip.id)[0] });
+    run(designer, deleteBodyWire(bodiesOf(chip.id)[0]));
 
     expect(
       run(designer, { type: "set_ebeam_mode", chipId: chip.id, ebeamMode: "self_run" }).chip.ebeamMode,
@@ -3743,7 +3868,7 @@ describe("duplicating a whole chip", () => {
     expect(typesOf(first.id)).toEqual(SIX_TYPES);
     expect(typesOf(second.id)).toEqual(SIX_TYPES);
 
-    run(designer, { type: "delete_step", stepId: idOrderOf(first.id)[0] });
+    run(designer, deleteStepWire(idOrderOf(first.id)[0]));
     expect(positionsOf(first.id)).toEqual(contiguous(5));
     expect(positionsOf(second.id)).toEqual(contiguous(6));
   });
@@ -3953,7 +4078,7 @@ describe("the bytes a delete takes with it", () => {
     expect(sheetsOnDisk()).toHaveLength(1);
     expect(usedBytes(designer)).toBe(4096);
 
-    run(designer, { type: "delete_step", stepId: step });
+    run(designer, deleteStepWire(step));
 
     expect(usedBytes(designer)).toBe(0);
     expect(sheetsOnDisk()).toEqual([]);
@@ -3968,7 +4093,7 @@ describe("the bytes a delete takes with it", () => {
       expect(usedBytes(designer)).toBe(4096 * round);
       expect(sheetsOnDisk()).toHaveLength(1);
 
-      run(designer, { type: "delete_step", stepId: step });
+      run(designer, deleteStepWire(step));
 
       expect(usedBytes(designer)).toBe(0);
       expect(sheetsOnDisk()).toEqual([]);
@@ -4009,7 +4134,7 @@ describe("the bytes a delete takes with it", () => {
     fixture.db.prepare("UPDATE flow_steps SET commission_id = ? WHERE id = ?").run(commissionId, step);
     expect(sheetsOnDisk()).toHaveLength(1);
 
-    run(designer, { type: "delete_commission", commissionId });
+    run(designer, deleteBodyWire(commissionId));
 
     expect(usedBytes(designer)).toBe(0);
     expect(sheetsOnDisk()).toEqual([]);
@@ -4029,7 +4154,7 @@ describe("the bytes a delete takes with it", () => {
     expect(sheetsOnDisk()).toHaveLength(4);
 
     run(designer, { type: "delete_chip", chipId: doomedChip.id, confirmName: "run A3" });
-    run(designer, { type: "delete_step", stepId: keptSibling });
+    run(designer, deleteStepWire(keptSibling));
 
     expect(usedBytes(designer)).toBe(4096);
     expect(usedBytes(bystander)).toBe(16_384);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { flowStage, ko, slotOf, stepOf } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, slotOf, stepOf } from "./testing/flow-editor-stage";
 
 /** What the slot picker shows of its own state: a confirm with nothing to confirm yet, and which rows open. */
 
@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 const stage = flowStage();
 const COMMISSION = {
   steps: [stepOf(1, 1, "ebeam_litho", { commissionId: 1 })],
-  commissions: [{ id: 1, booking: null }],
+  commissions: [{ id: 1, createdAt: BODY_MADE_AT, booking: null }],
 };
 const FULL = { kind: "minutes", remainingMinutes: 0, durationMinutes: 60 } as const;
 

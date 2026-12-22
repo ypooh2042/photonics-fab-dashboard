@@ -357,6 +357,14 @@ function unmetRules(preflight: BookingPreflight): readonly string[] {
   return unmetOf(preflight).map((check) => check.rule);
 }
 
+/** What a page showing this row says it was shown when it asks for the row's delete. */
+function seenIn(table: "flow_steps" | "commissions", id: number): never {
+  const stepType = table === "flow_steps" ? "step_type" : "NULL";
+  return fixture.db
+    .prepare(`SELECT chip_id AS chipId, ${stepType} AS stepType, created_at AS createdAt FROM ${table} WHERE id = ?`)
+    .get(id) as never;
+}
+
 function countOf(sql: string, ...params: unknown[]): number {
   return (fixture.db.prepare(sql).get(...params) as { n: number }).n;
 }
@@ -1213,7 +1221,7 @@ describe("a booked commission takes edits and reports what they cost", () => {
     const dateSlot = insertDateSlot(designer.userId);
     const booking = mod.bookSubject(designer, stepSubject(stepId) as never, dateSlot as never);
 
-    expect(() => mod.deleteStep(designer, stepId as never)).toThrow(/step_booked/);
+    expect(() => mod.deleteStep(designer, stepId as never, seenIn("flow_steps", stepId))).toThrow(/step_booked/);
 
     mod.setStep(designer, stepId as never, {
       plannedParams: { thicknessNm: 120 },
@@ -1228,7 +1236,7 @@ describe("a booked commission takes edits and reports what they cost", () => {
     const { designer, subject, slotId, commissionId } = scene();
     mod.bookSubject(designer, subject as never, slotId as never);
 
-    expect(() => mod.deleteCommission(designer, commissionId as never)).toThrow(/commission_booked/);
+    expect(() => mod.deleteCommission(designer, commissionId as never, seenIn("commissions", commissionId))).toThrow(/commission_booked/);
     expect(countOf("SELECT COUNT(*) AS n FROM flow_steps WHERE commission_id = ?", commissionId)).toBe(3);
   });
 
@@ -1700,11 +1708,11 @@ describe("the substrate thickness a loading's windows hold", () => {
     }
     expect(() => savePrep(designer, chip.chipId, typed)).toThrow(/commission_booked/);
     expect(() => savePrep(designer, chip.chipId, insertSubstrate(designer, 725))).toThrow(/commission_booked/);
-    expect(() => mod.deleteStep(designer, prepId as never)).toThrow(/commission_booked/);
+    expect(() => mod.deleteStep(designer, prepId as never, seenIn("flow_steps", prepId))).toThrow(/commission_booked/);
 
     mod.cancelBooking(designer, booking.id);
     savePrep(designer, chip.chipId, typed, 725);
-    mod.deleteStep(designer, prepId as never);
+    mod.deleteStep(designer, prepId as never, seenIn("flow_steps", prepId));
   });
 });
 

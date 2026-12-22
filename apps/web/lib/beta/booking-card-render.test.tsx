@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BookingView } from "@/app/(beta)/chips/[id]/BookingPanel";
-import { flowStage, ko, slotOf, stepOf } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, slotOf, stepOf } from "./testing/flow-editor-stage";
 
 /** What the booking card says before a slot is chosen, once one is, and once one is booked. */
 
@@ -14,7 +14,7 @@ const card = () => stage.page().querySelector<HTMLElement>(".book-card")!;
 const DICING_SLOT = slotOf(1, { flowStepType: "dicing", slotStepType: "dicing", takesCommission: false });
 const COMMISSION = {
   steps: [stepOf(1, 1, "ebeam_litho", { commissionId: 1 })],
-  commissions: [{ id: 1, booking: null }],
+  commissions: [{ id: 1, createdAt: BODY_MADE_AT, booking: null }],
   slots: [slotOf(1), slotOf(2)],
 };
 const BOOKED: BookingView = {

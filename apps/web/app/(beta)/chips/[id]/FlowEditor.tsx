@@ -153,6 +153,8 @@ export interface StepView {
   /** The request document this step carries, or null. Only a dicing step ever has one. */
   readonly requestFile: RequestFileView | null;
   readonly note: string | null;
+  /** When the row was made, which a delete sends back so that a row which has since taken this id is left alone. */
+  readonly createdAt: string;
   /**
    * The booking this step has, or null. Only a standalone step ever has one:
    * a commission's booking is the body's and lives on the CommissionView.
@@ -194,6 +196,8 @@ export interface StepView {
  */
 export interface CommissionView {
   readonly id: number;
+  /** When the row was made, for the reason StepView's is here. */
+  readonly createdAt: string;
   readonly booking: BookingView | null;
 }
 
@@ -1517,10 +1521,21 @@ export default function FlowEditor({
     // nothing left to pick a neighbour from.
     const neighbour = steps[step.position] ?? steps[step.position - 2] ?? null;
     forgetEdit(step.id);
+    const body = commissions.find((held) => held.id === step.commissionId);
+    // Which row this page is showing goes with the id, because by now the id may
+    // be another row's: StepSeen in lib/beta/flows.ts has the case.
     const data =
       step.commissionId === null
-        ? await send({ type: "delete_step", stepId: step.id })
-        : await send({ type: "delete_commission", commissionId: step.commissionId });
+        ? await send({
+            type: "delete_step",
+            stepId: step.id,
+            seen: { chipId: chip.id, stepType: step.stepType, createdAt: step.createdAt },
+          })
+        : await send({
+            type: "delete_commission",
+            commissionId: step.commissionId,
+            seen: body && { chipId: chip.id, createdAt: body.createdAt },
+          });
     if (!data) return;
     setSelectedId(neighbour?.id ?? null);
   }
@@ -2103,7 +2118,9 @@ export default function FlowEditor({
             )
           ) : (
             <StepDetail
-              key={selected.id}
+              // The row and not its id, so a delete that was being confirmed is
+              // asked again when a refresh puts another row under the same id.
+              key={`${selected.id} ${selected.createdAt}`}
               step={selected}
               offered={offered}
               detailsByOption={detailsByOption}

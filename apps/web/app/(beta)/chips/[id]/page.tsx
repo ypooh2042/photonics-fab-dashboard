@@ -362,6 +362,7 @@ export default async function BetaChipFlowPage({
         nestedMaterials: nestedMaterialViews(step.stepType, step, named),
         requestFile: requestViewOf(requests.get(step.id)),
         note: step.note,
+        createdAt: step.createdAt,
         equipment: step.equipmentId === null ? null : (machineById.get(step.equipmentId) ?? null),
         measuringEquipment:
           step.measuredEquipmentId === null ? null : (machineById.get(step.measuredEquipmentId) ?? null),
@@ -378,6 +379,7 @@ export default async function BetaChipFlowPage({
     // the warning back with nothing to clear.
     commissions = flow.commissions.map((body) => ({
       id: body.id,
+      createdAt: body.createdAt,
       booking: bookingViewOf(booked.commissions.get(body.id), flow.steps, layers, namedApartFrom),
     }));
   } catch (error) {

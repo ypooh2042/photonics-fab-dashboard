@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { holdsAnything, type StepHoldings } from "./step-holds";
-import { flowStage, ko, stepOf } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, refusal, STEP_MADE_AT, stepOf } from "./testing/flow-editor-stage";
 
 /** What a step's delete says before it is confirmed, and the arrow on the button that adds one. */
 
@@ -54,7 +54,9 @@ describe("deleting a step", () => {
     expect(stage.posts()).toEqual([]);
 
     await stage.press(ko("betaDeleteConfirm"));
-    expect(stage.posts()).toEqual([{ type: "delete_step", stepId: 1 }]);
+    expect(stage.posts()).toEqual([
+      { type: "delete_step", stepId: 1, seen: { chipId: 1, stepType: "cleaning", createdAt: STEP_MADE_AT } },
+    ]);
   });
 
   it("does not speak of values on a step that holds none", async () => {
@@ -71,13 +73,34 @@ describe("deleting a step", () => {
         stepOf(2, 2, "ebeam_litho", { commissionId: 7, note: "300" }),
         stepOf(3, 3, "etch", { commissionId: 7 }),
       ],
-      commissions: [{ id: 7, booking: null }],
+      commissions: [{ id: 7, createdAt: BODY_MADE_AT, booking: null }],
       openStepId: 3,
     });
     await stage.press(ko("betaFlowDeleteCommission"));
     expect(said()).toContain(ko("betaFlowDeleteCommissionWarning"));
     await stage.press(ko("betaDeleteConfirm"));
-    expect(stage.posts()).toEqual([{ type: "delete_commission", commissionId: 7 }]);
+    expect(stage.posts()).toEqual([
+      { type: "delete_commission", commissionId: 7, seen: { chipId: 1, createdAt: BODY_MADE_AT } },
+    ]);
+  });
+});
+
+describe("deleting from a page that is out of date", () => {
+  it("says the page is out of date and leaves the step in place", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning"), stepOf(2, 2, "cvd")] });
+    stage.answerWith((body) => (body.type === "delete_step" ? refusal("stale_state") : null));
+    await stage.press(ko("betaFlowDelete"));
+    await stage.press(ko("betaDeleteConfirm"));
+    expect(said()).toContain(ko("betaErrStaleState"));
+    expect(stage.page().querySelector(".step-title h1")?.textContent).toBe(ko("betaStepCleaning"));
+  });
+
+  it("asks again when a refresh puts another step under the same id", async () => {
+    stage.show({ steps: [stepOf(1, 1, "cleaning")] });
+    await stage.press(ko("betaFlowDelete"));
+    stage.button(ko("betaDeleteConfirm"));
+    stage.show({ steps: [stepOf(1, 1, "cleaning", { createdAt: "2026-01-06 01:00:00" })] });
+    stage.button(ko("betaFlowDelete"));
   });
 });
 

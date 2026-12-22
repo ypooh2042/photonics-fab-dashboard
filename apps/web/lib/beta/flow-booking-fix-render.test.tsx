@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StepType } from "./step-registry";
-import { flowStage, ko, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
+import { BODY_MADE_AT, flowStage, ko, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
 
 /** Pressing the button under a refused booking, from the refusal to the place it goes. */
 
@@ -21,7 +21,7 @@ function commissionAfter(...before: readonly StepType[]): Staged {
       stepOf(EXPOSURE_ID, at + 2, "ebeam_litho", { commissionId: 1 }),
       stepOf(13, at + 3, "etch", { commissionId: 1 }),
     ],
-    commissions: [{ id: 1, booking: null }],
+    commissions: [{ id: 1, createdAt: BODY_MADE_AT, booking: null }],
     slots: [slotOf(1)],
     openStepId: EXPOSURE_ID,
   };

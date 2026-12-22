@@ -229,12 +229,14 @@ export type FlowStep = FlowStepPlan & {
 /**
  * One commission, as the row rather than as the set of steps that point at it.
  *
- * An id and nothing else since 0060 took the exposure kind off it: whether an
+ * No kind of exposure since 0060 took the exposure kind off it: whether an
  * exposure is aligned is the e-beam member's own answer, which
  * lib/beta/exposure-alignment.ts reads.
  */
 export interface Commission {
   readonly id: CommissionId;
+  /** When the row was made, which is what a delete is checked against; StepSeen says why. */
+  readonly createdAt: string;
 }
 
 export interface ChipFlow {
@@ -361,6 +363,7 @@ interface ChipRow {
 interface CommissionRow {
   id: number;
   chip_id: number;
+  created_at: string;
 }
 
 interface StepRow {
@@ -408,7 +411,7 @@ const SELECT_CHIP_SUMMARIES = `
     LEFT JOIN layouts l ON l.id = c.layout_id AND l.owner_user_id = c.owner_user_id`;
 
 const SELECT_COMMISSIONS = `
-  SELECT id, chip_id
+  SELECT id, chip_id, created_at
     FROM commissions`;
 
 const SELECT_STEPS = `
@@ -435,7 +438,7 @@ function summaryFrom(row: SummaryRow, steps: readonly ChipProgressStep[]): ChipS
 }
 
 function commissionFrom(row: CommissionRow): Commission {
-  return { id: row.id as CommissionId };
+  return { id: row.id as CommissionId, createdAt: row.created_at };
 }
 
 /**
@@ -2527,6 +2530,47 @@ export function moveBlock(caller: ActiveCaller, stepId: FlowStepId, toPosition: 
 }
 
 /**
+ * What a page showing a step says about it when it asks for the step's delete.
+ *
+ * AN ID IS NOT A ROW FOR GOOD. Both tables are `INTEGER PRIMARY KEY`, which
+ * hands a deleted last row's id to the next row made, on any chip of anybody's.
+ * A page left open on a deleted step and pressed later named whatever had taken
+ * its id: reproduced, one designer's delete on chip A took the step they had
+ * just written on chip B. The chip and the kind catch most of those and the
+ * moment the row was made catches the rest, a step of the same kind on the same
+ * chip included. Nothing copies that moment: every insert leaves it to the
+ * column's default.
+ */
+export interface StepSeen {
+  readonly chipId: number;
+  readonly stepType: string;
+  readonly createdAt: string;
+}
+
+/** The same for a commission, which has no kind of its own. */
+export type CommissionSeen = Omit<StepSeen, "stepType">;
+
+/**
+ * Refuses a delete whose page was looking at another row than the one that now
+ * has the id. `seen` is absent from a page loaded before the field was, and what
+ * such a page is looking at cannot be told, so it is refused the same way.
+ *
+ * After the ownership read, so an id that has gone to somebody else's row still
+ * answers not_found and says nothing about it.
+ */
+function assertRowSeen(
+  row: { readonly chip_id: number; readonly step_type?: string; readonly created_at: string },
+  seen: StepSeen | CommissionSeen | undefined,
+): void {
+  const same =
+    seen !== undefined &&
+    seen.chipId === row.chip_id &&
+    seen.createdAt === row.created_at &&
+    (row.step_type === undefined || ("stepType" in seen && seen.stepType === row.step_type));
+  if (!same) throw new AccountError("stale_state");
+}
+
+/**
  * Removes a standalone step and closes the gap it left, so the flow stays 1..N
  * with one fewer step.
  *
@@ -2553,11 +2597,16 @@ export function moveBlock(caller: ActiveCaller, stepId: FlowStepId, toPosition: 
  * SUM dropped while the file stayed. removeStepRequestDocument is still the way
  * to take the sheet off a step the designer is keeping.
  */
-export function deleteStep(caller: ActiveCaller, stepId: FlowStepId): ChipFlow {
+export function deleteStep(
+  caller: ActiveCaller,
+  stepId: FlowStepId,
+  seen: StepSeen | undefined,
+): ChipFlow {
   const db = getDb();
   const source = readStepRow(db, stepId);
   const chipId = source.chip_id as ChipId;
   assertOwnChip(db, caller, chipId);
+  assertRowSeen(source, seen);
   if (source.commission_id !== null) {
     throw new AccountError("commission_indivisible", { commissionId: source.commission_id });
   }
@@ -2598,15 +2647,20 @@ export function deleteStep(caller: ActiveCaller, stepId: FlowStepId): ChipFlow {
  * each other, so the alternative is a leak that arrives with a one-line edit to
  * a list whose author has no reason to read this file.
  */
-export function deleteCommission(caller: ActiveCaller, commissionId: CommissionId): ChipFlow {
+export function deleteCommission(
+  caller: ActiveCaller,
+  commissionId: CommissionId,
+  seen: CommissionSeen | undefined,
+): ChipFlow {
   const db = getDb();
-  const row = db.prepare("SELECT chip_id FROM commissions WHERE id = ?").get(commissionId) as
-    | { chip_id: number }
+  const row = db.prepare(`${SELECT_COMMISSIONS} WHERE id = ?`).get(commissionId) as
+    | CommissionRow
     | undefined;
   if (!row) throw new AccountError("not_found");
 
   const chipId = row.chip_id as ChipId;
   assertOwnChip(db, caller, chipId);
+  assertRowSeen(row, seen);
   assertCommissionUnbooked(db, commissionId);
 
   const doomed = stepFilesOfCommission(db, commissionId);
@@ -2865,7 +2919,8 @@ const positionSchema = z.number().int().min(1).max(MAX_FLOW_STEPS + 1);
  *
  * A step command names only its step. The chip is a property of the row, so
  * sending it too would be a second thing the client has to get right and a
- * second thing the ownership read has to reconcile.
+ * second thing the ownership read has to reconcile. The two deletes do send it,
+ * inside `seen`, as part of saying which row they were shown; StepSeen says why.
  *
  * plannedParams and plannedMaterials are records of unknown here and nothing
  * more. Which schema applies depends on the stored row's step type, so this
@@ -2942,8 +2997,19 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
     name: chipNameSchema,
     layoutId: layoutIdSchema.nullable(),
   }),
-  z.object({ type: z.literal("delete_step"), stepId: flowStepIdSchema }),
-  z.object({ type: z.literal("delete_commission"), commissionId: commissionIdSchema }),
+  // `seen` is optional here and required by the function, which refuses its
+  // absence as an out-of-date page. A 400 would tell the reader of one to check
+  // what they entered.
+  z.object({
+    type: z.literal("delete_step"),
+    stepId: flowStepIdSchema,
+    seen: z.object({ chipId: chipIdSchema, stepType: stepTypeSchema, createdAt: z.string().max(64) }).optional(),
+  }),
+  z.object({
+    type: z.literal("delete_commission"),
+    commissionId: commissionIdSchema,
+    seen: z.object({ chipId: chipIdSchema, createdAt: z.string().max(64) }).optional(),
+  }),
   // The end state and not a toggle, which is what makes it idempotent: sending
   // "the frontier is 5" twice is trivially the same operation, where a press
   // that flipped a step would depend on what the last one did. It is also the
@@ -3091,11 +3157,11 @@ function dispatchFlowCommand(caller: ActiveCaller, command: FlowCommand): FlowCo
       return { chip: flow.chip, step: flow.steps.find((step) => step.id === command.stepId) ?? null };
     }
     case "delete_step": {
-      const flow = deleteStep(caller, command.stepId);
+      const flow = deleteStep(caller, command.stepId, command.seen);
       return { chip: flow.chip, step: null };
     }
     case "delete_commission": {
-      const flow = deleteCommission(caller, command.commissionId);
+      const flow = deleteCommission(caller, command.commissionId, command.seen);
       return { chip: flow.chip, step: null };
     }
     // No step, because a prefix write touches many and none of them is "the" one.
