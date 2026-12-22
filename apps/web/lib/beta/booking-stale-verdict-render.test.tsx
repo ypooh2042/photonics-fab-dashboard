@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { BookingBlock } from "./booking-verdict";
+import type { BookingBlock, BookingHoldView } from "./booking-verdict";
 import { BODY_MADE_AT, flowStage, ko, refusal, slotOf, stepOf, type Staged } from "./testing/flow-editor-stage";
 
 /** The verdict on screen is the one for the slot that is chosen, at the values the boxes hold, or there is none. */
@@ -35,13 +35,17 @@ const BODY: Staged = {
   openStepId: EXPOSURE_ID,
 };
 
-const verdictOf = (body: Readonly<Record<string, unknown>>, blocks: readonly BookingBlock[]) =>
+const verdictOf = (
+  body: Readonly<Record<string, unknown>>,
+  blocks: readonly BookingBlock[],
+  hold: BookingHoldView | null = null,
+) =>
   Response.json({
     preflight: {
       slotId: body.slotId,
       subject: body.subject,
       coveredSteps: 1,
-      hold: null,
+      hold,
       checks: [],
       warnings: [],
       blocks,
@@ -189,6 +193,39 @@ describe("a verdict whose ground has gone", () => {
     await stage.press(ko("betaBookCommit"));
     expect(offersCommit()).toBe(false);
     expect(card().textContent).toContain(ko("betaErrStaleState"));
+  });
+});
+
+describe("a booking the server finds at other minutes than the ones shown", () => {
+  const holding = (reservedMinutes: number): BookingHoldView => ({
+    kind: "minutes",
+    remainingMinutes: 180,
+    reservation: {
+      reservedMinutes,
+      calculatedSeconds: reservedMinutes * 60,
+      maxSeconds: reservedMinutes * 60,
+      patternAreaUm2: 1000,
+      patternLayerCount: 1,
+      dosesUcCm2: [300],
+    },
+  });
+
+  it("sends the minutes shown, and shows the ones that hold in their place", async () => {
+    let minutes = 15;
+    stage.show(BODY);
+    stage.answerWith((body) => {
+      if (body.type === "preflight") return verdictOf(body, [], holding(minutes));
+      return body.type === "book" ? refusal("booking_changed") : null;
+    });
+    await stage.pickFirstSlot();
+    minutes = 27;
+    await stage.press(ko("betaBookCommit"));
+    expect(stage.posts().map((post) => post.type)).toEqual(["preflight", "book", "preflight"]);
+    expect(stage.posts()[1]).toMatchObject({ type: "book", shownMinutes: 15 });
+    expect(card().textContent).toContain(ko("betaErrBookingChanged"));
+    expect(card().textContent).toContain("27");
+    await stage.press(ko("betaBookCommit"));
+    expect(stage.posts()[3]).toMatchObject({ type: "book", shownMinutes: 27 });
   });
 });
 

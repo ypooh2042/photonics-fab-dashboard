@@ -1426,11 +1426,19 @@ export function holdWarnings({
  * preflight and showing the verdict that now holds, which is both more honest
  * and more useful than a stale pair of figures: if somebody else took the
  * minutes, the fresh verdict says so.
+ *
+ * `shownMinutes` is what the designer read before pressing, null for a date slot.
+ * Other minutes are refused as `booking_changed`, and the page answers it alike. The page keeps its verdict in step
+ * with the boxes, but a save that lands late, another tab or a step opened while
+ * the press waits each found a way to be shown 15 minutes and hold 27, and this
+ * is the one place that knows both numbers. A page from before the field says
+ * nothing and is taken at its word.
  */
 export function bookSubject(
   caller: ActiveCaller,
   subject: BookingSubject,
   slotId: SlotId,
+  shownMinutes?: number | null,
 ): Booking {
   const db = getDb();
   const apply = db.transaction(() => {
@@ -1450,6 +1458,10 @@ export function bookSubject(
     // the slot, so a figure cannot be written into a slot that rations nothing
     // and a window cannot take a booking that reserves nothing.
     const hold = preflight.hold;
+    const reservedMinutes = hold.kind === "minutes" ? hold.reservation.reservedMinutes : null;
+    if (shownMinutes !== undefined && shownMinutes !== reservedMinutes) {
+      throw new AccountError("booking_changed", { reservedMinutes: reservedMinutes ?? "none" });
+    }
     return Number(
       db
         .prepare(
@@ -1461,7 +1473,7 @@ export function bookSubject(
           subject.kind === "commission" ? subject.commissionId : null,
           slotId,
           caller.userId,
-          hold.kind === "minutes" ? hold.reservation.reservedMinutes : null,
+          reservedMinutes,
         ).lastInsertRowid,
     );
   });
@@ -1689,6 +1701,7 @@ export const bookingCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("book"),
     subject: bookingSubjectSchema,
     slotId: slotIdSchema,
+    shownMinutes: z.number().nonnegative().nullable().optional(),
   }),
   z.object({ type: z.literal("cancel"), bookingId: bookingIdSchema }),
   // The fourth verb, and the only one an operator rather than a designer sends.
@@ -1729,7 +1742,7 @@ export function runBookingCommand(
         deferral: null,
       };
     case "book": {
-      const booking = bookSubject(caller, command.subject, command.slotId);
+      const booking = bookSubject(caller, command.subject, command.slotId, command.shownMinutes);
       return {
         booking,
         preflight: preflightBooking(caller, command.subject, command.slotId),

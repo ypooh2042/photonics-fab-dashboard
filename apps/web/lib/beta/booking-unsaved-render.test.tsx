@@ -141,8 +141,8 @@ describe("booking over a value that is not saved", () => {
   });
 });
 
-/** A save can land and lose its answer, and the row then holds what the box no longer does. */
-describe("a save that got no answer", () => {
+/** A save can land and lose its answer or run ahead of its refresh, and the row then holds what the box no longer does. */
+describe("a save the page has not heard the whole of", () => {
   const savedDoses = () =>
     stage
       .posts()
@@ -175,6 +175,15 @@ describe("a save that got no answer", () => {
     await stage.pickFirstSlotAgain();
     expect(savedDoses()).toEqual([600, 300, 300]);
     expect(asked().map((post) => post.type)).toEqual(["preflight"]);
+  });
+
+  it("goes back when the edit is reverted between the save and its refresh", async () => {
+    stage.show(BODY);
+    await stage.type("doseUcCm21", "600");
+    await stage.pickFirstSlot();
+    await stage.press(revert());
+    await stage.pickFirstSlotAgain();
+    expect(savedDoses()).toEqual([600, 300]);
   });
 });
 

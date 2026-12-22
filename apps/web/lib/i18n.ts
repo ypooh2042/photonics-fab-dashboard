@@ -2295,6 +2295,10 @@ export const dictionary = {
     ko: "예약이 거절되었습니다. 아래 확인 결과를 보세요.",
     en: "The booking was refused. Read the check below.",
   },
+  betaErrBookingChanged: {
+    ko: "예약할 시간이 확인했을 때와 달라져 예약하지 않았습니다. 아래 시간을 보고 다시 예약해 주세요.",
+    en: "Not booked, because the time it takes is no longer the one you checked. Read the time below, then book again.",
+  },
   betaErrStepBooked: {
     ko: "예약된 스텝은 고칠 수 없습니다. 예약을 먼저 취소하세요.",
     en: "A booked step cannot be changed. Cancel the booking first.",

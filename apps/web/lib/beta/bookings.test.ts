@@ -1429,6 +1429,28 @@ describe("the command boundary", () => {
     expect(kinds(result.preflight!)).toEqual(["already_booked"]);
   });
 
+  it("books the minutes the page showed and no others, and still takes a page that says nothing", () => {
+    const { designer, subject, slotId } = scene();
+    const hold = mod.preflightBooking(designer, subject as never, slotId as never).hold;
+    if (hold?.kind !== "minutes") throw new Error("expected a window that rations minutes");
+    const shown = hold.reservation.reservedMinutes;
+    const press = (shownMinutes?: number | null) =>
+      mod.runBookingCommand(
+        designer,
+        mod.bookingCommandSchema.parse({ type: "book", subject, slotId, shownMinutes }),
+      );
+
+    for (const other of [shown - 1, null]) {
+      expect(() => press(other)).toThrow(expect.objectContaining({ code: "booking_changed" }));
+    }
+    expect(countOf("SELECT COUNT(*) AS n FROM bookings")).toBe(0);
+
+    const { booking } = press(shown);
+    expect(booking?.reservedMinutes).toBe(shown);
+    mod.cancelBooking(designer, booking!.id);
+    expect(press().booking?.reservedMinutes).toBe(shown);
+  });
+
   it("answers a cancel command by removing the row", () => {
     const { designer, subject, slotId } = scene();
     const booking = mod.bookSubject(designer, subject as never, slotId as never);

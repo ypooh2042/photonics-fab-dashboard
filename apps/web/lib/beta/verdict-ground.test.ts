@@ -19,11 +19,19 @@ describe("whether a verdict still stands", () => {
   });
 });
 
+const window = (remainingMinutes: number, durationMinutes: number) =>
+  ({ kind: "minutes", remainingMinutes, durationMinutes }) as const;
+
 describe("the facts of a slot", () => {
-  const slot = { when: "day 1", beamCurrentNa: 1, chipSquareMm: null, hasRequirements: false };
+  const slot = { when: "day 1", beamCurrentNa: 1, chipSquareMm: null, hasRequirements: false, rations: window(180, 180) };
 
   it("tell a slot at another current from the one judged", () => {
     expect(slotFacts({ ...slot, beamCurrentNa: 5 })).not.toBe(slotFacts(slot));
+  });
+
+  it("tell a slot cut shorter from the one judged, and not one somebody else booked into", () => {
+    expect(slotFacts({ ...slot, rations: window(30, 30) })).not.toBe(slotFacts(slot));
+    expect(slotFacts({ ...slot, rations: window(120, 180) })).toBe(slotFacts(slot));
   });
 
   it("are the same for the same slot, and are nothing for a slot that has left the list", () => {

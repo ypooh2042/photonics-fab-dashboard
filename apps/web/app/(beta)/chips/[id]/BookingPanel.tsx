@@ -59,6 +59,12 @@ import SlotPickerDialog, { type BookableSlotView } from "./SlotPickerDialog";
  * list lives in SlotPickerDialog.tsx now and this panel keeps one line of it.
  */
 
+/** The refusals of a booking that point at the check under them, which is asked for again so that there is one. */
+const REFUSED_BY_THE_VERDICT: ReadonlySet<DictKey> = new Set([
+  ACCOUNT_ERROR_KEYS.booking_refused,
+  ACCOUNT_ERROR_KEYS.booking_changed,
+]);
+
 /** What this panel is booking. The same shape the wire carries and the preflight echoes back. */
 export type SubjectView =
   | { readonly kind: "step"; readonly stepId: number }
@@ -249,9 +255,23 @@ export default function BookingPanel({
       // A refusal overrules the verdict that let it be asked. A request that
       // was lost says nothing about it, and the same press can be tried again.
       if (result.failure.key !== ACCOUNT_ERROR_KEYS.internal) setPreflight(null);
+      if (chosen !== null && REFUSED_BY_THE_VERDICT.has(result.failure.key)) await judgeAgain(chosen, wanted);
       return null;
     }
     return result.data;
+  }
+
+  /** What a refused booking is answered with: the refusal carries no figures, and the verdict that now holds says why. */
+  async function judgeAgain(slotId: number, wanted: () => boolean) {
+    const ground = groundRef.current(slotId);
+    const again = await postBeta<{ preflight: BookingPreflight | null }>("/api/beta/bookings", {
+      type: "preflight",
+      subject,
+      slotId,
+    });
+    if (!wanted() || !again.ok) return;
+    setJudgedAt(ground);
+    setPreflight(again.data.preflight);
   }
 
   /** Starts a question, and answers whether it is still the last one asked. */
@@ -288,7 +308,13 @@ export default function BookingPanel({
 
   async function book() {
     if (chosen === null) return;
-    const data = await sendSaved({ type: "book", subject, slotId: chosen }, asking(), judgedAt);
+    const hold = preflight?.hold ?? null;
+    const shownMinutes = hold?.kind === "minutes" ? hold.reservation.reservedMinutes : null;
+    const data = await sendSaved(
+      { type: "book", subject, slotId: chosen, shownMinutes },
+      asking(),
+      judgedAt,
+    );
     // The fresh verdict either way. A commit that lost a race leaves the
     // refusal on screen with the minutes that now hold rather than the ones the
     // designer read a moment ago.

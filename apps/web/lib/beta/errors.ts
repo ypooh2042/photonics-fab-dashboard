@@ -35,6 +35,8 @@ export type AccountErrorCode =
   // a bare sentence; the preflight answers 200 with the verdict instead, and
   // this code is what tells a page to go and read the verdict that now holds.
   | "booking_refused"
+  // The rules still pass and the minutes are not the ones the page showed.
+  | "booking_changed"
   | "step_booked"
   | "slot_edit_breaks_bookings"
   // Unit 10, the commission. Appended as one block for the same reason.
@@ -204,6 +206,7 @@ export const STATUS_FOR: Readonly<Record<AccountErrorCode, number>> = {
   catalog_image_unreadable: 400,
   catalog_image_too_large: 413,
   booking_refused: 409,
+  booking_changed: 409,
   step_booked: 409,
   slot_edit_breaks_bookings: 409,
   commission_indivisible: 409,
@@ -269,6 +272,7 @@ export const ACCOUNT_ERROR_KEYS: Readonly<Record<AccountErrorCode, DictKey>> = {
   catalog_image_unreadable: "betaErrCatalogImageUnreadable",
   catalog_image_too_large: "betaErrCatalogImageTooLarge",
   booking_refused: "betaErrBookingRefused",
+  booking_changed: "betaErrBookingChanged",
   step_booked: "betaErrStepBooked",
   slot_edit_breaks_bookings: "betaErrSlotEditBreaksBookings",
   commission_indivisible: "betaErrCommissionIndivisible",
