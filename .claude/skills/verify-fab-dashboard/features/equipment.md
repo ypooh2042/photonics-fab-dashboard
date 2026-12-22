@@ -317,7 +317,9 @@ its own group.
   substrate's layer, `막 모름` for none), `.equipment-etch-fit` lines
   `피팅 <r> nm/min[, 지연 <t0> s] (n=<k>) · 레시피 값 <v>` and
   `선택비 (<resist>) 피팅 <s> (n=<k>) · 레시피 값 <v>`, then a 13-column
-  `table.equipment-etch-table` inside `.step-desc-scroll`. 비고 reads
+  `table.equipment-etch-table` inside `.step-desc-scroll`. At 400px scroll
+  to the end in both themes. The date stays at the left, opaque over the
+  moving text. Columns 7–12 align right with tabular figures. 비고 reads
   `full etch`, `마스크 소진` or `계산 불가`; those rows stay out of the fit unless
   a person puts them in (u332, below).
 - **The graph (u329).** Between a group's fit lines and its table, wherever a

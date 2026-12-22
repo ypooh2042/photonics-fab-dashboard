@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "식각 실측 표를 옆으로 밀어도 날짜가 보이고, 수치가 오른쪽으로 정렬됩니다.",
+        en: "Etch measurements keep the date visible as you scroll sideways and align numeric values to the right.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "사용 불가 장비의 직접 사용 표시는 평상시 기준임을 밝히고, 상세 화면에 사유를 따로 표시합니다.",
         en: "Unavailable machines now show their usual access mode and give the reason for the outage on its own line.",
       },

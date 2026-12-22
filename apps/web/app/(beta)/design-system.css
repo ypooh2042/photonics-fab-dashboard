@@ -10387,6 +10387,33 @@
   font: var(--type-caption-strong);
 }
 
+/* Collapsed borders scroll with the table, exposing a strip of the moving
+   text at the sticky edge. Give each grid line to exactly one cell. */
+.beta-root .equipment-etch-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.beta-root .equipment-etch-table :is(th, td):not(:first-child) {
+  border-inline-start: 0;
+}
+
+.beta-root .equipment-etch-table td {
+  border-block-start: 0;
+}
+
+.beta-root .equipment-etch-table :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--color-canvas);
+}
+
+/* Duration, both step heights, both rates and selectivity. */
+.beta-root .equipment-etch-table :is(th, td):nth-child(n + 7):nth-child(-n + 12) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A step's 메모 under its facts, on a machine's 사용 이력 and in a flow's
    readout: wraps at spaces and keeps the writer's line breaks, and is never
    clipped, because the end of a note is as often the point as its start. */
