@@ -10140,6 +10140,10 @@
   gap: var(--space-xxs) var(--space-sm);
 }
 
+.beta-root .equipment-status > .equipment-card-reason {
+  flex-basis: 100%;
+}
+
 .beta-root .equipment-section {
   display: grid;
   gap: var(--space-xs);

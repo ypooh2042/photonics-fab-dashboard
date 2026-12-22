@@ -40,7 +40,7 @@ import EquipmentUsage from "./EquipmentUsage";
  * 제한 없음 on a film, then the card's own facts, 증착 가능 금속 or 식각 가능 물질
  * where the 공정 has one and 대응 가능 사이즈 and 대응 가능 기판 on every machine,
  * 지정 안 함 where nobody said, and 증착 방식 on a metal deposition machine.
- * 직접사용 가능 rides beside the status badge. 사용법 PDF is the line under the
+ * The usual access mode rides beside the status badge. 사용법 PDF is the line under the
  * status, high enough to be on the first screen, and is left out for a reader
  * where the machine has none. An etch machine adds its 식각
  * 실측 above the 사용 이력: every measured etch run on it and the lab's fit,
@@ -118,13 +118,6 @@ export default async function BetaEquipmentDetailPage({ params }: { params: Prom
           <dt>{t("betaEquipmentStatus")}</dt>
           <dd className="equipment-status">
             <EquipmentStatusBadge status={status} directUse={machine.directUse} t={t} />
-            {status.kind === "unavailable" ? (
-              <span>
-                {factRun([status.reason, displayNameFor(status.changed.by, lang)])}
-                {FACT_SEPARATOR}
-                <span className="equipment-when">{formatLabTime(status.changed.at)}</span>
-              </span>
-            ) : null}
             {editor ? (
               <EquipmentStatusButton
                 id={machine.id}
@@ -132,6 +125,16 @@ export default async function BetaEquipmentDetailPage({ params }: { params: Prom
                 current={status.kind}
                 reason={status.kind === "unavailable" ? status.reason : ""}
               />
+            ) : null}
+            {status.kind === "unavailable" ? (
+              <>
+                <span className="equipment-card-reason">{status.reason}</span>
+                <span className="meta">
+                  {displayNameFor(status.changed.by, lang)}
+                  {FACT_SEPARATOR}
+                  <span className="equipment-when">{formatLabTime(status.changed.at)}</span>
+                </span>
+              </>
             ) : null}
           </dd>
           {machine.manual === null && !editor ? null : (

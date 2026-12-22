@@ -51,6 +51,19 @@ function ticked(document: Document, prefix: string): readonly string[] {
 }
 
 describe("the state badges", () => {
+  it("distinguishes normal direct use from current availability", () => {
+    const status = {
+      kind: "unavailable",
+      reason: "점검",
+      changed: { by: { displayName: "담당자", displayNameEn: null }, at: "2020-01-01 00:00:00" },
+    } as const;
+    const badges = (directUse: boolean) =>
+      [...documentOf(<EquipmentStatusBadge status={status} directUse={directUse} t={t} />).querySelectorAll(".state-badge")]
+        .map((badge) => badge.textContent);
+    expect(badges(true)).toEqual(["사용 불가", "평상시 직접 사용"]);
+    expect(badges(false)).toEqual(["사용 불가"]);
+  });
+
   it("add 직접사용 가능 beside 사용 가능 on a machine run directly, and nothing on one that is not", () => {
     const available = { kind: "available", changed: null } as const;
     const badges = (directUse: boolean) =>

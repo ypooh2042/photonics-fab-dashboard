@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "사용 불가 장비의 직접 사용 표시는 평상시 기준임을 밝히고, 상세 화면에 사유를 따로 표시합니다.",
+        en: "Unavailable machines now show their usual access mode and give the reason for the outage on its own line.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "정기 run 일정에서 배치 안내를 버튼 바로 아래에 두고 일정마다 구분선을 넣었습니다.",
         en: "The placement hint now sits under its button, with a divider before each recurring run.",
       },

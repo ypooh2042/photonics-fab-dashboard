@@ -92,7 +92,7 @@ offers a control only when the route would accept it.
   사용 불가 badge in the danger tone with its reason under it, `overflow` equal.
 - A detail at 1440 light and dark and at 400: the photo beside the facts at
   1440 and above them at 400, the 스펙 table, 정보 with its line breaks, and
-  사용 불가 with reason, changer and time on one run. At 400 the time wraps whole
+  사용 불가 with its reason on a separate line above the changer and time. At 400 the time wraps whole
   (`.equipment-when`).
 - The add and edit dialog: a spec row is one line at 1440 in the 42rem dialog.
 - The status dialog in both themes.
@@ -271,8 +271,8 @@ exactly as stored, and drops every etch machine's film links.
 
 - **The badges.** Beside the status, on the list and in `dd.equipment-status`:
   `span.state-badge[data-tone="ok"]` 사용 가능 or `[data-tone="danger"]` 사용
-  불가, then `[data-tone="primary"]` 직접사용 가능 on a direct-use machine and
-  nothing on one that is not. Every `.state-badge` washes its own ink in at 10%
+  불가, then `[data-tone="primary"]` 직접사용 가능 (평상시 직접 사용 while unavailable)
+  on a direct-use machine and nothing on one that is not. Every `.state-badge` washes its own ink in at 10%
   (`color-mix` over `currentColor`), the flow head's 완료 included.
 - **The dialog.** `directUse` (checkbox, `"true"`/`"false"`),
   `sampleSize:<size>` and `substrate:<kind>` checkboxes, and on an etch

@@ -4436,6 +4436,7 @@ export const dictionary = {
   betaSlotsDeferPickAll: { ko: "전체 선택", en: "Select all" },
 
   // Unit 322: what a machine takes and who may run it, and where to look one up.
+  betaEquipmentUsualDirectUse: { ko: "평상시 직접 사용", en: "Normally self-service" },
   betaEquipmentDirectUse: { ko: "직접사용 가능", en: "Direct use" },
   betaEquipmentSampleSize: { ko: "대응 가능 사이즈", en: "Sample sizes" },
   betaEquipmentSizePiece: { ko: "조각시편", en: "Pieces" },
