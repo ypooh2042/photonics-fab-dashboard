@@ -1693,6 +1693,9 @@ export const dictionary = {
   },
 
   betaFlowRailHeading: { ko: "공정 순서", en: "The flow" },
+  // The same button of the narrow page, on the pane where the one above would
+  // lead to the list already on screen.
+  betaFlowOpenSelected: { ko: "선택한 스텝 열기", en: "Open the selected step" },
   // `betaFlowEmpty` STOOD HERE AND IS GONE WITH BOTH OF ITS CALLERS. D26: the
   // rail printed `아직 스텝이 없습니다.` and the detail pane printed it again on
   // the same screen. Deleting one and keeping the other was never the question;

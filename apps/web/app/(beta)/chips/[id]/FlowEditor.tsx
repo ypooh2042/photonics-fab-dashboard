@@ -796,6 +796,39 @@ export default function FlowEditor({
    */
   const shownPane = steps.length === 0 ? "rail" : pane;
 
+  /**
+   * Where focus goes when the pane or the open step changes under it.
+   *
+   * On the narrow page a press on a rail row hides that row, and a press inside
+   * the detail pane that opens another step takes its own button away. Either
+   * way focus fell to the document and the next Tab started at the top bar. It
+   * lands on the open step's title, or on its row when the list is what came
+   * up. A control still on screen keeps it, which is every row press on the
+   * wide page, where both panes stand.
+   *
+   * The pager's press moves it although the pager stays: it is the one press
+   * whose whole answer is the pane above it.
+   */
+  const selectedStepId = selected?.id ?? null;
+  const shownRef = useRef({ pane: shownPane, stepId: selectedStepId });
+  const turnedRef = useRef(false);
+  useEffect(() => {
+    const before = shownRef.current;
+    shownRef.current = { pane: shownPane, stepId: selectedStepId };
+    if (before.pane === shownPane && before.stepId === selectedStepId) return;
+    const turned = turnedRef.current;
+    turnedRef.current = false;
+    const held = document.activeElement;
+    const stillThere =
+      held !== null && held !== document.body && held.getClientRects().length > 0;
+    if (stillThere && !turned) return;
+    shellRef.current
+      ?.querySelector<HTMLElement>(
+        shownPane === "rail" ? '.step-pick[aria-current="true"]' : ".step-title > h1",
+      )
+      ?.focus();
+  }, [shownPane, selectedStepId]);
+
   const blocks = blocksOf(steps);
   const bookedCommissions = new Map(commissions.map((held) => [held.id, held.booking]));
 
@@ -2034,18 +2067,27 @@ export default function FlowEditor({
         </div>
       </div>
 
-      <div className="flow-pager">
-        <button
-          type="button"
-          className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
-          onClick={() => setPane("rail")}
-        >
-          {t("betaFlowRailHeading")}
-        </button>
-        <span className="step-sum">
-          {selected ? `${t("betaFlowStepWord")} ${selected.position} / ${steps.length}` : ""}
-        </span>
-      </div>
+      {/* THE OTHER PANE, WHICHEVER ONE THAT IS. It said 공정 순서 on both, so on
+          the list, where the page opens, a press changed nothing. With no step
+          open there is no other pane to go to and the bar is not drawn. */}
+      {shownPane === "rail" && selected === null ? null : (
+        <div className="flow-pager">
+          <button
+            type="button"
+            className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+            onClick={() => {
+              turnedRef.current = true;
+              if (shownPane === "rail" && selected !== null) pick(selected);
+              else setPane("rail");
+            }}
+          >
+            {t(shownPane === "rail" ? "betaFlowOpenSelected" : "betaFlowRailHeading")}
+          </button>
+          <span className="step-sum">
+            {selected ? `${t("betaFlowStepWord")} ${selected.position} / ${steps.length}` : ""}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

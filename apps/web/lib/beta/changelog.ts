@@ -168,6 +168,12 @@ export const RELEASES: readonly Release[] = [
         en: "In My process, select a flow name to edit it.",
       },
       {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "휴대폰의 공정 편집: 스텝 목록에서 눌러도 아무 일이 없던 아래쪽 버튼이 이제 선택한 스텝을 엽니다.",
+        en: "Flow editor on a phone: the bottom button, which did nothing on the step list, now opens the selected step.",
+      },
+      {
         kind: "added",
         date: "2026-12-23",
         ko: "슬롯에 예약: 기판 두께나 레이아웃, 도즈가 없어 예약이 막히면 고칠 곳으로 바로 가는 버튼이 나옵니다. 칩 준비 스텝이 없으면 그 자리에서 추가할 수 있습니다.",

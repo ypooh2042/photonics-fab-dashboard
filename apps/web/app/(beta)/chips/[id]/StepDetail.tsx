@@ -1128,7 +1128,11 @@ export default function StepDetail({
           ])}
         </span>
         <div className="step-title">
-          <h1 className="display-md">{t(spec.label)}</h1>
+          {/* Focusable by the editor and not by Tab: where a reader lands when
+              the control they pressed went away with the pane it was on. */}
+          <h1 className="display-md" tabIndex={-1}>
+            {t(spec.label)}
+          </h1>
         </div>
         {/* 각 공정별로 편집 step이 있잖아? 거기서 각 공정 설명 페이지로 가는 링크만
             걸어주면 될 것 같아. 여기 눌러서 내용 읽어보고 뒤로가기 하면 편집하던
