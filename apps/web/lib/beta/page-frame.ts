@@ -153,6 +153,10 @@ export const HOME_TRAY: readonly NavEntry[] = NAV.filter((entry) => TRAY_HREFS.i
  * if one is ever added above it.
  */
 export function currentEntry(pathname: string): NavEntry | null {
+  // JobMaker is reached from a chip, but lives outside the /chips segment.
+  if (pathname === "/loadings" || pathname.startsWith("/loadings/")) {
+    return NAV.find((entry) => entry.href === "/chips") ?? null;
+  }
   const matches = NAV.filter((entry) => pathname === entry.href || pathname.startsWith(`${entry.href}/`));
   return matches.reduce<NavEntry | null>(
     (best, entry) => (best === null || entry.href.length > best.href.length ? entry : best),

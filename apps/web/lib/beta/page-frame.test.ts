@@ -109,6 +109,12 @@ describe("the bar's destinations", () => {
     expect(visibleNav(true)).toEqual(NAV);
   });
 
+  it("keeps the flow menu active in JobMaker only on its route segment", () => {
+    expect(currentEntry("/loadings")?.href).toBe("/chips");
+    expect(currentEntry("/loadings/1")?.href).toBe("/chips");
+    expect(currentEntry("/loadings-other")).toBeNull();
+  });
+
   it("marks the entry a reader is on", () => {
     for (const entry of NAV) expect(currentEntry(entry.href), entry.href).toBe(entry);
   });

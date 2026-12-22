@@ -3179,6 +3179,7 @@
 }
 
 .beta-root .icon-btn {
+  position: relative;
   display: grid;
   place-items: center;
   width: 20px;
@@ -3190,6 +3191,14 @@
   font: var(--type-micro-legal);
   line-height: 1;
   cursor: pointer;
+}
+
+/* The positioning box is the 18px inside the border. Four extra pixels
+   beyond each edge reach the midpoint of the 8px gap between icons. */
+.beta-root .icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 
 .beta-root .icon-btn:not(.action-danger):hover:not(:disabled):not([aria-disabled="true"]) {
@@ -5076,6 +5085,20 @@
   cursor: pointer;
 }
 
+/* In a dark color scheme the browser fills even an empty checkbox.
+   Draw only the empty well and leave the checkmark and mixed state native. */
+@media (forced-colors: none) {
+  .beta-root input[type="checkbox"]:not(:checked):not(:indeterminate) {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 13px;
+    block-size: 13px;
+    border: 1px solid var(--color-control-border);
+    border-radius: 2px;
+    background-color: var(--color-canvas);
+  }
+}
+
 /* D107, AND IT IS THE ONE FINDING HERE THAT IS NOT A MATTER OF TASTE. The
    native control was left to the user agent, and a user agent draws two
    different radios for the two `color-scheme` halves of this surface. Measured
@@ -5124,8 +5147,7 @@
    collapse and the chosen answer and the unchosen one render as the same empty
    circle; `.mode-choice[data-chosen="true"]`'s border is forced with them. A
    user agent's own radio is the one thing that still draws its state there, so
-   it is handed back. This is the only `appearance: none` on the surface,
-   measured, so this rule is the whole of the mitigation. */
+   it is handed back. The checkbox rule above also leaves forced colors native. */
 @media (forced-colors: active) {
   .beta-root .mode-choice > input {
     appearance: auto;

@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-23",
     lines: [
       // Controls
+      {
+        kind: "changed",
+        date: "2026-12-23",
+        ko: "작은 아이콘 버튼의 누르는 영역을 넓히고 어두운 화면에서 빈 체크박스가 더 잘 보이게 했습니다.",
+        en: "Small icon buttons are easier to press, and empty checkboxes are clearer in dark mode.",
+      },
       // Missing pages
       {
         kind: "added",

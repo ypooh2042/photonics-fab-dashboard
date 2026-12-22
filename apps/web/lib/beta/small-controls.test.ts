@@ -1,0 +1,16 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { declaration, rulesOf } from "./testing/css-rules";
+
+const rules = rulesOf(readFileSync(new URL("../../app/(beta)/design-system.css", import.meta.url), "utf8"));
+
+it("extends the icon target beyond its visible border", () => {
+  const target = rules.find((rule) => rule.selector === ".beta-root .icon-btn::after");
+  expect(target && declaration(target, "inset")).toBe("-5px");
+});
+
+it("keeps the native check and forced-colors controls", () => {
+  const empty = rules.find((rule) => rule.selector.includes('input[type="checkbox"]:not(:checked)'));
+  expect(empty?.atRules).toContain("@media (forced-colors: none)");
+  expect(empty && declaration(empty, "background-color")).toBe("var(--color-canvas)");
+});
