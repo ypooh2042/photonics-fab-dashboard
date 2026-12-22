@@ -30,6 +30,10 @@ export const dictionary = {
   // login page
   loginSharedPassword: { ko: "연구실 공용 비밀번호", en: "Shared lab password" },
   loginError: { ko: "비밀번호가 올바르지 않습니다.", en: "Incorrect password." },
+  loginUnreachable: {
+    ko: "서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    en: "Could not reach the server. Try again shortly.",
+  },
   loginChecking: { ko: "확인 중...", en: "Checking..." },
   loginContinue: { ko: "계속", en: "Continue" },
 

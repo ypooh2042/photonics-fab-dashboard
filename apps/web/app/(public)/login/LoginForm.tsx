@@ -4,27 +4,46 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import LanguageToggle from "@/components/LanguageToggle";
+import type { DictKey } from "@/lib/i18n";
 import { localPath } from "@/lib/local-path";
+
+/**
+ * What a refused login says. Only 401 is about the password. 502 to 504 are the
+ * proxy in front of the site answering while the site restarts, which a reader
+ * waits out like a dropped connection.
+ */
+function refusalKey(status: number): DictKey {
+  if (status === 401) return "loginError";
+  return status >= 502 && status <= 504 ? "loginUnreachable" : "betaErrInternal";
+}
 
 export default function LoginForm() {
   const searchParams = useSearchParams();
   const [password, setPassword] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<DictKey | null>(null);
   const [loading, setLoading] = useState(false);
   const { t } = useLanguage();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setFailed(false);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-    setLoading(false);
+    setFailure(null);
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+    } catch {
+      // `fetch` throws only when no answer came back at all.
+      setFailure("loginUnreachable");
+      return;
+    } finally {
+      setLoading(false);
+    }
     if (!res.ok) {
-      setFailed(true);
+      setFailure(refusalKey(res.status));
       return;
     }
     // Hard navigation, not router.push()+router.refresh(): if the target route
@@ -51,7 +70,7 @@ export default function LoginForm() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      {failed && <p className="notice notice-error" role="alert">{t("loginError")}</p>}
+      {failure && <p className="notice notice-error" role="alert">{t(failure)}</p>}
       <button className="button-primary" type="submit" disabled={loading || !password}>
         {loading ? t("loginChecking") : t("loginContinue")}
       </button>
