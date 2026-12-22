@@ -42,7 +42,8 @@ import CompletionFillFields, { completionStepSays, storable } from "./Completion
  *
  * IT SENDS THE CLOSING ITSELF, which it did not while there was nothing here to
  * lose. A refused write has to be read beside the figures that were typed, so
- * the popup stays up with them until the server has taken them.
+ * the popup stays up with them until the server has taken them. Nothing closes
+ * it in between, because by then the answer is no longer 나중에 하기.
  */
 export default function FlowCompletionDialog({
   open,
@@ -63,6 +64,8 @@ export default function FlowCompletionDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
+  // Held here and not in the body, because Escape is the element's own way out.
+  const [sending, setSending] = useState(false);
 
   // Every way out goes through the element's own `close`, so Escape and
   // 나중에 하기 and 공정 최종 완료 are one transition rather than three.
@@ -74,7 +77,21 @@ export default function FlowCompletionDialog({
   }, [open]);
 
   return (
-    <dialog ref={dialog} className="slot-pick-dialog" aria-labelledby={headingId} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="slot-pick-dialog"
+      aria-labelledby={headingId}
+      onClose={onClose}
+      onKeyDown={(event) => {
+        // The key as well as the request below. Chromium closes the dialog on the
+        // third Escape in a row however often `cancel` is refused, and never
+        // on a refused key.
+        if (sending && event.key === "Escape") event.preventDefault();
+      }}
+      onCancel={(event) => {
+        if (sending) event.preventDefault();
+      }}
+    >
       {open ? (
         <CompletionBody
           headingId={headingId}
@@ -82,6 +99,8 @@ export default function FlowCompletionDialog({
           subject={subject}
           review={review}
           onFilled={onFilled}
+          busy={sending}
+          onBusy={setSending}
           onDone={() => dialog.current?.close()}
         />
       ) : null}
@@ -99,6 +118,8 @@ function CompletionBody({
   subject,
   review,
   onFilled,
+  busy,
+  onBusy,
   onDone,
 }: {
   readonly headingId: string;
@@ -106,13 +127,15 @@ function CompletionBody({
   readonly subject: string;
   readonly review: CompletionReview;
   readonly onFilled?: (fills: readonly CompletionFill[]) => void;
+  /** Whether the closing is on its way, which is when neither answer can be changed. */
+  readonly busy: boolean;
+  readonly onBusy: (busy: boolean) => void;
   readonly onDone: () => void;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [owedRead, setOwedRead] = useState(false);
   const [drafts, setDrafts] = useState<Readonly<Record<number, FillDraft>>>({});
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -132,7 +155,7 @@ function CompletionBody({
       setFailure({ key: "betaErrInvalidInput" });
       return;
     }
-    setBusy(true);
+    onBusy(true);
     setFailure(null);
     const fills = fillsToSend(review.fills, drafts);
     const result = await postBeta<{ chip: { id: number } }>("/api/beta/flows", {
@@ -141,7 +164,7 @@ function CompletionBody({
       completed: true,
       fills,
     });
-    setBusy(false);
+    onBusy(false);
     if (!result.ok) {
       setFailure(result.failure);
       return;
@@ -206,9 +229,14 @@ function CompletionBody({
             ? measures ? "betaChipsToMeasures" : "betaChipsToNext"
             : busy ? "betaChipsCompleting" : "betaChipsComplete")}
         </button>
+        {/* Off while the closing is on its way: 나중에 하기 pressed then shut the
+            popup over a flow that closed anyway, and took a refusal and the
+            typed figures with it. `disabled`, because the press that sends
+            leaves the focus on the button beside this one. */}
         <button
           type="button"
           className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+          disabled={busy}
           onClick={onDone}
         >
           {t("betaChipsCompleteNotNow")}
