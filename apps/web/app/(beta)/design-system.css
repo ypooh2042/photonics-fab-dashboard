@@ -4873,9 +4873,16 @@
 
 /* The booking panel takes .flow-card, which is the pane's existing faint panel,
    and adds only the leading rule that ties it to the band in the rail. The two
-   are the same fact in two places, so they carry the same mark. */
+   are the same fact in two places, so they carry the same mark: the rail bands
+   a booked step and leaves an unbooked one bare, so the ok colour is for a
+   booking that stands. A CVD step nobody had booked wore it until 2026-12-23
+   and read as reserved. */
 .beta-root .book-card {
-  border-inline-start: 2px solid var(--color-status-ok);
+  border-inline-start: 2px solid var(--color-hairline);
+}
+
+.beta-root .book-card[data-booked="true"] {
+  border-inline-start-color: var(--color-status-ok);
 }
 
 /* The panel carries the same mark as the band in the rail, so the two halves of

@@ -37,6 +37,8 @@ Preconditions:
 
   **THE SLOT IS A DIALOG AND THIS LINE USED TO FILL A FIELD.** It read `'{"bookSlot":"1"}'`, which was the inline combobox the picker replaced, and the call now dies in `locator.evaluate: Timeout 30000ms exceeded ... waiting for locator('[name="bookSlot"]')` after 30 s, which reads like the panel having broken. The run is three presses instead: open the dialog, press the window's own row, press 확인. A row's accessible name is its facts spelt whole, `2026-12-11 · 담당자 없음` on the scene's roomy window.
 
+  **ONCE A SLOT IS CHOSEN THE BUTTON IS `슬롯 다시 고르기`,** so a second pick on the same page load presses that name. The card says `고른 슬롯은 아직 예약되지 않았습니다.` until the booking lands, and only a booked card carries `data-booked="true"` and the green line.
+
   **AND IT HAS TO BE A COMMISSION.** Measured, `slotIntake("ebeam_litho")` is `commission`, and `BookingPanel` offers a loose exposure no e-beam window at all, so a self-run chip's panel reads `이 공정을 돌리는 열린 슬롯이 없습니다.` and there is no 슬롯 고르기 to press. `booking-scene.sh`'s chips add a bare `add_step`, so none of chips 1 to 7 can reach this verdict; use `add_commission` as `commission-scene.sh` does.
 
   **AT 860px AND UNDER THE PRESS RUN NEEDS THE RAIL STEP FIRST.** `design-system.css` shows one pane there and `.flow-detail` is `display: none` until a step is picked, so every control of the panel is out of the accessibility tree and all three presses report `no button or link answers to …`. Press the step in the rail, then the three above.

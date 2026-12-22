@@ -222,7 +222,7 @@ export default function BookingPanel({
       lang,
     );
     return (
-      <div className="flow-card book-card">
+      <div className="flow-card book-card" data-booked="true">
         {/* The head holds the heading alone. `.flow-card-head` spreads its
             children with space-between, so a fact beside the heading lands at
             the opposite edge of a card as wide as the form: measured at about
@@ -354,8 +354,17 @@ export default function BookingPanel({
 
           It is derived from `booking === null` on every load, so it comes back
           by itself when a booking is cancelled and it survives a reload. There
-          is no toast and nothing to dismiss. */}
-      {isCommission ? <p className="notice notice-warn">{t("betaBookUnslottedWarning")}</p> : null}
+          is no toast and nothing to dismiss.
+
+          CHOOSING A WINDOW CHANGES THE SENTENCE AND NOT THE COLOUR. The box
+          used to go on saying no slot was named, directly over the line naming
+          one. Nothing is promised until the booking lands, so it stays a
+          warning and says that instead. */}
+      {isCommission ? (
+        <p className="notice notice-warn">
+          {t(chosenLabel === null ? "betaBookUnslottedWarning" : "betaBookChosenNotBooked")}
+        </p>
+      ) : null}
       <p className="step-sum">{t(isCommission ? "betaBookCommissionIntro" : "betaBookIntro")}</p>
 
       {/* ON THE SCREEN WHERE A WINDOW IS CHOSEN, which is the one place a
@@ -387,9 +396,13 @@ export default function BookingPanel({
         </p>
       ) : (
         <>
-          {chosenLabel === null ? (
-            <p className="step-sum">{t("betaBookNoSlotChosenYet")}</p>
-          ) : (
+          {/* A commission holding a choice has read this in its box above. */}
+          {chosenLabel !== null && isCommission ? null : (
+            <p className="step-sum">
+              {t(chosenLabel === null ? "betaBookNoSlotChosenYet" : "betaBookChosenNotBooked")}
+            </p>
+          )}
+          {chosenLabel === null ? null : (
             <dl className="slot-facts slot-chosen-facts">
               <dt>{t("betaBookSlotChosen")}</dt>
               {/* The row's own words, whole. This line used to spell its own
@@ -416,7 +429,7 @@ export default function BookingPanel({
                 setPicking(true);
               }}
             >
-              {t("betaBookPickOpen")}
+              {t(chosenLabel === null ? "betaBookPickOpen" : "betaBookPickAgain")}
             </button>
           </div>
           <SlotPickerDialog

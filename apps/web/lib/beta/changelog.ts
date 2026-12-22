@@ -170,6 +170,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-23",
+        ko: "공정 편집: 예약 카드의 초록 줄은 이제 예약된 스텝에만 붙습니다. 슬롯을 고르고 아직 예약하지 않았으면 카드가 그렇게 말합니다.",
+        en: "Flow editor: the green line on the booking card now marks booked steps only. When a slot is picked but not booked yet, the card says so.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-23",
         ko: "공정 편집: 왼쪽 스텝 목록의 숫자에 단위가 붙고, 무엇의 답인지 알 수 없던 예·아니오는 빠졌습니다. 줄이 길어 잘리면 마우스를 올려 전체를 볼 수 있습니다.",
         en: "Flow editor: the figures in the step list on the left now carry their units, and a yes or no with no question beside it is gone. Point at a line that is cut off to read all of it.",
       },

@@ -2518,6 +2518,14 @@ export const dictionary = {
     en: "No open slot runs this kind of step. The plan stands whether you book it or not.",
   },
   betaBookPickOpen: { ko: "슬롯 고르기", en: "Pick a slot" },
+  // The two halves of a choice that is not a booking yet. The first takes the
+  // place of `betaBookUnslottedWarning`, which said no slot was named directly
+  // over the line naming the chosen one.
+  betaBookChosenNotBooked: {
+    ko: "고른 슬롯은 아직 예약되지 않았습니다.",
+    en: "The slot you picked is not booked yet.",
+  },
+  betaBookPickAgain: { ko: "슬롯 다시 고르기", en: "Pick another slot" },
   betaBookSlotChosen: { ko: "고른 슬롯", en: "Chosen" },
   betaBookSlotHasRequirements: { ko: "레이아웃 조건 있음", en: "Has layout requirements" },
 
