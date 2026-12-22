@@ -8,7 +8,7 @@ export default async function NotFound() {
   const theme = themeChoice((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="beta-root" data-theme={theme}>
-      <main>
+      <main className="public-entry">
         <MissingPage />
       </main>
     </div>

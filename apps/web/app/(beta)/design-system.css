@@ -889,6 +889,22 @@
   }
 }
 
+/* The shared password and outer 404 have no navigation to sit under.
+   A minimum leaves room for the whole form when the keyboard is open. */
+.beta-root .public-entry {
+  display: grid;
+  min-block-size: 100dvh;
+  align-content: center;
+}
+
+.beta-root .public-entry > .product-tile-light {
+  justify-items: center;
+}
+
+.beta-root .public-entry .form-stack {
+  inline-size: 100%;
+}
+
 /* Addition, not from the doc: it documents no form control, no primary button
    and no record row, and the account pages need all three. Every value here is
    an existing token, so these read in the same register as the tiles above and

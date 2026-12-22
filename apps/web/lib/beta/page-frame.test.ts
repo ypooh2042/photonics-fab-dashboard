@@ -147,3 +147,15 @@ it("keeps room below the first tile while shortening the gap under navigation", 
   expect(STYLESHEET).toMatch(/main > :first-child\s*\{\s*padding-block: var\(--space-xl\) var\(--space-xxl\)/);
   expect(STYLESHEET).toMatch(/main > :first-child\s*\{\s*padding-block: var\(--space-lg\) var\(--space-xxl\)/);
 });
+
+it("centers pages without navigation and lets short viewports scroll", () => {
+  const app = path.resolve(import.meta.dirname, "../../app");
+  for (const page of ["(public)/login/page.tsx", "not-found.tsx"]) {
+    expect(readFileSync(path.join(app, page), "utf8")).toContain('<main className="public-entry">');
+  }
+  expect(readFileSync(path.join(app, "(beta)/layout.tsx"), "utf8")).not.toContain("public-entry");
+  const entry = STYLESHEET.match(/\.beta-root \.public-entry\s*\{([^}]+)\}/)?.[1];
+  expect(entry).toContain("min-block-size: 100dvh");
+  expect(entry).toContain("align-content: center");
+  expect(STYLESHEET).toMatch(/\.public-entry > \.product-tile-light\s*\{\s*justify-items: center/);
+});

@@ -10,7 +10,7 @@ export default async function LoginPage() {
 
   return (
     <div className="beta-root" data-theme={theme}>
-      <main>
+      <main className="public-entry">
         <section className={`product-tile-light ${frameClass("prose")}`}>
           <Suspense>
             <LoginForm />
