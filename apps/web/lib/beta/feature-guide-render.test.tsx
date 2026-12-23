@@ -38,6 +38,8 @@ beforeEach(async () => {
     this.removeAttribute("open");
     this.dispatchEvent(new view.Event("close"));
   };
+  // jsdom does not say how a page was reached, and the note of a Job just made asks.
+  Object.assign(view.performance, { getEntriesByType: () => [{ type: "navigate" }] });
   vi.stubGlobal("window", view);
   vi.stubGlobal("document", view.document);
   vi.stubGlobal("HTMLElement", view.HTMLElement);

@@ -18,12 +18,19 @@ let dom: JSDOM;
 beforeEach(() => {
   dom = new JSDOM("", { url: "http://lab.example/" });
   vi.stubGlobal("window", dom.window);
+  arrivedBy("navigate");
 });
 
 afterEach(() => {
   dom.window.close();
   vi.unstubAllGlobals();
 });
+
+/** Makes this document one the browser began `agoMs` ago in this way. jsdom knows neither. */
+function arrivedBy(type: NavigationTimingType, agoMs = 0) {
+  const performance = { now: () => agoMs, getEntriesByType: () => [{ type }] };
+  Object.defineProperty(dom.window, "performance", { configurable: true, value: performance });
+}
 
 describe("which guides an account has read in this browser", () => {
   it("offers a guide until it is read, and not after", () => {
@@ -78,9 +85,34 @@ describe("the Batch 추천 Job 생성 has just made", () => {
     expect(takeSuggestedBatch()).toBeNull();
   });
 
+  it("waits for a page that is slow to arrive, and not for a later one", () => {
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    try {
+      noteSuggestedBatch(41);
+      vi.advanceTimersByTime(90_000);
+      arrivedBy("navigate", 89_990); // Left at once, a minute and a half on the way.
+      expect(takeSuggestedBatch()).toBe(41);
+      noteSuggestedBatch(41);
+      vi.advanceTimersByTime(90_000);
+      arrivedBy("navigate", 300); // Opened a minute and a half later.
+      expect(takeSuggestedBatch()).toBeNull();
+      expect(dom.window.sessionStorage).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is thrown away by a reload", () => {
+    noteSuggestedBatch(41);
+    arrivedBy("reload");
+    expect(takeSuggestedBatch()).toBeNull();
+    arrivedBy("navigate");
+    expect(takeSuggestedBatch()).toBeNull();
+  });
+
   it("is nobody's when nothing was made or the note is not an id", () => {
     expect(takeSuggestedBatch()).toBeNull();
-    for (const broken of ["", "abc", "-1", "1.5"]) {
+    for (const broken of ["", "abc", "41", `-1@${Date.now()}`, `1.5@${Date.now()}`, "41@soon"]) {
       dom.window.sessionStorage.setItem("fab-suggested-batch", broken);
       expect(takeSuggestedBatch()).toBeNull();
     }

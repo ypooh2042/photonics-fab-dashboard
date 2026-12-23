@@ -76,6 +76,8 @@ beforeEach(() => {
     this.removeAttribute("open");
     this.dispatchEvent(new view.Event("close"));
   };
+  // jsdom does not say how a page was reached, and the note asks.
+  Object.assign(view.performance, { getEntriesByType: () => [{ type: "navigate" }] });
   // jsdom's own location cannot be replaced and refuses to navigate.
   const location = { assign: (href: string) => trail.push(`go ${href}`) };
   vi.stubGlobal(

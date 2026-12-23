@@ -57,12 +57,21 @@ export function markGuideRead(readerId: number, feature: GuideFeature): void {
  * OpenJobMakerButton leaves by a whole navigation, so no state survives it, and
  * the URL cannot say it: a reload and a Back would say it again. A note that is
  * taken when it is read says it once.
+ *
+ * IT IS FOR THE PAGE THAT PRESS OPENED, and a press that ended at the sign-in
+ * page leaves it untaken. So it carries when it was written, and only a page the
+ * browser set out for within `LEAVING_MS` of that takes it. The count stops when
+ * the browser sets out and not when the page is ready, so a slow line has as
+ * long as it needs. Setting out is the statement after the note, and two seconds
+ * is room for a busy PC. A reload is turned away by name, being the one page
+ * that can follow that quickly.
  */
 const SUGGESTED_BATCH_KEY = "fab-suggested-batch";
+const LEAVING_MS = 2_000;
 
 export function noteSuggestedBatch(batchId: number): void {
   try {
-    window.sessionStorage.setItem(SUGGESTED_BATCH_KEY, String(batchId));
+    window.sessionStorage.setItem(SUGGESTED_BATCH_KEY, `${batchId}@${Date.now()}`);
   } catch {
     // The builder then explains making a Job rather than reading this one.
   }
@@ -72,7 +81,15 @@ export function takeSuggestedBatch(): number | null {
   try {
     const noted = window.sessionStorage.getItem(SUGGESTED_BATCH_KEY);
     window.sessionStorage.removeItem(SUGGESTED_BATCH_KEY);
-    const batchId = Number(noted);
+    if (noted === null) return null;
+    const [batchId, notedAt] = noted.split("@").map(Number);
+    const { performance } = window;
+    const [arrival] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (arrival?.type === "reload") return null;
+    // Either way round, because the two clocks are rounded apart. Not
+    // `timeOrigin`, which does not follow a wall clock that is set.
+    const setOut = Date.now() - performance.now();
+    if (!(Math.abs(setOut - notedAt) <= LEAVING_MS)) return null;
     return Number.isInteger(batchId) && batchId > 0 ? batchId : null;
   } catch {
     return null;
