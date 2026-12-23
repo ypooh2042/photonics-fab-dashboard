@@ -11206,6 +11206,10 @@
   max-width: clamp(420px, (100dvh - 28rem) * 16 / 9, 42rem);
 }
 
+.beta-root .intro-preview .intro-video {
+  cursor: pointer;
+}
+
 .beta-root .intro-video {
   display: block;
   width: 100%;

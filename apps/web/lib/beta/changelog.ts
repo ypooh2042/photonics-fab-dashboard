@@ -44,8 +44,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-23",
-        ko: "로그인 화면과 가입 완료 화면, 홈에서 소개 영상을 볼 수 있습니다. 첫 공정을 만든 뒤에도 홈 제목 옆 ?를 누르면 다시 볼 수 있습니다.",
-        en: "Watch the introduction at sign-in, after signing up or on the home page. After you create a flow, select ? beside the home heading to watch again.",
+        ko: "로그인 화면과 가입 완료 화면, 홈에서 소개 영상을 볼 수 있습니다. 그림을 누르면 소리와 함께 처음부터 재생됩니다. 다른 탭에서 돌아오면 무음 영상이 이어집니다. 첫 공정을 만든 뒤에도 홈 제목 옆 ?를 누르면 다시 볼 수 있습니다.",
+        en: "Watch the introduction at sign-in, after signing up or on the home page. Select the picture to start from the beginning with sound. The muted preview resumes when you return from another tab. After you create a flow, select ? beside the home heading to watch again.",
       },
       {
         kind: "added",

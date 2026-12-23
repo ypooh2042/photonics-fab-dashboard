@@ -138,7 +138,9 @@ export function IntroLink() {
 export function IntroPreview() {
   const { readerId, launched, show, t, title, captions } = useIntro();
   const preview = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const launch = useRef<HTMLButtonElement>(null);
+  // Keep the same controls while the tab or the picture is out of view.
+  const [started, setStarted] = useState(false);
   const [stopped, setStopped] = useState(false);
 
   useEffect(() => {
@@ -151,18 +153,29 @@ export function IntroPreview() {
     function release() {
       if (!video?.hasAttribute("src")) return;
       video.pause();
-      // load() can discard the queued pause event. The emptied event also resets the controls.
+      // Only emptied resets the controls. A temporary pause keeps them in place.
       video.removeAttribute("src");
       video.load();
     }
 
     function update() {
       if (!video) return;
-      if (!visible || document.hidden || phone.matches || motion.matches) {
+      if (phone.matches || motion.matches) {
         release();
-      } else if (!video.hasAttribute("src") && claimIntro(readerId, motion.matches)) {
+        return;
+      }
+      if (!visible || document.hidden) {
+        video.pause();
+        return;
+      }
+      // Defer the first request. Later visits to the viewport resume the
+      // same media resource without seeking or writing another storage probe.
+      if (!video.hasAttribute("src")) {
+        if (!claimIntro(readerId, motion.matches)) return;
         video.muted = true;
         video.src = MOVIE;
+      }
+      if (video.paused && !video.ended) {
         void video.play().catch((error) => {
           if (error.name !== "AbortError") setStopped(true);
         });
@@ -196,14 +209,18 @@ export function IntroPreview() {
       <video
         ref={preview}
         className="intro-video"
+        // Chromium names a sourceless video "Unable to play media". The
+        // caption and launch button already describe the static poster.
+        aria-hidden={!started}
         aria-label={title}
         muted
         playsInline
         preload="none"
         poster={POSTER}
-        onPlaying={() => setPlaying(true)}
-        onEmptied={() => setPlaying(false)}
-        onPause={() => setPlaying(false)}
+        // Delegate to the existing button so the dialog returns focus to it.
+        onClick={() => launch.current?.click()}
+        onPlaying={() => setStarted(true)}
+        onEmptied={() => setStarted(false)}
         onEnded={stop}
       />
       <div className="intro-caption">
@@ -213,13 +230,13 @@ export function IntroPreview() {
           {captions && <p className="meta">{captions}</p>}
         </div>
         <div className="list-head">
-          {playing && (
+          {started && (
             <button type="button" className={quiet} onClick={stop}>
               {t("betaIntroPause")}
             </button>
           )}
-          <button type="button" className={secondary} onClick={show} aria-haspopup="dialog">
-            {t(playing ? "betaIntroSound" : "betaIntroPlay")}
+          <button ref={launch} type="button" className={secondary} onClick={show} aria-haspopup="dialog">
+            {t(started ? "betaIntroSound" : "betaIntroPlay")}
           </button>
         </div>
       </div>
