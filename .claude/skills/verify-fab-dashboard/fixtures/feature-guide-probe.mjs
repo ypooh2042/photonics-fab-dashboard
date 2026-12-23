@@ -8,6 +8,8 @@
 // side by side:
 //   visits    each page, first visit to second, by keyboard; then a second account
 //   suggested 추천 Job made and opened, reloaded, gone back to, and left for another Batch
+//   menu      every page reached by the site's own links, wide and narrow, by pointer and by key
+//   slips     the page still loading, a session lost on the way, two tabs, a held Enter, a storage that drops writes
 //   barred    browsers that keep nothing, and a reader already in a box
 //   sizes     every card at 1440, 834 and 400, light and dark, Korean and English
 import fs from "node:fs";
@@ -22,7 +24,7 @@ const port = process.env.FAB_VERIFY_PORT ?? "8099";
 const dir = process.env.FAB_VERIFY_DIR ?? (process.env.FAB_VERIFY_PORT ? `/tmp/fab-verify-${port}` : "/tmp/fab-verify");
 const base = `http://127.0.0.1:${port}`;
 const part = process.argv[2];
-const PARTS = { visits, suggested, barred, sizes };
+const PARTS = { visits, suggested, menu, slips, barred, sizes };
 if (!Object.hasOwn(PARTS, part ?? "")) {
   console.error(`name a part: ${Object.keys(PARTS).join(", ")}`);
   process.exit(2);
@@ -204,6 +206,220 @@ async function suggested() {
   await page.waitForTimeout(500);
   claim("another Batch opens nothing", await card(page), null);
   claim("and its ? is about making one", await ask(page), MAKE);
+}
+
+// The ordinary first visit, where the focus is still on the link that was pressed.
+async function menu() {
+  for (const [how, width] of [["pointer", 1440], ["key", 1440], ["pointer", 400]]) {
+    const page = await reader(DESIGNER, { viewport: { width, height: 900 } });
+    await go(page, "/");
+    for (const { route, first } of PAGES.filter((one) => one.route !== "/loadings")) {
+      if (width === 400) await page.locator(".global-nav-tray-toggle").click();
+      const link = page.locator(`.global-nav a[href="${route}"]:visible, [popover] a[href="${route}"]:visible`);
+      if (how === "key") {
+        await link.focus();
+        await page.keyboard.press("Enter");
+      } else await link.click();
+      await page.waitForURL(base + route);
+      claim(`${route} opens its guide from the bar at ${width} by ${how}`, await card(page), first);
+      await page.keyboard.press("Escape");
+      await card(page);
+    }
+    // 모의 JobMaker is not in the bar. A step's own press is the way in, on a
+    // width that shows the step's pane without another press.
+    if (width === 1440) {
+      await page.goto(`${base}/chips/2?step=8`);
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "모의 JobMaker", exact: true }).click();
+      await page.getByRole("button", { name: "생성하지 않고 열기", exact: true }).click();
+      await page.waitForURL(/\/loadings/);
+      claim(`/loadings opens its guide from a step by ${how}`, await card(page), MAKE);
+    }
+    // A link inside <main>, which goes with the page it was on.
+    await page.evaluate(() => localStorage.clear());
+    for (const [from, route, first] of [["/", "/chips", PAGES[0].first], ["/slots/notices", "/slots", PAGES[2].first]]) {
+      await go(page, from);
+      await page.locator(`main a[href="${route}"]`).first().press("Enter");
+      await page.waitForURL(base + route);
+      claim(`${route} opens its guide from a link in the page at ${from}, at ${width}`, await card(page), first);
+    }
+    await page.context().close();
+  }
+}
+
+/** Keeps whatever matches from arriving until the answer is called. */
+async function hold(page, what) {
+  let release;
+  const held = new Promise((done) => (release = done));
+  await page.route(what, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return async () => {
+    release();
+    await page.waitForLoadState("load");
+    await page.unroute(what);
+  };
+}
+
+const SCRIPTS = /\/_next\/static\/.*\.js/;
+const RECOMMENDATION = "**/api/beta/ebeam-jobs/recommendation";
+
+async function slips() {
+  const [chips, , slots] = PAGES;
+  const helpOf = (page, name) => page.getByRole("button", { name, exact: true });
+  const readHelp = async (page) => {
+    await helpOf(page, PAGES[3].name).click();
+    const heading = await card(page);
+    await page.keyboard.press("Escape");
+    await card(page);
+    return heading;
+  };
+
+  // Somebody who began before the page's script arrived.
+  for (const [how, leave] of [
+    ["Tab", (page) => page.keyboard.press("Tab")],
+    ["a click on nothing", (page) => page.locator("main h1").first().click()],
+  ]) {
+    const early = await reader(DESIGNER);
+    const release = await hold(early, SCRIPTS);
+    await early.goto(`${base}/chips`, { waitUntil: "commit" });
+    const box = early.locator("main input[name=tag]");
+    await box.click();
+    await early.keyboard.type("xyz");
+    await leave(early);
+    const before = await focused(early);
+    await release();
+    claim(`a reader who typed and left the box by ${how} is left alone`, [await card(early), await focused(early), await box.inputValue()], [null, before, "xyz"]);
+    claim("and the next visit has the guide", await go(early, "/chips"), chips.first);
+    await early.context().close();
+  }
+
+  // 생성, up to the moment the browser leaves for the Batch.
+  const step = async (page) => {
+    await page.goto(`${base}/chips/2?step=8`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "모의 JobMaker", exact: true }).click();
+    await page.getByRole("button", { name: "생성", exact: true }).click();
+  };
+  const note = (page) => page.evaluate(() => sessionStorage.getItem("fab-suggested-batch"));
+
+  // The session runs out as the Batch is made, and the Batch is opened later.
+  const lost = await reader(DESIGNER);
+  let made = null;
+  await lost.route(RECOMMENDATION, async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    if (body.batchId) {
+      made = `/loadings?batch=${body.batchId}`;
+      await lost.context().clearCookies({ name: "fab_user" });
+    }
+    await route.fulfill({ response: answer });
+  });
+  await step(lost);
+  await lost.waitForURL(/\/signin/);
+  await lost.waitForLoadState("networkidle");
+  claim("a lost session leaves the note behind", (await note(lost)) !== null, true);
+  await signIn(lost.context(), ADMIN);
+  await go(lost, made);
+  claim("somebody else cannot open that Batch", problems.splice(0).filter((one) => !one.includes("404")), []);
+  await signIn(lost.context(), DESIGNER);
+  await go(lost, "/chips/2");
+  claim("the Batch opened later is not one just made", await go(lost, made), MAKE);
+  await lost.keyboard.press("Escape");
+  await card(lost);
+  claim("and neither is it from its ?", await readHelp(lost), MAKE);
+  await lost.context().close();
+
+  // The Batch's page reloaded before its script came.
+  const reloaded = await reader(DESIGNER);
+  let release = null;
+  await reloaded.route(RECOMMENDATION, async (route) => {
+    const answer = await route.fetch();
+    if ((await answer.json()).batchId) release = await hold(reloaded, SCRIPTS);
+    await route.fulfill({ response: answer });
+  });
+  await step(reloaded);
+  await reloaded.waitForURL(/\/loadings\?batch=/, { waitUntil: "commit" });
+  await reloaded.locator("main h1").first().waitFor();
+  claim("the note is still there before the script is", (await note(reloaded)) !== null, true);
+  await reloaded.reload({ waitUntil: "commit" });
+  await reloaded.locator("main h1").first().waitFor();
+  await release();
+  claim("a reload that beat the script is not a Job just made", await card(reloaded), MAKE);
+  await reloaded.context().close();
+
+  // The same page on a line that takes this long for the document and again for the script.
+  const slow = await reader(DESIGNER);
+  await slow.route(RECOMMENDATION, async (route) => {
+    const answer = await route.fetch();
+    if ((await answer.json()).batchId) {
+      const late = async (one) => {
+        await new Promise((done) => setTimeout(done, 6000));
+        await one.continue();
+      };
+      await slow.route(/\/loadings\?batch=/, late);
+      await slow.route(SCRIPTS, late);
+    }
+    await route.fulfill({ response: answer });
+  });
+  await step(slow);
+  await slow.waitForURL(/\/loadings\?batch=/);
+  claim("a slow line still says what was just made", await card(slow), RESULT);
+  await slow.context().close();
+
+  // Two tabs of one browser.
+  const left = await reader(DESIGNER, {}, () => {
+    window.__writes = 0;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function setItem(...asked) {
+      window.__writes += 1;
+      return set.apply(this, asked);
+    };
+  });
+  const right = await left.context().newPage();
+  claim("both tabs open the guide", [await go(left, "/chips"), await go(right, "/chips")], [chips.first, chips.first]);
+  const writes = await right.evaluate(() => window.__writes);
+  await left.keyboard.press("Escape");
+  claim("reading it in one closes the other's", [await card(left), await card(right)], [null, null]);
+  claim("which moves no focus and writes nothing", [await focused(right), (await right.evaluate(() => window.__writes)) - writes], ["body", 0]);
+  if (await card(right)) await right.keyboard.press("Escape");
+  await helpOf(right, chips.name).click();
+  await left.evaluate(() => localStorage.clear());
+  await go(left, "/chips");
+  await left.keyboard.press("Escape");
+  claim("a guide opened from the ? stays when the other tab reads", [await card(left), await card(right)], [null, chips.first]);
+  await left.context().close();
+
+  // One press of Enter, held down.
+  const held = await reader(DESIGNER);
+  const lean = async () => {
+    await held.keyboard.down("Enter");
+    await held.waitForTimeout(400);
+    for (let at = 0; at < 8; at += 1) {
+      await held.keyboard.down("Enter");
+      await held.waitForTimeout(60);
+    }
+    await held.keyboard.up("Enter");
+    return card(held);
+  };
+  await go(held, "/slots");
+  const second = await lean();
+  claim("a held Enter turns one card", [second === null, second === slots.first], [false, false]);
+  claim("held on the last it closes and stays closed", [await lean(), await focused(held)], [null, slots.name]);
+  claim("held on the ? it opens the first card and stays there", await lean(), slots.first);
+  await held.context().close();
+
+  // A storage that stops keeping what it is given, after a first visit left the guide open.
+  const dropping = await reader(DESIGNER);
+  await go(dropping, "/chips");
+  await dropping.context().addInitScript(() => {
+    Storage.prototype.setItem = () => {};
+    Storage.prototype.removeItem = () => {};
+  });
+  claim("a storage that drops writes in silence opens nothing", await go(dropping, "/chips"), null);
+  await helpOf(dropping, chips.name).click();
+  claim("and its ? still does", await card(dropping), chips.first);
 }
 
 // Browsers that keep nothing, and a reader who was quicker than the page.

@@ -1,11 +1,10 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   claimGuide,
   GUIDE_READ,
-  GUIDE_SEEN_PREFIX,
   guideSeenKey,
   markGuideRead,
   noteSuggestedBatch,
@@ -187,14 +186,48 @@ it("hears a reading of that guide by that account in another tab, and only that"
   expect(heard).toHaveBeenCalledOnce();
 });
 
+/**
+ * The harness spells the key and the value a second time, so what it runs in a
+ * page is run here and this module is asked what it then sees. Its browser is a
+ * stand-in that hands the script back.
+ */
+describe("the verification harness", () => {
+  const BROWSER = `data:text/javascript,${encodeURIComponent(`
+    const type = () => ({
+      launch: async () => ({ newContext: async () => ({ scripts: [], async addInitScript(...one) { this.scripts.push(one); } }) }),
+      launchPersistentContext: async () => ({}),
+    });
+    export default { chromium: type(), firefox: type(), webkit: type() };
+    //`)}`;
 
-/** The harness answers "read" for every account, so it has to spell the key and the value as this module does. */
-it("is what the verification harness pre-answers", () => {
-  const wrapper = readFileSync(
-    path.resolve(import.meta.dirname, "../../../../.claude/skills/verify-fab-dashboard/playwright.mjs"),
-    "utf8",
-  );
-  expect(guideSeenKey(7, "chips").startsWith(GUIDE_SEEN_PREFIX)).toBe(true);
-  expect(wrapper).toContain(JSON.stringify(GUIDE_SEEN_PREFIX));
-  expect(wrapper).toContain(JSON.stringify(GUIDE_READ));
+  async function openPage(guides: string) {
+    // Both modules are asked for by a name of this run's own, because Node keeps one it has loaded.
+    vi.stubEnv("FAB_VERIFY_PLAYWRIGHT_CORE", `${BROWSER}${guides}`);
+    vi.stubEnv("FAB_VERIFY_GUIDES", guides);
+    vi.stubGlobal("Storage", dom.window.Storage);
+    const wrapper = path.resolve(
+      import.meta.dirname,
+      "../../../../.claude/skills/verify-fab-dashboard/playwright.mjs",
+    );
+    const { default: playwright } = await import(`${pathToFileURL(wrapper)}?${guides}`);
+    const context = await (await playwright.chromium.launch()).newContext();
+    for (const [script, given] of context.scripts) script(given);
+  }
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("has every guide read, for any account, and nothing else changed", async () => {
+    dom.window.localStorage.setItem("fab-changelog-seen", "1.1");
+    await openPage("");
+    for (const feature of ["chips", "layouts", "slots", "loadings"] as const) {
+      expect(claimGuide(7, feature)).toBe(false);
+      expect(dom.window.localStorage.getItem(guideSeenKey(8, feature))).toBe(GUIDE_READ);
+    }
+    expect(dom.window.localStorage.getItem("fab-changelog-seen")).toBe("1.1");
+  });
+
+  it("leaves them alone when a run asks to see them", async () => {
+    await openPage("show");
+    expect(claimGuide(7, "chips")).toBe(true);
+  });
 });
