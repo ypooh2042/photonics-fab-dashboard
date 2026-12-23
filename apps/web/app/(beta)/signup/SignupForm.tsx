@@ -8,7 +8,7 @@ import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { actionClass } from "@/lib/beta/action-weight";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 
-export default function SignupForm() {
+export default function SignupForm({ children }: React.PropsWithChildren) {
   const { t, lang } = useLanguage();
   // Someone filling the form in English is writing their name, not a second
   // version of it, so there is only one box and it becomes display_name. The
@@ -88,12 +88,15 @@ export default function SignupForm() {
 
   if (done) {
     return (
-      <div className="form-stack">
-        <p className="notice">{t("betaSignupDone")}</p>
-        <Link className="text-link" href="/signin">
-          {t("betaSignupToLogin")}
-        </Link>
-      </div>
+      <>
+        <div className="form-stack">
+          <p className="notice">{t("betaSignupDone")}</p>
+          <Link className="text-link" href="/signin">
+            {t("betaSignupToLogin")}
+          </Link>
+        </div>
+        {children}
+      </>
     );
   }
 

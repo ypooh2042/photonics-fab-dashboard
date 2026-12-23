@@ -8,6 +8,7 @@ import type { ChipSummary } from "@/lib/beta/flows";
 import { extentRatio, previewBox } from "@/lib/beta/layout-extent";
 import type { RecentFlow } from "@/lib/beta/recent-flow";
 import { STEP_REGISTRY } from "@/lib/beta/step-registry";
+import { IntroPreview } from "./intro/Intro";
 import LayoutPreview from "./LayoutPreview";
 import ReadOnlySpine from "./ReadOnlySpine";
 
@@ -28,7 +29,8 @@ import ReadOnlySpine from "./ReadOnlySpine";
  * NEITHER EMPTY CASE DRAWS AN EMPTY FRAME. A designer with no flow yet and a
  * flow with no layout chosen are both normal, and this surface's rule is that
  * an empty case is a different element rather than a disabled version of the
- * full one. The first says so and offers the way into 내 공정; the second keeps
+ * full one. Before the first flow, the optional introduction moves the way
+ * into 내 공정 above the cards. A flow without a layout keeps
  * the flow, its chain and its sentence, and replaces the picture with the line
  * that says there is no layout. The editor beside it also chooses the layout.
  *
@@ -43,18 +45,34 @@ import ReadOnlySpine from "./ReadOnlySpine";
 export default function RecentFlowHero({
   flow,
   lang,
+  intro = false,
   children,
 }: {
   readonly flow: RecentFlow;
   readonly lang: Lang;
+  readonly intro?: boolean;
   readonly children: ReactNode;
 }) {
   const t = (key: DictKey) => translate(key, lang);
 
+  // Keep the controls in phone reading order. On wider screens the video
+  // takes the left track where the layout will appear.
+  if (flow.kind === "no-flow" && intro) {
+    return (
+      <div className="flow-hero" data-art="intro">
+        <div className="flow-hero-aside">
+          <p className="body">{t("betaHomeNoFlow")}</p>
+          <Link className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })} href="/chips">
+            {t("betaHomeNoFlowStart")}
+          </Link>
+          {children}
+        </div>
+        <div className="flow-hero-art"><IntroPreview /></div>
+      </div>
+    );
+  }
+
   return (
-    // On phones the editor and cards precede a tall picture. The picture
-    // has no controls, so Tab still follows the visible order. The no-flow
-    // link stays above the cards, in its original DOM order.
     <div className="flow-hero" data-art={flow.kind === "flow" && flow.hero.kind === "rendered" ? "render" : "lines"}>
       {flow.kind === "no-flow" ? (
         <div className="flow-hero-art">

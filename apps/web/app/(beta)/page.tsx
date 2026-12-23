@@ -1,3 +1,5 @@
+import { hasIntro } from "@/lib/beta/intro-files";
+import Intro, { IntroHelp } from "./intro/Intro";
 import Link from "next/link";
 import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey } from "@/lib/i18n";
@@ -15,7 +17,9 @@ import RecentFlowHero from "./RecentFlowHero";
  * so they are a lab member who came to work. requireActive sends anyone without
  * an account to the login.
  *
- * IT NO LONGER EXPLAINS THE SLOT MODEL ANYWHERE: 이 사이트가 어떻게 돌아가는지
+ * The old explanation of the slot model is gone. The optional introduction
+ * plays in the picture slot until the first flow and stays behind ? thereafter.
+ * The earlier decision was: 이 사이트가 어떻게 돌아가는지
  * 페이지 삭제. The explanation lived on this page, then at /about behind a
  * link from it, and both are gone. /about now 404s, which is the intent.
  * The four model tiles and the four open questions went with it, dictionary
@@ -62,9 +66,11 @@ export default async function BetaPage() {
     "/chips": chips.length,
   };
 
-  return (
+  const intro = hasIntro();
+  const heading = <h1 className="display-md">{t("betaHomeHeading").replace("{name}", displayNameFor(me, lang))}</h1>;
+  const content = (
     <section className={`product-tile-light ${frameClass("tool")}`}>
-      <h1 className="display-md">{t("betaHomeHeading").replace("{name}", displayNameFor(me, lang))}</h1>
+      {intro ? <div className="list-head intro-heading">{heading}<IntroHelp /></div> : heading}
       {/*
         The tray is passed in rather than read inside the hero, because the
         counts come from the two lists this page already holds and the hero
@@ -72,7 +78,7 @@ export default async function BetaPage() {
         이동함: the whole card is the link, so a word inside it naming the press
         was a second control that was not one.
       */}
-      <RecentFlowHero flow={recentFlow(chips, layouts)} lang={lang}>
+      <RecentFlowHero flow={recentFlow(chips, layouts)} lang={lang} intro={intro}>
         <div className="utility-grid">
           {HOME_TRAY.map((entry) => (
             <Link key={entry.href} className="utility-card" href={entry.href}>
@@ -84,4 +90,5 @@ export default async function BetaPage() {
       </RecentFlowHero>
     </section>
   );
+  return intro ? <Intro readerId={me.userId}>{content}</Intro> : content;
 }

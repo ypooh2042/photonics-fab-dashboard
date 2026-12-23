@@ -1028,6 +1028,19 @@ export const dictionary = {
   // designer's own work above it already says. 카드 안에 있는 "열기" 문구 삭제.
   // 어차피 카드 누르면 이동함 took the word inside each card: the card is the
   // link, so the word was a second control that was not one.
+  betaIntroWatch: { ko: "소개 영상 보기", en: "Watch the introduction" },
+  betaIntroTitle: { ko: "{seconds}초로 보는 사용법", en: "How it works in {seconds} seconds" },
+  betaIntroLayout: {
+    ko: "첫 공정을 만들면 이 자리에 내 레이아웃 그림이 나옵니다.",
+    en: "Your layout will appear here once you create your first flow.",
+  },
+  betaIntroSound: { ko: "소리 켜고 처음부터", en: "Restart with sound" },
+  betaIntroPlay: { ko: "재생", en: "Play" },
+  betaIntroPause: { ko: "일시 정지", en: "Pause" },
+  betaIntroSeek: { ko: "재생 위치", en: "Playback position" },
+  betaIntroMute: { ko: "소리 끄기", en: "Mute" },
+  betaIntroUnmute: { ko: "소리 켜기", en: "Unmute" },
+  betaIntroCaptions: { ko: "한국어 자막만 제공됩니다.", en: "Korean captions only." },
   betaHomeHeading: { ko: "{name} 님의 작업", en: "{name}'s work" },
   // What the hero says about the flow it is showing. Two of them are the two
   // normal empty states, a designer with no flow at all and a flow with no

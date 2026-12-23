@@ -8542,9 +8542,11 @@
    `:has(+ .flow-hero)` RATHER THAN A CLASS ON THE HEADING, because the rule is
    about the heading that stands above this band and not about the display rank:
    `.display-md` is eight other headings and `product-tile-light` is nine other
-   pages. beta/page.tsx renders the heading and the hero as siblings with a
+   pages. With the optional ? the list-head wraps that heading. Otherwise
+   beta/page.tsx renders the heading and the hero as siblings with a
    comment between them, and a comment is not an element sibling. */
 @media (max-width: 734px) {
+  .beta-root .intro-heading h1.display-md,
   .beta-root h1.display-md:has(+ .flow-hero),
   .beta-root .layout-hero-lines > .tagline {
     display: -webkit-box;
@@ -8552,6 +8554,7 @@
     overflow: hidden;
   }
 
+  .beta-root .intro-heading h1.display-md,
   .beta-root h1.display-md:has(+ .flow-hero) {
     -webkit-line-clamp: 2;
   }
@@ -11171,4 +11174,80 @@
   .beta-root .equipment-lead:has(> .equipment-lead-photo) {
     grid-template-columns: minmax(0, min(480px, 40%)) minmax(0, 1fr);
   }
+}
+
+/* The workbench retains its two tracks. Only the introduction has controls
+   in both, with the way into the first flow first on a narrow screen. */
+@media (min-width: 735px) {
+  .beta-root .flow-hero[data-art="intro"] > .flow-hero-art {
+    order: -1;
+  }
+}
+
+.beta-root .intro-heading {
+  flex-wrap: nowrap;
+}
+
+.beta-root .intro-heading h1 {
+  min-width: 0;
+}
+
+.beta-root .intro-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  word-break: keep-all;
+}
+
+/* On signup the notice and login link take the first 322px. At the full
+   prose width Pause ended at 931px on a 900px screen. Reserve space below
+   the picture for the controls even when the English caption wraps. */
+.beta-root .product-tile-light > .intro-preview {
+  max-width: clamp(420px, (100dvh - 28rem) * 16 / 9, 42rem);
+}
+
+.beta-root .intro-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: var(--rounded-md);
+}
+
+.beta-root .intro-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.beta-root .intro-caption > div:first-child {
+  flex: 1 1 18rem;
+}
+
+.beta-root .intro-link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.beta-root .intro-dialog[open] {
+  width: min(64rem, calc(100vw - 2 * var(--space-md)));
+}
+
+.beta-root .intro-dialog .intro-video {
+  max-height: max(10rem, calc(100dvh - 12rem));
+}
+
+.beta-root .intro-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.beta-root .intro-controls input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--color-primary);
 }

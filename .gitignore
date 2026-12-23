@@ -35,6 +35,9 @@ new_site_sources/
 # Real recipe values, and they are not part of the product.
 apps/web/public/proto/
 
+# Optional local recording and poster, installed before next start.
+apps/web/public/intro/
+
 # Harness-created agent worktrees. Never committable, and git add -A would sweep them in.
 .claude/worktrees/
 

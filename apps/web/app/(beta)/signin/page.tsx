@@ -1,3 +1,5 @@
+import { hasIntro } from "@/lib/beta/intro-files";
+import Intro, { IntroLink } from "../intro/Intro";
 import { redirect } from "next/navigation";
 import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey } from "@/lib/i18n";
@@ -23,6 +25,7 @@ export default async function BetaLoginPage({
     <section className={`product-tile-light ${frameClass("prose")}`}>
       <h1 className="display-md">{t("betaLoginHeading")}</h1>
       <LoginForm next={next} />
+      {hasIntro() && <Intro><IntroLink /></Intro>}
     </section>
   );
 }
