@@ -144,12 +144,16 @@ export function etchMaterialTicks(candidates: readonly string[], held: readonly 
 
 /**
  * Whether a machine listing these materials etches the named target. With none
- * listed it etches every target. A target spelled as a listed material but for its
- * spaces (`si3 n4`) is that material too.
+ * listed it etches every target. Spaces inside either spelling do not count: a
+ * target of `si3 n4` is Si3N4, and a machine's `si3 n4` is held by `PE SiN 300`.
  */
 export function etchesTarget(etchable: readonly string[], target: string): boolean {
+  const words = wordsOf(target);
   return (
     etchable.length === 0 ||
-    etchable.some((material) => materialKey(target) === materialKey(material) || sameMaterial(target, material))
+    etchable.some((material) => {
+      const key = materialKey(material);
+      return materialKey(target) === key || words.includes(key) || sameMaterial(target, material);
+    })
   );
 }

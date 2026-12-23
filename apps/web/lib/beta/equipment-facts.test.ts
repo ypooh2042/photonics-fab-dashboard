@@ -131,6 +131,18 @@ describe("the one comparison of two material names", () => {
     expect(etchesTarget(["Nb"], "Nb Ti")).toBe(true);
   });
 
+  it.each([
+    ["si3 n4", "PE SiN 300"],
+    ["si3 n4", "Si-rich SiN"],
+    ["si o2", "LP SiO2 500nm"],
+  ])("lets a machine whose material is written %j etch %j", (material, target) => {
+    expect(etchesTarget([material], target)).toBe(true);
+  });
+
+  it("still warns of Si O2 on a machine that etches only Si", () => {
+    expect(etchesTarget(["Si"], "Si O2")).toBe(false);
+  });
+
   it("warns by the material the box shows, whatever spaces or process its name carries", () => {
     expect(etchesTarget(["Si", "Si3N4"], "Si O2")).toBe(false);
     expect(etchesTarget(["SiO2"], "Si O2")).toBe(true);
