@@ -331,23 +331,32 @@ async function slips() {
   claim("and neither is it from its ?", await readHelp(lost), MAKE);
   await lost.context().close();
 
-  // The Batch's page reloaded before its script came.
-  const reloaded = await reader(DESIGNER);
-  let release = null;
-  await reloaded.route(RECOMMENDATION, async (route) => {
-    const answer = await route.fetch();
-    if ((await answer.json()).batchId) release = await hold(reloaded, SCRIPTS);
-    await route.fulfill({ response: answer });
-  });
-  await step(reloaded);
-  await reloaded.waitForURL(/\/loadings\?batch=/, { waitUntil: "commit" });
-  await reloaded.locator("main h1").first().waitFor();
-  claim("the note is still there before the script is", (await note(reloaded)) !== null, true);
-  await reloaded.reload({ waitUntil: "commit" });
-  await reloaded.locator("main h1").first().waitFor();
-  await release();
-  claim("a reload that beat the script is not a Job just made", await card(reloaded), MAKE);
-  await reloaded.context().close();
+  // The Batch's page left and come back to before its script came.
+  const shown = (page) => page.locator("main h1").first().waitFor();
+  for (const [how, again] of [
+    ["a reload", (page) => page.reload({ waitUntil: "commit" })],
+    ["a Back and Forward", async (page) => {
+      await page.goBack({ waitUntil: "commit" });
+      await page.goForward({ waitUntil: "commit" });
+    }],
+  ]) {
+    const early = await reader(DESIGNER);
+    let release = null;
+    await early.route(RECOMMENDATION, async (route) => {
+      const answer = await route.fetch();
+      if ((await answer.json()).batchId) release = await hold(early, SCRIPTS);
+      await route.fulfill({ response: answer });
+    });
+    await step(early);
+    await early.waitForURL(/\/loadings\?batch=/, { waitUntil: "commit" });
+    await shown(early);
+    claim("the note is still there before the script is", (await note(early)) !== null, true);
+    await again(early);
+    await shown(early);
+    await release();
+    claim(`${how} that beat the script is not a Job just made`, await card(early), MAKE);
+    await early.context().close();
+  }
 
   // The same page on a line that takes this long for the document and again for the script.
   const slow = await reader(DESIGNER);

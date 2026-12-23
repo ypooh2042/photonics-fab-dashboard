@@ -110,9 +110,9 @@ describe("the Batch 추천 Job 생성 has just made", () => {
     }
   });
 
-  it("is thrown away by a reload", () => {
+  it.each(["reload", "back_forward"] as const)("is thrown away by a page that came by %s", (type) => {
     noteSuggestedBatch(41);
-    arrivedBy("reload");
+    arrivedBy(type);
     expect(takeSuggestedBatch()).toBeNull();
     arrivedBy("navigate");
     expect(takeSuggestedBatch()).toBeNull();

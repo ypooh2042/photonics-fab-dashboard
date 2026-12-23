@@ -81,8 +81,9 @@ export function onGuideReadElsewhere(
  * browser set out for within `LEAVING_MS` of that takes it. The count stops when
  * the browser sets out and not when the page is ready, so a slow line has as
  * long as it needs. Setting out is the statement after the note, and two seconds
- * is room for a busy PC. A reload is turned away by name, being the one page
- * that can follow that quickly.
+ * is room for a busy PC. A reload and a Back can follow that quickly, so only an
+ * ordinary way in takes it. A second tab opened from the page before its script
+ * arrives still can, and reads about the result once more.
  */
 const SUGGESTED_BATCH_KEY = "fab-suggested-batch";
 const LEAVING_MS = 2_000;
@@ -103,7 +104,7 @@ export function takeSuggestedBatch(): number | null {
     const [batchId, notedAt] = noted.split("@").map(Number);
     const { performance } = window;
     const [arrival] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    if (arrival?.type === "reload") return null;
+    if (arrival?.type !== "navigate") return null;
     // Either way round, because the two clocks are rounded apart. Not
     // `timeOrigin`, which does not follow a wall clock that is set.
     const setOut = Date.now() - performance.now();
