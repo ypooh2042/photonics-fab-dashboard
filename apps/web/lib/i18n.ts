@@ -4586,12 +4586,12 @@ export const dictionary = {
     en: "In the list, select a step’s dot to mark it and all earlier steps as done.",
   },
   betaGuideChipsMeasure: {
-    ko: "마지막 스텝까지 마치면 실측값을 적을 수 있습니다.",
-    en: "After the last step, enter any measurements you have.",
+    ko: "식각이나 CVD처럼 측정하는 스텝은 완료하면 ‘실측’ 칸이 열립니다.",
+    en: "Steps you measure, such as etching or CVD, show a “Measured” section once they’re done.",
   },
   betaGuideChipsFinish: {
-    ko: "기록을 마치면 ‘공정 최종 완료’를 누르세요.",
-    en: "Select “Close the flow” when you’re finished.",
+    ko: "마지막 스텝까지 마치면 ‘공정 최종 완료’로 마무리하세요.",
+    en: "After the last step, select “Close the flow” to finish.",
   },
   betaGuideLayoutsUpload: { ko: "레이아웃을 올려 노광 시간을 가늠하세요", en: "Upload a layout to estimate exposure time" },
   betaGuideLayoutsUploadAnalysis: {
