@@ -68,6 +68,14 @@ describe("which guides an account has read in this browser", () => {
     expect(claimGuide(7, "chips")).toBe(false);
   });
 
+  it("offers nothing where writes begin to be dropped after a guide was left open", () => {
+    expect(claimGuide(7, "chips")).toBe(true);
+    dom.window.Storage.prototype.setItem = () => {};
+    expect(claimGuide(7, "chips")).toBe(false);
+    dom.window.Storage.prototype.removeItem = () => {};
+    expect(claimGuide(7, "chips")).toBe(false);
+  });
+
   it("offers nothing where reaching the storage throws", () => {
     vi.stubGlobal("window", {
       get localStorage(): Storage {

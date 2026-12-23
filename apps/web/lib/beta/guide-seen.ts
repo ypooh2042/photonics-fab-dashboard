@@ -14,8 +14,10 @@ export const GUIDE_SEEN_PREFIX = "fab-guide-seen";
 /** The value of a guide that has been read. Anything else in its place is unread. */
 export const GUIDE_READ = "read";
 
-/** The value of one that has been put on screen, as long as `GUIDE_READ` so that a full storage which took this takes that. */
+/** The values of one that has been put on screen, as long as `GUIDE_READ` so that a full storage which took this takes that. */
 const GUIDE_SHOWN = "open";
+/** Written over `GUIDE_SHOWN`, because writing the same value again could not be told from a write that was dropped. */
+const GUIDE_SHOWN_AGAIN = "show";
 
 export function guideSeenKey(readerId: number, feature: GuideFeature): string {
   return `${GUIDE_SEEN_PREFIX}:${readerId}:${feature}`;
@@ -34,9 +36,11 @@ export function claimGuide(readerId: number, feature: GuideFeature): boolean {
   const key = guideSeenKey(readerId, feature);
   try {
     const storage = window.localStorage;
-    if (storage.getItem(key) === GUIDE_READ) return false;
-    storage.setItem(key, GUIDE_SHOWN);
-    return storage.getItem(key) === GUIDE_SHOWN;
+    const before = storage.getItem(key);
+    if (before === GUIDE_READ) return false;
+    const shown = before === GUIDE_SHOWN ? GUIDE_SHOWN_AGAIN : GUIDE_SHOWN;
+    storage.setItem(key, shown);
+    return storage.getItem(key) === shown;
   } catch {
     return false;
   }
