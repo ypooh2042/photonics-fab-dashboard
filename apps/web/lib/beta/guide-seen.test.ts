@@ -9,6 +9,7 @@ import {
   guideSeenKey,
   markGuideRead,
   noteSuggestedBatch,
+  onGuideReadElsewhere,
   pageIsTaken,
   takeSuggestedBatch,
 } from "./guide-seen";
@@ -159,6 +160,23 @@ describe("whether somebody already has the page", () => {
       ),
     ).toBe(false);
   });
+});
+
+it("hears a reading of that guide by that account in another tab, and only that", () => {
+  const heard = vi.fn();
+  const stop = onGuideReadElsewhere(7, "chips", heard);
+  const elsewhere = (key: string | null, newValue: string | null) =>
+    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key, newValue }));
+  elsewhere(guideSeenKey(7, "chips"), "open");
+  elsewhere(guideSeenKey(8, "chips"), GUIDE_READ);
+  elsewhere(guideSeenKey(7, "slots"), GUIDE_READ);
+  elsewhere(null, null);
+  expect(heard).not.toHaveBeenCalled();
+  elsewhere(guideSeenKey(7, "chips"), GUIDE_READ);
+  expect(heard).toHaveBeenCalledOnce();
+  stop();
+  elsewhere(guideSeenKey(7, "chips"), GUIDE_READ);
+  expect(heard).toHaveBeenCalledOnce();
 });
 
 

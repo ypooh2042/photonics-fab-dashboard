@@ -51,6 +51,20 @@ export function markGuideRead(readerId: number, feature: GuideFeature): void {
   }
 }
 
+/** Calls back when this account reads this guide in another tab. The browser tells every tab but the one that wrote. */
+export function onGuideReadElsewhere(
+  readerId: number,
+  feature: GuideFeature,
+  onRead: () => void,
+): () => void {
+  const key = guideSeenKey(readerId, feature);
+  const hear = (event: StorageEvent) => {
+    if (event.key === key && event.newValue === GUIDE_READ) onRead();
+  };
+  window.addEventListener("storage", hear);
+  return () => window.removeEventListener("storage", hear);
+}
+
 /**
  * The Batch 추천 Job 생성 has just made, told to the page it opens.
  *

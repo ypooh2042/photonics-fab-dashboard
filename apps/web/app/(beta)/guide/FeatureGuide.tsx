@@ -2,7 +2,13 @@
 
 import { createContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLanguage } from "@/components/LanguageContext";
-import { claimGuide, markGuideRead, pageIsTaken, takeSuggestedBatch } from "@/lib/beta/guide-seen";
+import {
+  claimGuide,
+  markGuideRead,
+  onGuideReadElsewhere,
+  pageIsTaken,
+  takeSuggestedBatch,
+} from "@/lib/beta/guide-seen";
 import { GUIDE_DECKS, GUIDE_NAMES, type GuideFeature } from "@/lib/beta/guides";
 import GuideDialog from "./GuideDialog";
 
@@ -42,7 +48,8 @@ export default function FeatureGuide({
   readonly children: ReactNode;
 }) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
+  // Who opened it, because only one that came by itself goes by itself.
+  const [open, setOpen] = useState<"arrival" | "asked" | null>(null);
   const [suggested, setSuggested] = useState<number | null>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -53,10 +60,16 @@ export default function FeatureGuide({
   useEffect(() => {
     const arrival = requestAnimationFrame(() => {
       if (feature === "loadings") setSuggested(takeSuggestedBatch());
-      if (!pageIsTaken(document) && claimGuide(readerId, feature)) setOpen(true);
+      if (!pageIsTaken(document) && claimGuide(readerId, feature)) setOpen("arrival");
     });
     return () => cancelAnimationFrame(arrival);
   }, [feature, readerId]);
+
+  // Read in another tab, it is read: this one would only be standing over the page.
+  useEffect(() => {
+    if (open !== "arrival") return;
+    return onGuideReadElsewhere(readerId, feature, () => setOpen(null));
+  }, [open, feature, readerId]);
 
   // A page the browser kept whole comes back with its state, and a way back is
   // not a Batch just made.
@@ -71,15 +84,17 @@ export default function FeatureGuide({
   const name = t(GUIDE_NAMES[feature]);
 
   return (
-    <GuideContext value={{ name, show: () => setOpen(true), button }}>
+    <GuideContext value={{ name, show: () => setOpen("asked"), button }}>
       {children}
       <GuideDialog
-        open={open}
+        open={open !== null}
         name={name}
         cards={GUIDE_DECKS[suggested === null ? feature : "suggestedJob"]}
         onClose={() => {
+          // Already shut from another tab, which has the record. Nobody here pressed anything.
+          if (open === null) return;
           markGuideRead(readerId, feature);
-          setOpen(false);
+          setOpen(null);
           // The dialog hands the focus back to whatever had it, and a guide that
           // opened by itself took it from nothing. The ? is where it is found again.
           button.current?.focus({ preventScroll: true });

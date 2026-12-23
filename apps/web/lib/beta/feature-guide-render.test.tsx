@@ -9,7 +9,7 @@ import GuideDialog from "@/app/(beta)/guide/GuideDialog";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { translate } from "@/lib/i18n";
 import { GUIDE_DECKS, type GuideCard, type GuideFeature } from "./guides";
-import { noteSuggestedBatch } from "./guide-seen";
+import { GUIDE_READ, guideSeenKey, noteSuggestedBatch } from "./guide-seen";
 
 /**
  * 기능 신규 이용자에 대한 팝업 형태의 사용법 안내서 제공. It opens by itself the
@@ -351,3 +351,34 @@ describe("모의 JobMaker", () => {
     expect(popup()).toBeNull();
   });
 });
+
+describe("the same guide in two tabs", () => {
+  /** What another tab's reading looks like from here: the record is there and this tab is told. */
+  async function readElsewhere() {
+    const key = guideSeenKey(7, "chips");
+    dom.window.localStorage.setItem(key, GUIDE_READ);
+    const told = new dom.window.StorageEvent("storage", { key, newValue: GUIDE_READ });
+    await act(async () => void dom.window.dispatchEvent(told));
+  }
+
+  it("closes the one that opened by itself, moving no focus and writing nothing", async () => {
+    await arrive();
+    const wrote = vi.spyOn(dom.window.Storage.prototype, "setItem");
+    await readElsewhere();
+    expect(popup()).toBeNull();
+    expect(dom.window.document.activeElement).not.toBe(help());
+    expect(wrote).toHaveBeenCalledOnce(); // The other tab's own.
+    await act(async () => help().click());
+    await escape();
+    expect(dom.window.document.activeElement).toBe(help());
+  });
+
+  it("leaves one asked for from the ? where it is", async () => {
+    await arrive();
+    await escape();
+    await act(async () => help().click());
+    await readElsewhere();
+    expect(heading()).toBe(first("chips"));
+  });
+});
+
