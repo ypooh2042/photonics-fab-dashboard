@@ -7126,6 +7126,19 @@
   background-color: rgba(0, 0, 0, 0.4);
 }
 
+/* The first-use guide's card. The height a drawing will fill, and the sentences
+   under it: what the popup needs to stand up before either is drawn. */
+.beta-root .guide-figure {
+  aspect-ratio: 2 / 1;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-sm);
+}
+
+.beta-root .guide-card {
+  display: grid;
+  gap: var(--space-xs);
+}
+
 .beta-root .slot-pick-dialog-list {
   display: grid;
   margin: 0;

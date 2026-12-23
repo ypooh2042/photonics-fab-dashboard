@@ -13,6 +13,7 @@ import { pickableLabel, type LayoutAnalysisState } from "@/lib/beta/layout-analy
 import AddButton from "../AddButton";
 import CancelButton from "../CancelButton";
 import ChoiceField, { type ChoiceOption } from "../ChoiceField";
+import GuideButton from "../guide/GuideButton";
 
 /**
  * Starts a chip. The layout box offers "no layout" first and defaults to it,
@@ -159,6 +160,7 @@ export default function NewChipForm({
             }}
           />
         )}
+        <GuideButton />
       </div>
       {empty && !adding ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       {adding ? (

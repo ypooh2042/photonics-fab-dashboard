@@ -28,13 +28,17 @@ Never point anything at it. `control-fab` refuses to start if its database path 
 
 Use `--build` whenever you changed code. Without it you are verifying the build that is already deployed, and `doctor` warns when the working tree is dirty and you did not build.
 
-`shot` and `drive` need a Playwright, and on this machine it is this one:
+`shot`, `drive` and every probe in `fixtures/` need a Playwright, and they get it through this file:
 
 ```
-export FAB_VERIFY_PLAYWRIGHT=~/fab-dashboard-e2e-test/e2e/node_modules/playwright-core/index.js
+export FAB_VERIFY_PLAYWRIGHT=<repo>/.claude/skills/verify-fab-dashboard/playwright.mjs
 ```
 
-Playwright is **not** a dependency of this repo, and ordinary resolution finds none from here, so `FAB_VERIFY_PLAYWRIGHT` is in practice required. `drive.mjs` loads it from that variable, falling back to ordinary module resolution. Point it at any `playwright-core/index.js` on the machine. If that path is gone, the HTTP half of this harness still works and only screenshots are lost; say so rather than reporting a visual check you did not run.
+It loads `~/fab-dashboard-e2e-test/e2e/node_modules/playwright-core/index.js`, or whatever `FAB_VERIFY_PLAYWRIGHT_CORE` names, and answers "read" for [the first-use guides](features/first-use-guides.md) in every context it opens. Without it, `/chips`, `/layouts`, `/slots` and `/loadings` each open a guide over themselves in every new browser, and a press behind it times out on `intercepts pointer events`. **A probe run by hand with the variable naming playwright-core itself meets exactly that.** `control-fab` and the scenes correct the variable themselves, so the old value still works there.
+
+`FAB_VERIFY_GUIDES=show` leaves the guides alone, for a run that is about them: `FAB_VERIFY_GUIDES=show control-fab shot /chips guide-chips`.
+
+Playwright is **not** a dependency of this repo, and ordinary resolution finds none from here, so a probe started without the variable stops at "playwright-core not found". Point `FAB_VERIFY_PLAYWRIGHT_CORE` at any `playwright-core/index.js` on the machine. If that path is gone, the HTTP half of this harness still works and only screenshots are lost; say so rather than reporting a visual check you did not run.
 
 ### Your own port, and why that is the only override you need
 

@@ -11,6 +11,7 @@ import { chipsByLayout } from "@/lib/beta/flows";
 import { LAYOUT_VIEW_COOKIE, layoutViewChoice } from "@/lib/beta/layout-shelf";
 import { displayLayoutName } from "@/lib/beta/layout-name";
 import { nameTail, uniqueNames } from "@/lib/beta/unique-names";
+import FeatureGuide from "../guide/FeatureGuide";
 import LayoutShelf from "./LayoutShelf";
 
 export default async function BetaLayoutsPage() {
@@ -66,39 +67,41 @@ export default async function BetaLayoutsPage() {
 
   return (
     <section className={`product-tile-light ${frameClass("tool")}`}>
-      <LayoutShelf
-        records={records}
-        initialView={view}
-        meter={
-          <div>
-            {/* The layout count as a named fact rather than a bracket, joined
-                with the separator this page's other facts lines use.
-                lib/i18n.ts's own entry holds what it used to count.
+      <FeatureGuide feature="layouts" readerId={me.userId}>
+        <LayoutShelf
+          records={records}
+          initialView={view}
+          meter={
+            <div>
+              {/* The layout count as a named fact rather than a bracket, joined
+                  with the separator this page's other facts lines use.
+                  lib/i18n.ts's own entry holds what it used to count.
 
-                THE RUN IS THE DECLARATION'S NOW AND NOT HAND-SPELLED, which
-                also took the break out from in front of the count. Measured at
-                360 in both themes before this: `저장된 레이아웃 수 2` came back
-                `lines: 2`, the same reading /account's own copy of this
-                line gives. */}
-            <p className="meta">
-              {factRun([
-                `${t("betaLayoutsStorageHeading")} ${formatBytes(usage.usedBytes)} / ${formatBytes(usage.quotaBytes)}`,
-                `${t("betaLayoutsStorageLayouts")} ${usage.layoutCount}`,
-              ])}
-            </p>
-            {/* The width is the only data-driven value on the page, so it is the
-                one inline style; the colour comes from the level rather than from a
-                threshold spelled out here. An allowance with nothing in it renders
-                no fill at all rather than one of zero width, which is what lets the
-                stylesheet give every fill that does render a visible minimum. */}
-            <div className="quota-bar" data-fill={storageFillLevel(usage)}>
-              {usage.usedBytes > 0 ? (
-                <div className="quota-bar-fill" style={{ width: `${filledPercent}%` }} />
-              ) : null}
+                  THE RUN IS THE DECLARATION'S NOW AND NOT HAND-SPELLED, which
+                  also took the break out from in front of the count. Measured at
+                  360 in both themes before this: `저장된 레이아웃 수 2` came back
+                  `lines: 2`, the same reading /account's own copy of this
+                  line gives. */}
+              <p className="meta">
+                {factRun([
+                  `${t("betaLayoutsStorageHeading")} ${formatBytes(usage.usedBytes)} / ${formatBytes(usage.quotaBytes)}`,
+                  `${t("betaLayoutsStorageLayouts")} ${usage.layoutCount}`,
+                ])}
+              </p>
+              {/* The width is the only data-driven value on the page, so it is the
+                  one inline style; the colour comes from the level rather than from a
+                  threshold spelled out here. An allowance with nothing in it renders
+                  no fill at all rather than one of zero width, which is what lets the
+                  stylesheet give every fill that does render a visible minimum. */}
+              <div className="quota-bar" data-fill={storageFillLevel(usage)}>
+                {usage.usedBytes > 0 ? (
+                  <div className="quota-bar-fill" style={{ width: `${filledPercent}%` }} />
+                ) : null}
+              </div>
             </div>
-          </div>
-        }
-      />
+          }
+        />
+      </FeatureGuide>
     </section>
   );
 }

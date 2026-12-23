@@ -18,6 +18,8 @@ import { frameClass } from "@/lib/beta/page-frame";
 import { requireActive, type ActiveCaller } from "@/lib/beta/session";
 import { flowStepIdSchema, readOwnStep } from "@/lib/beta/flows";
 import { slotIdSchema } from "@/lib/beta/slots";
+import FeatureGuide from "../guide/FeatureGuide";
+import GuideButton from "../guide/GuideButton";
 import CreateBatchButton from "./CreateBatchButton";
 import LoadingBuilder from "./LoadingBuilder";
 
@@ -95,35 +97,42 @@ export default async function BetaLoadingsPage({
 
   if (landing.kind === "empty") {
     return (
-      <section className={`product-tile-light ${frameClass("tool")}`}>
-        {back}
-        <h1 className="display-md">{translate("betaLoadingHeading", lang)}</h1>
-        <p className="notice">{translate(landing.says, lang)}</p>
-        <div className="record-actions">
-          <CreateBatchButton
-            prominence="primary"
-            ownNames={summaries.map((summary) => summary.name)}
-            slotId={landing.slotId}
-            flowStepId={landing.flowStepId}
-          />
-        </div>
-      </section>
+      <FeatureGuide feature="loadings" readerId={me.userId}>
+        <section className={`product-tile-light ${frameClass("tool")}`}>
+          {back}
+          <div className="list-head">
+            <h1 className="display-md">{translate("betaLoadingHeading", lang)}</h1>
+            <GuideButton />
+          </div>
+          <p className="notice">{translate(landing.says, lang)}</p>
+          <div className="record-actions">
+            <CreateBatchButton
+              prominence="primary"
+              ownNames={summaries.map((summary) => summary.name)}
+              slotId={landing.slotId}
+              flowStepId={landing.flowStepId}
+            />
+          </div>
+        </section>
+      </FeatureGuide>
     );
   }
 
   return (
-    <section className={`product-tile-light ${frameClass("tool")}`}>
-      {back}
-      {/* Keyed on the loading, so switching Batch remounts rather than
-          reconciling: every box on the screen keeps a draft of what is typed in
-          it, and reconciling would leave one Batch's half-typed width in another
-          Batch's box. */}
-      <LoadingBuilder
-        key={String(landing.loading.id)}
-        loading={landing.loading}
-        summaries={summaries}
-      />
-    </section>
+    <FeatureGuide feature="loadings" readerId={me.userId} batchId={landing.loading.id}>
+      <section className={`product-tile-light ${frameClass("tool")}`}>
+        {back}
+        {/* Keyed on the loading, so switching Batch remounts rather than
+            reconciling: every box on the screen keeps a draft of what is typed in
+            it, and reconciling would leave one Batch's half-typed width in another
+            Batch's box. The guide is outside the key, and keeps its state. */}
+        <LoadingBuilder
+          key={String(landing.loading.id)}
+          loading={landing.loading}
+          summaries={summaries}
+        />
+      </section>
+    </FeatureGuide>
   );
 }
 

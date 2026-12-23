@@ -20,7 +20,7 @@ Read this when no `drive` verb answers the question, when a screen needs data be
 
 Six probes live in `fixtures/` because the question each asks has no `drive`
 verb, and separate units each wrote their own copy before they were put here.
-Each takes `FAB_VERIFY_PLAYWRIGHT` and a cookie jar.
+Each takes `FAB_VERIFY_PLAYWRIGHT`, set as SKILL.md says, and a cookie jar.
 
 ## Names, boxes, options and facts
 

@@ -1,0 +1,35 @@
+# The first-use guides
+
+The first time an account opens 내 공정 (`/chips`), 내 레이아웃 (`/layouts`), 공정 슬롯 (`/slots`) or 모의 JobMaker (`/loadings`) in a browser, a popup of one to three cards says how to begin. Closing it any way is having read it, and the ? beside the heading opens it again at the first card. Detail pages, the home page and the sign-in pages have none. New surface, both cookies.
+
+## Sub-features
+
+- `once-per-account` keeps the reading in `localStorage` under `fab-guide-seen:<user id>:<feature>`, so two people on one PC each get their own first visit. Nothing is stored on the server.
+- `no-record-no-popup` keeps the guide from opening by itself where the browser cannot store that it was read. The ? works there.
+- `gives-way` keeps it from opening over another popup or while somebody is in a box, and it does not come late: that visit goes without.
+- `suggested-result` is 모의 JobMaker's other set, one card about reading the Job that 생성 has just made. It belongs to the one screen 생성 opened: a reload, a way back or another Batch puts the ? back to the two cards about making one. Both sets share one reading.
+
+## How to get to it (user POV)
+
+Open any of the four pages for the first time, or press the ? beside the heading. For the result card, open an e-beam step holding a layout, a dose and a beam current, press `모의 JobMaker`, then 생성.
+
+## Driving it with control-fab
+
+**The harness hides the guides**, so set `FAB_VERIFY_GUIDES=show` on every command about them. A new context has read nothing, so each `shot` or `drive` is a first visit again.
+
+```
+export FAB_VERIFY_PLAYWRIGHT=<repo>/.claude/skills/verify-fab-dashboard/playwright.mjs
+.claude/skills/verify-fab-dashboard/fixtures/feature-guide-scene.sh      # on a fresh start --build
+FAB_VERIFY_GUIDES=show control-fab shot /chips guide-1 light 1440
+FAB_VERIFY_GUIDES=show control-fab shot /chips guide-2 light 1440 "다음"
+for part in visits suggested barred sizes; do
+  node .claude/skills/verify-fab-dashboard/fixtures/feature-guide-probe.mjs $part <shots dir>
+done
+```
+
+The probe turns the guides on by itself, and its four parts can run side by side. `suggested` is the only thing here that reaches the result card, because that needs a real press of 생성 in the same tab.
+
+## Gotchas
+
+- **The key is spelled twice**, in `lib/beta/guide-seen.ts` and in `playwright.mjs`. `guide-seen.test.ts` fails when they differ.
+- **The popup is decided once, a frame after the page mounts.** A probe that asserts it is absent has to wait first, or it proves nothing.

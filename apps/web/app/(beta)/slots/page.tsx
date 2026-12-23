@@ -8,6 +8,8 @@ import { askedSlotDay } from "@/lib/beta/slot-calendar";
 import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import { labToday } from "@/lib/beta/lab-time";
 import { frameClass } from "@/lib/beta/page-frame";
+import FeatureGuide from "../guide/FeatureGuide";
+import GuideButton from "../guide/GuideButton";
 import SlotMonth from "./SlotMonth";
 
 /**
@@ -67,9 +69,12 @@ export default async function BetaSlotsPage({
   const t = (key: DictKey) => translate(key, lang);
 
   return (
-    <>
+    <FeatureGuide feature="slots" readerId={me.userId}>
       <section className={`product-tile-light ${frameClass("tool")}`}>
-        <h1 className="display-md">{t("betaSlotsHeading")}</h1>
+        <div className="list-head">
+          <h1 className="display-md">{t("betaSlotsHeading")}</h1>
+          <GuideButton />
+        </div>
         {/* 캘린더가 아래에 보이니 보기안좋네. The three equipment notices used to
             sit here, shut, and three headings over the month were still three
             lines of it the month did not get. 공정 슬롯 설명에 반드시 명시 is met
@@ -137,6 +142,6 @@ export default async function BetaSlotsPage({
             notice under it as well would be the same nothing said twice. */}
         {openSlots.length === 0 ? <p className="notice">{t("betaSlotsEmpty")}</p> : null}
       </section>
-    </>
+    </FeatureGuide>
   );
 }

@@ -26,6 +26,7 @@ import { withUnit } from "@/lib/beta/fact-run";
 import { patternRef } from "@/lib/beta/loading-pattern-list";
 import { chipsInWindow, jobsInWindow, shownWindow, JOB_BUILDER } from "@/lib/beta/loading-view";
 import { mixedWindows } from "@/lib/beta/substrate-thickness";
+import GuideButton from "../guide/GuideButton";
 import BatchBar from "./BatchBar";
 import { PickBox } from "./BlurBox";
 import ChipList from "./ChipList";
@@ -258,7 +259,10 @@ export default function LoadingBuilder({
 
   return (
     <>
-      <h1 className="display-md">{t("betaLoadingHeading")}</h1>
+      <div className="list-head">
+        <h1 className="display-md">{t("betaLoadingHeading")}</h1>
+        <GuideButton />
+      </div>
       {loading.mine ? null : <p className="notice notice-warn">{t("betaLoadingReadOnly")}</p>}
       {/* `사라진 패턴 {n}개가 배치에 남아 있어...`. Counted across every Job of the
           loading, because a hole in the arrangement is a fact about the loading

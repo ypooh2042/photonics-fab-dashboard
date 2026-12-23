@@ -66,13 +66,15 @@ it("keeps the progress group before the pen in reading order", async () => {
 });
 
 it("reveals both delete answers without taking focus from the can", async () => {
-  const view = new JSDOM("<!doctype html><body><div id=root></div></body>").window;
+  const view = new JSDOM("<!doctype html><body><div id=root></div></body>", { pretendToBeVisual: true }).window;
   const reveal = vi.fn();
   view.HTMLElement.prototype.scrollIntoView = reveal;
   vi.stubGlobal("window", view);
   vi.stubGlobal("self", view);
   vi.stubGlobal("document", view.document);
   vi.stubGlobal("HTMLElement", view.HTMLElement);
+  vi.stubGlobal("requestAnimationFrame", view.requestAnimationFrame.bind(view));
+  vi.stubGlobal("cancelAnimationFrame", view.cancelAnimationFrame.bind(view));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(view.document.getElementById("root")!);
   try {

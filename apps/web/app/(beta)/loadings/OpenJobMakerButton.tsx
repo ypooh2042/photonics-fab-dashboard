@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
+import { noteSuggestedBatch } from "@/lib/beta/guide-seen";
 import { batchHref, slotHref, stepHref } from "@/lib/beta/loading-view";
 import type { RecommendationResult } from "@/lib/beta/recommended-jobs";
 import BuilderDialog from "./BuilderDialog";
@@ -140,6 +141,7 @@ export default function OpenJobMakerButton({
       setFailure(result.ok ? null : result.failure);
       return;
     }
+    noteSuggestedBatch(result.data.batchId);
     window.location.assign(batchHref(result.data.batchId));
   }
 

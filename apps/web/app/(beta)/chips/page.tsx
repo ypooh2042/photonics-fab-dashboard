@@ -18,6 +18,7 @@ import { savedLoadingView } from "@/lib/beta/loading-view";
 import { RECORD_FACTS, RECORD_NAME } from "@/lib/beta/record-shape";
 import { uniqueNames } from "@/lib/beta/unique-names";
 import { frameClass } from "@/lib/beta/page-frame";
+import FeatureGuide from "../guide/FeatureGuide";
 import ArmedChip from "./ArmedChip";
 import ChipRowControls from "./ChipRowControls";
 import ChipTagFilter from "./ChipTagFilter";
@@ -262,7 +263,9 @@ export default async function BetaChipsPage() {
 
   return (
     <section className={`product-tile-light ${frameClass("tool")}`}>
-      <NewChipForm layouts={layouts} substrates={substrates} empty={chips.length === 0} />
+      <FeatureGuide feature="chips" readerId={me.userId}>
+        <NewChipForm layouts={layouts} substrates={substrates} empty={chips.length === 0} />
+      </FeatureGuide>
 
       {/* D32. One armed row for the whole listing, held by the provider rather
           than by each row's own copy of ChipRowControls. Everything inside

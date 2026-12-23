@@ -1,0 +1,87 @@
+import type { GuideFeature } from "./guides";
+
+/**
+ * Which guides an account has read, kept in the browser it read them in.
+ *
+ * changelog-seen.ts's arrangement with the account in the key, because the lab's
+ * PCs are shared: one person closing a guide must not take it from the next one
+ * to sign in. The id and not the login name, which would leave a list of names
+ * on that PC. An id is never handed on once its account has been active:
+ * `deleteAccountRow` removes only an account that never became a member.
+ */
+export const GUIDE_SEEN_PREFIX = "fab-guide-seen";
+
+/** The value of a guide that has been read. Anything else in its place is unread. */
+export const GUIDE_READ = "read";
+
+/** The value of one that has been put on screen, as long as `GUIDE_READ` so that a full storage which took this takes that. */
+const GUIDE_SHOWN = "open";
+
+export function guideSeenKey(readerId: number, feature: GuideFeature): string {
+  return `${GUIDE_SEEN_PREFIX}:${readerId}:${feature}`;
+}
+
+/**
+ * Whether a guide may open by itself now, which it may only where closing it can
+ * be remembered.
+ *
+ * SO IT WRITES BEFORE IT ANSWERS. The badge's dot can come back at every visit
+ * and cost nobody anything; a popup that covers the page at every visit is a
+ * fault. A browser that refuses the write, or drops it, never gets one, and its
+ * reader still has the ?.
+ */
+export function claimGuide(readerId: number, feature: GuideFeature): boolean {
+  const key = guideSeenKey(readerId, feature);
+  try {
+    const storage = window.localStorage;
+    if (storage.getItem(key) === GUIDE_READ) return false;
+    storage.setItem(key, GUIDE_SHOWN);
+    return storage.getItem(key) === GUIDE_SHOWN;
+  } catch {
+    return false;
+  }
+}
+
+export function markGuideRead(readerId: number, feature: GuideFeature): void {
+  try {
+    window.localStorage.setItem(guideSeenKey(readerId, feature), GUIDE_READ);
+  } catch {
+    // Only a guide opened from the ? reaches this in a browser that keeps
+    // nothing, and there is nothing to keep it from doing later.
+  }
+}
+
+/**
+ * The Batch 추천 Job 생성 has just made, told to the page it opens.
+ *
+ * OpenJobMakerButton leaves by a whole navigation, so no state survives it, and
+ * the URL cannot say it: a reload and a Back would say it again. A note that is
+ * taken when it is read says it once.
+ */
+const SUGGESTED_BATCH_KEY = "fab-suggested-batch";
+
+export function noteSuggestedBatch(batchId: number): void {
+  try {
+    window.sessionStorage.setItem(SUGGESTED_BATCH_KEY, String(batchId));
+  } catch {
+    // The builder then explains making a Job rather than reading this one.
+  }
+}
+
+export function takeSuggestedBatch(): number | null {
+  try {
+    const noted = window.sessionStorage.getItem(SUGGESTED_BATCH_KEY);
+    window.sessionStorage.removeItem(SUGGESTED_BATCH_KEY);
+    const batchId = Number(noted);
+    return Number.isInteger(batchId) && batchId > 0 ? batchId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a popup is up or somebody is in a box, either of which a guide would be taking the page from. */
+export function pageIsTaken(page: Document): boolean {
+  if (page.querySelector("dialog[open]") !== null) return true;
+  if ([...page.querySelectorAll("[popover]")].some((one) => one.matches(":popover-open"))) return true;
+  return page.activeElement?.matches("input, select, textarea, [contenteditable]") ?? false;
+}

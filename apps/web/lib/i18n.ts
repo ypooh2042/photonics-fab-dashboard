@@ -4553,6 +4553,77 @@ export const dictionary = {
     ko: "공공기관이 아닌 기업체 장비는 따로 검색해서 찾아야 합니다.",
     en: "Equipment at companies rather than public institutions has to be searched for separately.",
   },
+  // The first-use guides. lib/beta/guides.ts says which card each line is on.
+  betaGuideChips: { ko: "내 공정 안내", en: "My process guide" },
+  betaGuideLayouts: { ko: "내 레이아웃 안내", en: "My layouts guide" },
+  betaGuideSlots: { ko: "공정 슬롯 안내", en: "Process slots guide" },
+  betaGuideLoadings: { ko: "모의 JobMaker 안내", en: "Mock JobMaker guide" },
+  betaGuideBack: { ko: "이전", en: "Back" },
+  betaGuideNext: { ko: "다음", en: "Next" },
+  betaGuideDone: { ko: "알겠습니다", en: "Got it" },
+  betaGuideChipsStart: { ko: "레이아웃은 나중에 연결해도 됩니다", en: "You can link a layout later" },
+  betaGuideChipsStartWho: { ko: "전자빔 공정을 누가 맡을지 먼저 고르세요.", en: "Choose who will run the e-beam process." },
+  betaGuideChipsStartNoFile: {
+    ko: "파일이 아직 없다면 ‘레이아웃 없음’으로 시작하세요.",
+    en: "If your file isn’t ready, start with “No layout”.",
+  },
+  betaGuideChipsFlow: { ko: "기본 순서부터 불러오세요", en: "Start with the standard flow" },
+  betaGuideChipsFlowGenerate: {
+    ko: "빈 플로우에서 ‘추천 공정 생성’을 누르면 스텝이 순서대로 채워집니다.",
+    en: "In an empty flow, select “Generate the flow” to add the steps in order.",
+  },
+  betaGuideChipsFlowSaves: {
+    ko: "스텝을 열고 값을 바꾸면 자동으로 저장됩니다.",
+    en: "Open a step to edit its settings. Changes save automatically.",
+  },
+  betaGuideLayoutsUpload: { ko: "파일을 고르면 바로 업로드됩니다", en: "Uploads start as soon as you choose a file" },
+  betaGuideLayoutsUploadAnalysis: {
+    ko: "업로드가 끝나면 자동으로 분석합니다.",
+    en: "The site analyzes your layout automatically.",
+  },
+  betaGuideLayoutsUploadTools: {
+    ko: "분석이 끝나면 이름 옆 ⁝ 메뉴에서 ‘노광 시간 계산’을 열어 보세요.",
+    en: "Once it’s ready, open the ⁝ menu beside the file name and select “Estimate exposure time”.",
+  },
+  betaGuideSlotsCalendar: { ko: "달력에서 날짜를 먼저 확인하세요", en: "Check the calendar for an opening" },
+  betaGuideSlotsCalendarDay: {
+    ko: "공정 이름이나 막대가 표시된 날짜를 누르면 접수 조건이 보입니다.",
+    en: "Select a date marked with a process name or a bar to see the slot details.",
+  },
+  betaGuideSlotsCalendarStep: {
+    ko: "예약하려면 ‘내 공정’에서 해당 스텝을 열어 주세요.",
+    en: "To book it, open the matching step in “My process”.",
+  },
+  betaGuideSlotsBook: { ko: "날짜를 고른 뒤 예약을 마쳐 주세요", en: "Finish your booking" },
+  betaGuideSlotsBookPick: {
+    ko: "‘슬롯 고르기’에서 날짜를 고르고 ‘확인’을 누르세요.",
+    en: "Open “Pick a slot”, choose a date and select “Confirm”.",
+  },
+  betaGuideSlotsBookFinish: {
+    ko: "조건이 맞으면 ‘이 슬롯에 예약’을 눌러야 예약이 끝납니다.",
+    en: "If you meet the requirements, select “Book into this slot” to finish.",
+  },
+  betaGuideLoadingsJob: { ko: "Job을 직접 만드시나요?", en: "Creating a Job yourself?" },
+  betaGuideLoadingsJobAdd: { ko: "새 Batch에서 ‘Job 추가’를 열어 주세요.", en: "In a new Batch, select “Add Job”." },
+  betaGuideLoadingsJobMarkers: {
+    ko: "정렬 마커의 길이와 폭, P와 Q의 좌표를 채우면 ‘확인’을 누를 수 있습니다.",
+    en: "Enter the marker length and width and the coordinates of P and Q to enable “Confirm”.",
+  },
+  betaGuideLoadingsPattern: { ko: "내 레이아웃을 패턴으로 쓰세요", en: "Use your layout as a pattern" },
+  betaGuideLoadingsPatternImport: {
+    ko: "‘패턴 불러오기’에서 ‘내 패턴 가져오기’를 누르세요.",
+    en: "Open “Load a pattern” and select “Import my pattern”.",
+  },
+  betaGuideLoadingsPatternLayers: {
+    ko: "레이아웃을 고른 뒤 노광할 레이어를 지정하세요.",
+    en: "Choose your layout, then select the layers to expose.",
+  },
+  betaGuideSuggested: { ko: "추천 Job이 준비됐습니다", en: "Your suggested Job is ready" },
+  betaGuideSuggestedJob: { ko: "Job에서 빔 전류와 도즈를 확인하세요.", en: "Check the beam current and dose under Jobs." },
+  betaGuideSuggestedPatterns: {
+    ko: "패턴 목록에는 노광할 레이어가 표시됩니다.",
+    en: "Look under Patterns to see which layers will be exposed.",
+  },
 } as const;
 
 export type DictKey = keyof typeof dictionary;

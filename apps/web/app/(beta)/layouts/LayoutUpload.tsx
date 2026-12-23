@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { postBetaForm, type PostFailure } from "@/lib/beta/client";
 import { PlusIcon } from "../glyphs";
+import GuideButton from "../guide/GuideButton";
 
 /**
  * The plus beside the heading, and the whole of the upload.
@@ -106,6 +107,8 @@ export default function LayoutUpload({
       <label className="file-pick icon-btn" htmlFor={fileId}>
         <PlusIcon />
       </label>
+      {/* Before the filename, which comes and goes and can be long. */}
+      <GuideButton />
       {/* Always in the DOM and empty until there is something to say, because a
           live region inserted at the same moment as its text does not
           announce. */}

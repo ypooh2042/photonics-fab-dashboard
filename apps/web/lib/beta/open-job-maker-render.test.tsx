@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OpenJobMakerButton from "@/app/(beta)/loadings/OpenJobMakerButton";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { windowsOf } from "./cassette";
+import { takeSuggestedBatch } from "./guide-seen";
 import type { NamedLoading, RecommendationResult } from "./recommended-jobs";
 import type { LeftOutReason } from "./recommended-loading";
 
@@ -66,7 +67,7 @@ const ok = (body: unknown) => Promise.resolve(Response.json(body));
 beforeEach(() => {
   trail = [];
   reply = () => ok(answer([BATCH]));
-  dom = new JSDOM("<!doctype html><body><div id=root></div></body>");
+  dom = new JSDOM("<!doctype html><body><div id=root></div></body>", { url: "http://lab.example/" });
   const view = dom.window;
   view.HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -140,6 +141,16 @@ describe("모의 JobMaker on the way in", () => {
     reply = () => ok({ ...answer([BATCH]), batchId: 41 });
     await press(CREATE);
     expect(trail).toEqual(["save", "preview", "create", "go /loadings?batch=41"]);
+  });
+
+  it("tells the builder's guide which Batch was just made, and nothing when none was", async () => {
+    await enter();
+    await press(AS_IT_STANDS);
+    expect(takeSuggestedBatch()).toBeNull();
+    await press("모의 JobMaker");
+    reply = () => ok({ ...answer([BATCH]), batchId: 41 });
+    await press(CREATE);
+    expect(takeSuggestedBatch()).toBe(41);
   });
 
   it("opens the builder as it stands without creating", async () => {
