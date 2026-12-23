@@ -34,12 +34,12 @@ const sitePassword = fs.readFileSync(path.join(dir, "credentials"), "utf8").spli
 const DESIGNER = { username: "designer_u10", password: "DesignPass_123" };
 const ADMIN = { username: "admin_u10", password: "AdminPass_123" };
 const PAGES = [
-  { route: "/chips", name: "내 공정 안내", first: "레이아웃은 나중에 연결해도 됩니다", cards: 2 },
-  { route: "/layouts", name: "내 레이아웃 안내", first: "파일을 고르면 바로 업로드됩니다", cards: 1 },
-  { route: "/slots", name: "공정 슬롯 안내", first: "달력에서 날짜를 먼저 확인하세요", cards: 2 },
-  { route: "/loadings", name: "모의 JobMaker 안내", first: "Job을 직접 만드시나요?", cards: 2 },
+  { route: "/chips", name: "내 공정 안내", first: "칩마다 공정 순서를 계획하세요", cards: 3 },
+  { route: "/layouts", name: "내 레이아웃 안내", first: "레이아웃을 올려 노광 시간을 가늠하세요", cards: 1 },
+  { route: "/slots", name: "공정 슬롯 안내", first: "예약할 수 있는 공정 날짜를 찾으세요", cards: 2 },
+  { route: "/loadings", name: "모의 JobMaker 안내", first: "전자빔 노광을 미리 연습하세요", cards: 2 },
 ];
-const RESULT = "추천 Job이 준비됐습니다";
+const RESULT = "노광 연습용 추천 Job을 확인하세요";
 const MAKE = PAGES[3].first;
 
 const problems = [];
@@ -108,13 +108,19 @@ async function visits() {
     if (cards > 1) {
       await page.keyboard.press("Enter");
       claim(`${route} turns to the second card`, (await card(page)) !== first, true);
-      claim(`${route} keeps the focus on the same press`, await focused(page), "알겠습니다");
+      claim(`${route} keeps the focus on the same press`, await focused(page), cards === 2 ? "알겠습니다" : "다음");
       await shot(page, `${label}-2`);
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Enter");
       claim(`${route} goes back to the first`, await card(page), first);
       claim(`${route} leaves the focus on 다음`, await focused(page), "다음");
       await page.keyboard.press("Enter");
+      if (cards === 3) {
+        await page.keyboard.press("Enter");
+        claim("the third card covers measurements", await card(page), "완료한 스텝과 실측값을 기록하세요");
+        claim("the last press is focused", await focused(page), "알겠습니다");
+        await shot(page, `${label}-3`);
+      }
     }
     await page.keyboard.press("Enter");
     claim(`${route} closes on the last press`, await card(page), null);
@@ -221,26 +227,64 @@ async function barred() {
   claim("somebody already in a box is left alone", [await card(quick), await quick.evaluate(() => document.activeElement?.tagName)], [null, "INPUT"]);
 }
 
-// Every card at the three widths, in both languages and themes.
+// Wait for the local fonts before comparing the press across cards. A missing
+// card must fail too, even if there was no dialog to overflow.
+async function measure(page, name) {
+  const dialog = page.locator("dialog[open]");
+  await dialog.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const { over, frame } = await dialog.evaluate((popup) => {
+    const box = popup.getBoundingClientRect();
+    const next = popup.querySelector(".button-primary").getBoundingClientRect();
+    return {
+      over: [
+        document.documentElement.scrollWidth - innerWidth,
+        popup.scrollWidth - popup.clientWidth,
+        popup.scrollHeight - popup.clientHeight,
+      ].map((by) => Math.max(0, by)),
+      frame: [box.height, next.x, next.y, next.width].map(Math.round),
+    };
+  });
+  if (over.some((by) => by > 0)) claim(`${name} fits`, over, [0, 0, 0]);
+  await shot(page, name);
+  return frame;
+}
+
 async function sizes() {
-  for (const width of [1440, 834, 400]) {
+  for (const width of [400, 834, 1440]) {
     for (const colorScheme of ["light", "dark"]) {
       for (const lang of ["ko", "en"]) {
-        const sized = await reader(ADMIN, { viewport: { width, height: 900 }, colorScheme });
+        const label = `${width}-${colorScheme}-${lang}`;
+        const sized = await reader(DESIGNER, { viewport: { width, height: 900 }, colorScheme });
         await sized.context().addCookies([{ name: "lang", value: lang, url: base }]);
-        for (const { route } of PAGES) {
-          await go(sized, route);
-          for (let at = 1; (await sized.locator("dialog[open]").count()) > 0; at += 1) {
-            const over = await sized.evaluate(() => {
-              const popup = document.querySelector("dialog[open]");
-              return [document.documentElement.scrollWidth - innerWidth, popup.scrollWidth - popup.clientWidth, popup.scrollHeight - popup.clientHeight].map((by) => Math.max(0, by));
-            });
-            if (over.some((by) => by > 0)) claim(`${route} card ${at} fits at ${width} ${colorScheme} ${lang}`, over, [0, 0, 0]);
-            await shot(sized, `${route.slice(1)}-${width}-${colorScheme}-${lang}-${at}`);
+        for (const { route, cards } of PAGES) {
+          await sized.goto(base + route);
+          let first;
+          for (let at = 1; at <= cards; at += 1) {
+            const name = `${route.slice(1)}-${label}-${at}`;
+            const frame = await measure(sized, name);
+            first ??= frame;
+            claim(`${name} keeps the dialog and forward button still`, frame, first);
             await sized.locator("dialog[open] .record-actions button").last().click();
-            await sized.waitForTimeout(120);
+            await sized.waitForTimeout(200);
           }
+          claim(`${route} closes after ${cards} cards`, await sized.locator("dialog[open]").count(), 0);
+          await shot(sized, `${route.slice(1)}-${label}-closed`);
         }
+        // A new reading, made from the actual recommendation in this tab.
+        await sized.evaluate(() => localStorage.clear());
+        await sized.goto(`${base}/chips/2?step=8`);
+        await sized.waitForLoadState("networkidle");
+        const detail = sized.getByRole("button", {
+          name: lang === "ko" ? "선택한 스텝 열기" : "Open the selected step",
+          exact: true,
+        });
+        if (await detail.isVisible()) await detail.click();
+        await sized.getByRole("button", { name: lang === "ko" ? "모의 JobMaker" : "Mock JobMaker", exact: true }).click();
+        await sized.getByRole("button", { name: lang === "ko" ? "생성" : "Create", exact: true }).click();
+        await sized.waitForURL(/\/loadings\?batch=/);
+        claim(`suggested ${label}`, await card(sized), lang === "ko" ? RESULT : "Review your suggested practice Job");
+        await measure(sized, `suggested-${label}-1`);
         await sized.context().close();
       }
     }

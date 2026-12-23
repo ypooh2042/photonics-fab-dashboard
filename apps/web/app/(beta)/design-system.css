@@ -7126,17 +7126,182 @@
   background-color: rgba(0, 0, 0, 0.4);
 }
 
-/* The first-use guide's card. The height a drawing will fill, and the sentences
-   under it: what the popup needs to stand up before either is drawn. */
-.beta-root .guide-figure {
-  aspect-ratio: 2 / 1;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--rounded-sm);
+/* A 좋아요. Keep the existing + beside the heading, including the file
+   picker's label. Its filename comes after both buttons. */
+.beta-root .icon-btn.guide-help {
+  border-radius: var(--rounded-full);
+  color: var(--color-primary);
+  font: var(--type-caption-strong);
+  flex: none;
 }
 
-.beta-root .guide-card {
-  display: grid;
+.beta-root .file-field:has(.guide-help) {
   gap: var(--space-xs);
+}
+
+.beta-root .guide-dialog[open] {
+  padding: var(--space-lg);
+  gap: var(--space-md);
+  border-radius: var(--rounded-lg);
+  background-color: var(--color-canvas);
+  max-height: calc(100dvh - 2 * var(--space-md));
+  grid-template-columns: minmax(0, 1fr);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.beta-root .guide-dialog > .list-head {
+  width: 100%;
+  color: var(--color-ink-muted-80);
+}
+
+.beta-root .guide-dialog .meta {
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.beta-root .guide-dialog .icon-btn {
+  margin-inline-start: auto;
+  border-radius: var(--rounded-full);
+  border: none;
+  width: 28px;
+  height: 28px;
+  background-color: var(--color-canvas-parchment);
+}
+
+/* Let the longest translation in this deck set the height. Only the
+   current card is visible or spoken. */
+.beta-root .guide-copy {
+  display: grid;
+}
+
+.beta-root .guide-copy > .guide-card,
+.beta-root .guide-copy > [aria-hidden] {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+}
+
+.beta-root .guide-copy > [aria-hidden] {
+  visibility: hidden;
+}
+
+.beta-root .guide-copy .tagline {
+  text-wrap: balance;
+}
+
+.beta-root .guide-copy p {
+  font: var(--type-body);
+  letter-spacing: var(--track-body);
+  color: var(--color-ink-muted-80);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.beta-root .guide-copy p + p {
+  margin-top: var(--space-xxs);
+}
+
+.beta-root .guide-copy strong {
+  color: var(--color-body);
+  font-weight: 600;
+}
+
+.beta-root .guide-dialog > .record-actions {
+  width: 100%;
+  justify-content: flex-end;
+  margin-top: var(--space-xxs);
+}
+
+/* 다음 and 알겠습니다 must occupy the same space, including on the third card. */
+.beta-root .guide-dialog .button-primary {
+  min-width: 7rem;
+}
+
+.beta-root .guide-progress {
+  display: flex;
+  gap: var(--space-xxs);
+  margin-inline-end: auto;
+}
+
+.beta-root .guide-progress > span {
+  height: 5px;
+  width: var(--space-sm);
+  background-color: var(--color-ring-soft);
+  border-radius: var(--rounded-pill);
+}
+
+.beta-root .guide-progress > [data-current="true"] {
+  width: var(--space-lg);
+  background-color: var(--color-primary);
+}
+
+.beta-root .guide-figure {
+  background: radial-gradient(var(--color-hairline) 0.8px, transparent 0.9px) center / 14px 14px var(--color-canvas-parchment);
+  border-radius: var(--rounded-md);
+}
+
+.beta-root .guide-figure svg {
+  display: block;
+  width: 100%;
+  font: var(--type-caption);
+  fill: var(--color-body);
+}
+
+.beta-root .guide-figure rect {
+  fill: var(--color-canvas);
+  stroke: var(--color-hairline);
+}
+
+.beta-root .guide-figure path {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.beta-root .guide-figure circle {
+  fill: var(--color-primary);
+}
+
+.beta-root .guide-figure .guide-rule {
+  fill: var(--color-canvas);
+  stroke: var(--color-control-border);
+  stroke-width: 1;
+}
+
+.beta-root .guide-figure .guide-selection {
+  fill: color-mix(in srgb, var(--color-primary) 9%, var(--color-canvas));
+  stroke: var(--color-primary);
+}
+
+.beta-root .guide-figure .guide-label {
+  font: var(--type-caption-strong);
+  fill: var(--color-primary);
+}
+
+.beta-root .guide-figure .guide-done {
+  fill: var(--color-status-ok);
+  stroke: var(--color-status-ok);
+}
+
+.beta-root .guide-figure .guide-check {
+  stroke: var(--color-canvas);
+}
+
+@media (max-width: 700px) {
+  .beta-root .guide-dialog[open] {
+    padding: var(--space-md);
+    gap: var(--space-sm);
+  }
+
+  .beta-root .guide-copy p {
+    font: var(--type-caption);
+    letter-spacing: var(--track-caption);
+    line-height: 1.6;
+  }
 }
 
 .beta-root .slot-pick-dialog-list {

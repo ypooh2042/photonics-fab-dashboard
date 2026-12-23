@@ -109,6 +109,7 @@ describe("the guide on a first visit", () => {
       escape,
       done: async () => {
         await press(NEXT);
+        await press(NEXT);
         await press(DONE);
       },
     };
@@ -192,6 +193,30 @@ describe("the ? beside the heading", () => {
 });
 
 describe("the cards", () => {
+  it.each(["ko", "en"] as const)("draws every card and marks its controls in %s", (lang) => {
+    expect(GUIDE_DECKS.chips).toHaveLength(3);
+    for (const deck of Object.values(GUIDE_DECKS)) {
+      for (const card of deck) {
+        const markup = renderToString(
+          <LanguageProvider initialLang={lang}>
+            <GuideDialog open name="Guide" cards={[card]} onClose={() => {}} />
+          </LanguageProvider>,
+        );
+        const fragment = JSDOM.fragment(markup);
+        const svg = fragment.querySelector(".guide-figure[aria-hidden=true] svg");
+        expect(svg?.querySelector("text")).toBeTruthy();
+        if (lang === "en") expect(svg?.textContent).not.toMatch(/[가-힣]/);
+        const paragraphs = [...fragment.querySelectorAll(".guide-card p")];
+        expect(paragraphs.map((p) => p.textContent)).toEqual(card.lines.map((key) => translate(key, lang)));
+        if (card.figure === "slotBooking") {
+          expect(paragraphs.flatMap((p) => [...p.querySelectorAll("strong")].map((s) => s.textContent))).toEqual(
+            lang === "ko" ? ["슬롯 고르기", "확인", "이 슬롯에 예약"] : ["Pick a slot", "Confirm", "Book into this slot"],
+          );
+        }
+      }
+    }
+  });
+
   it("start on the press that goes on", async () => {
     await arrive();
     expect(dom.window.document.activeElement?.textContent).toBe(NEXT);
@@ -203,7 +228,11 @@ describe("the cards", () => {
     await press(NEXT);
     expect(spoken.isConnected).toBe(true);
     expect(spoken.textContent).toContain(translate(GUIDE_DECKS.chips[1]!.heading, "ko"));
+    expect(dom.window.document.activeElement?.textContent).toBe(NEXT);
+    await press(NEXT);
+    expect(spoken.textContent).toContain("실측값");
     expect(dom.window.document.activeElement?.textContent).toBe(DONE);
+    await press(BACK);
     await press(BACK);
     expect(heading()).toBe(first("chips"));
     expect(dom.window.document.activeElement?.textContent).toBe(NEXT);
@@ -211,6 +240,7 @@ describe("the cards", () => {
 
   it("do not let a double click on 다음 close the last card unread", async () => {
     await arrive();
+    await press(NEXT);
     await press(NEXT);
     await press(DONE, 2);
     expect(popup()).not.toBeNull();

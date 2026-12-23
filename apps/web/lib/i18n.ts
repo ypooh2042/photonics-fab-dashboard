@@ -4561,8 +4561,12 @@ export const dictionary = {
   betaGuideBack: { ko: "이전", en: "Back" },
   betaGuideNext: { ko: "다음", en: "Next" },
   betaGuideDone: { ko: "알겠습니다", en: "Got it" },
-  betaGuideChipsStart: { ko: "레이아웃은 나중에 연결해도 됩니다", en: "You can link a layout later" },
-  betaGuideChipsStartWho: { ko: "전자빔 공정을 누가 맡을지 먼저 고르세요.", en: "Choose who will run the e-beam process." },
+  // Paired quotes identify the control to emphasise, wherever it falls in the translation.
+  betaGuideChipsStart: { ko: "칩마다 공정 순서를 계획하세요", en: "Plan the process for each chip" },
+  betaGuideChipsStartWho: {
+    ko: "칩을 만들 때 전자빔 공정을 누가 맡을지 고르세요.",
+    en: "Choose who will run the e-beam process.",
+  },
   betaGuideChipsStartNoFile: {
     ko: "파일이 아직 없다면 ‘레이아웃 없음’으로 시작하세요.",
     en: "If your file isn’t ready, start with “No layout”.",
@@ -4574,24 +4578,37 @@ export const dictionary = {
   },
   betaGuideChipsFlowSaves: {
     ko: "스텝을 열고 값을 바꾸면 자동으로 저장됩니다.",
-    en: "Open a step to edit its settings. Changes save automatically.",
+    en: "Changes to a step’s settings are saved automatically.",
   },
-  betaGuideLayoutsUpload: { ko: "파일을 고르면 바로 업로드됩니다", en: "Uploads start as soon as you choose a file" },
+  betaGuideChipsProgress: { ko: "완료한 스텝과 실측값을 기록하세요", en: "Record progress and measurements" },
+  betaGuideChipsMark: {
+    ko: "목록에서 마친 스텝의 점을 누르면 그 스텝까지 완료로 표시됩니다.",
+    en: "In the list, select a step’s dot to mark it and all earlier steps as done.",
+  },
+  betaGuideChipsMeasure: {
+    ko: "마지막 스텝까지 마치면 실측값을 적을 수 있습니다.",
+    en: "After the last step, enter any measurements you have.",
+  },
+  betaGuideChipsFinish: {
+    ko: "기록을 마치면 ‘공정 최종 완료’를 누르세요.",
+    en: "Select “Close the flow” when you’re finished.",
+  },
+  betaGuideLayoutsUpload: { ko: "레이아웃을 올려 노광 시간을 가늠하세요", en: "Upload a layout to estimate exposure time" },
   betaGuideLayoutsUploadAnalysis: {
-    ko: "업로드가 끝나면 자동으로 분석합니다.",
-    en: "The site analyzes your layout automatically.",
+    ko: "파일을 고르면 업로드와 분석이 바로 시작됩니다.",
+    en: "Choosing a file starts the upload and analysis.",
   },
   betaGuideLayoutsUploadTools: {
     ko: "분석이 끝나면 이름 옆 ⁝ 메뉴에서 ‘노광 시간 계산’을 열어 보세요.",
     en: "Once it’s ready, open the ⁝ menu beside the file name and select “Estimate exposure time”.",
   },
-  betaGuideSlotsCalendar: { ko: "달력에서 날짜를 먼저 확인하세요", en: "Check the calendar for an opening" },
+  betaGuideSlotsCalendar: { ko: "예약할 수 있는 공정 날짜를 찾으세요", en: "Find an open process slot" },
   betaGuideSlotsCalendarDay: {
     ko: "공정 이름이나 막대가 표시된 날짜를 누르면 접수 조건이 보입니다.",
     en: "Select a date marked with a process name or a bar to see the slot details.",
   },
   betaGuideSlotsCalendarStep: {
-    ko: "예약하려면 ‘내 공정’에서 해당 스텝을 열어 주세요.",
+    ko: "예약하려면 ‘내 공정’에서 해당 스텝을 여세요.",
     en: "To book it, open the matching step in “My process”.",
   },
   betaGuideSlotsBook: { ko: "날짜를 고른 뒤 예약을 마쳐 주세요", en: "Finish your booking" },
@@ -4603,8 +4620,12 @@ export const dictionary = {
     ko: "조건이 맞으면 ‘이 슬롯에 예약’을 눌러야 예약이 끝납니다.",
     en: "If you meet the requirements, select “Book into this slot” to finish.",
   },
-  betaGuideLoadingsJob: { ko: "Job을 직접 만드시나요?", en: "Creating a Job yourself?" },
-  betaGuideLoadingsJobAdd: { ko: "새 Batch에서 ‘Job 추가’를 열어 주세요.", en: "In a new Batch, select “Add Job”." },
+  betaGuideLoadingsJob: { ko: "전자빔 노광을 미리 연습하세요", en: "Rehearse an e-beam exposure" },
+  betaGuideLoadingsPractice: {
+    ko: "여기서 만든 Job은 실제 장비로 전송되지 않습니다.",
+    en: "Jobs you create here are never sent to the machine.",
+  },
+  betaGuideLoadingsJobAdd: { ko: "새 Batch에서 ‘Job 추가’를 누르세요.", en: "In a new Batch, select “Add Job”." },
   betaGuideLoadingsJobMarkers: {
     ko: "정렬 마커의 길이와 폭, P와 Q의 좌표를 채우면 ‘확인’을 누를 수 있습니다.",
     en: "Enter the marker length and width and the coordinates of P and Q to enable “Confirm”.",
@@ -4618,7 +4639,7 @@ export const dictionary = {
     ko: "레이아웃을 고른 뒤 노광할 레이어를 지정하세요.",
     en: "Choose your layout, then select the layers to expose.",
   },
-  betaGuideSuggested: { ko: "추천 Job이 준비됐습니다", en: "Your suggested Job is ready" },
+  betaGuideSuggested: { ko: "노광 연습용 추천 Job을 확인하세요", en: "Review your suggested practice Job" },
   betaGuideSuggestedJob: { ko: "Job에서 빔 전류와 도즈를 확인하세요.", en: "Check the beam current and dose under Jobs." },
   betaGuideSuggestedPatterns: {
     ko: "패턴 목록에는 노광할 레이어가 표시됩니다.",

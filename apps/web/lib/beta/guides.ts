@@ -22,6 +22,7 @@ export type GuideDeck = GuideFeature | "suggestedJob";
 export type GuideFigureName =
   | "chipWithoutLayout"
   | "standardFlow"
+  | "stepProgress"
   | "layoutTools"
   | "slotCalendar"
   | "slotBooking"
@@ -62,6 +63,11 @@ export const GUIDE_DECKS: Readonly<Record<GuideDeck, Cards>> = {
       heading: "betaGuideChipsFlow",
       lines: ["betaGuideChipsFlowGenerate", "betaGuideChipsFlowSaves"],
     },
+    {
+      figure: "stepProgress",
+      heading: "betaGuideChipsProgress",
+      lines: ["betaGuideChipsMark", "betaGuideChipsMeasure", "betaGuideChipsFinish"],
+    },
   ],
   layouts: [
     {
@@ -86,7 +92,7 @@ export const GUIDE_DECKS: Readonly<Record<GuideDeck, Cards>> = {
     {
       figure: "jobMarkers",
       heading: "betaGuideLoadingsJob",
-      lines: ["betaGuideLoadingsJobAdd", "betaGuideLoadingsJobMarkers"],
+      lines: ["betaGuideLoadingsPractice", "betaGuideLoadingsJobAdd", "betaGuideLoadingsJobMarkers"],
     },
     {
       figure: "jobPattern",
@@ -98,7 +104,7 @@ export const GUIDE_DECKS: Readonly<Record<GuideDeck, Cards>> = {
     {
       figure: "suggestedJob",
       heading: "betaGuideSuggested",
-      lines: ["betaGuideSuggestedJob", "betaGuideSuggestedPatterns"],
+      lines: ["betaGuideLoadingsPractice", "betaGuideSuggestedJob", "betaGuideSuggestedPatterns"],
     },
   ],
 };

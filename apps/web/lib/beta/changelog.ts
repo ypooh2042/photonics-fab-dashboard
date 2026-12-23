@@ -41,6 +41,12 @@ export const RELEASES: readonly Release[] = [
     version: "1.1",
     date: "2026-12-23",
     lines: [
+      {
+        kind: "added",
+        date: "2026-12-23",
+        ko: "내 공정, 내 레이아웃, 공정 슬롯, 모의 JobMaker를 처음 열면 사용법이 보입니다. 제목 옆 ?를 누르면 다시 볼 수 있습니다.",
+        en: "My process, My layouts, Process slots and Mock JobMaker each show a short guide on your first visit. Select ? beside the heading to see it again.",
+      },
       // Sign-in, where it goes next
       {
         kind: "fixed",

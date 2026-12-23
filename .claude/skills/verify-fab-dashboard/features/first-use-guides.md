@@ -11,6 +11,8 @@ The first time an account opens 내 공정 (`/chips`), 내 레이아웃 (`/layou
 
 ## How to get to it (user POV)
 
+내 공정 has three cards, from planning a chip and generating the standard flow to marking progress and entering measurements. 내 레이아웃 has one about uploads and exposure time. 공정 슬롯 separates calendar details from the final booking press. 모의 JobMaker has two cards about rehearsing an exposure, or one about the suggested Job.
+
 Open any of the four pages for the first time, or press the ? beside the heading. For the result card, open an e-beam step holding a layout, a dose and a beam current, press `모의 JobMaker`, then 생성.
 
 ## Driving it with control-fab
@@ -27,7 +29,7 @@ for part in visits suggested barred sizes; do
 done
 ```
 
-The probe turns the guides on by itself, and its four parts can run side by side. `suggested` is the only thing here that reaches the result card, because that needs a real press of 생성 in the same tab.
+The probe turns the guides on by itself, and its four parts can run side by side. Both `suggested` and `sizes` press 생성 in the same tab to reach the result card. The latter creates one Batch per viewport, language and theme in the disposable database. It checks the dialog height and forward button position against the first card, then captures each heading with the guide closed. The first and last cards in 내 공정 are 칩마다 공정 순서를 계획하세요 and 완료한 스텝과 실측값을 기록하세요.
 
 ## Gotchas
 

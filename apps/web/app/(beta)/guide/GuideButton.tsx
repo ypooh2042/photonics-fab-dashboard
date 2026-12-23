@@ -20,7 +20,7 @@ export default function GuideButton() {
     <button
       ref={button}
       type="button"
-      className={actionClass({ form: "glyph", tone: "neutral" })}
+      className={`${actionClass({ form: "glyph", tone: "neutral" })} guide-help`}
       aria-label={name}
       aria-haspopup="dialog"
       onClick={show}
