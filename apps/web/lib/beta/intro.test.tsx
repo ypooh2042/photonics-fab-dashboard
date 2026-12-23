@@ -11,6 +11,7 @@ const files = vi.hoisted(() => new Set<string>());
 const chips = vi.hoisted(() => [] as object[]);
 vi.mock("node:fs", async (original) => ({
   ...await original<typeof import("node:fs")>(),
+  accessSync: () => {},
   statSync: (path: string) => files.has(path.split("/").pop()!) ? { isFile: () => true } : undefined,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -68,4 +69,19 @@ it("remembers a stop for this reader only and declines motion or storage restric
   expect(claimIntro(8, false)).toBe(false);
   expect(claimIntro(undefined, false)).toBe(false);
   window.close();
+});
+
+it("keeps the site available and logs one failure when stat throws", async () => {
+  const stat = vi.spyOn(await import("node:fs"), "statSync").mockImplementation(() => {
+    throw new Error("unreadable intro");
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const html = await pages();
+    for (const page of html) expect(page).not.toMatch(/<video|소개 영상|guide-help/);
+    expect(log).toHaveBeenCalledTimes(1);
+  } finally {
+    stat.mockRestore();
+    log.mockRestore();
+  }
 });

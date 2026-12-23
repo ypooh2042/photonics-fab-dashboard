@@ -73,6 +73,9 @@ export default function RecentFlowHero({
   }
 
   return (
+    // On phones the editor and cards precede a tall picture. The picture
+    // has no controls, so Tab still follows the visible order. The no-flow
+    // link stays above the cards, in its original DOM order.
     <div className="flow-hero" data-art={flow.kind === "flow" && flow.hero.kind === "rendered" ? "render" : "lines"}>
       {flow.kind === "no-flow" ? (
         <div className="flow-hero-art">

@@ -1035,6 +1035,10 @@ export const dictionary = {
     en: "Your layout will appear here once you create your first flow.",
   },
   betaIntroSound: { ko: "소리 켜고 처음부터", en: "Restart with sound" },
+  betaIntroFailed: {
+    ko: "영상을 불러오지 못했습니다. 재생을 눌러 다시 시도하세요.",
+    en: "The video could not load. Select Play to try again.",
+  },
   betaIntroPlay: { ko: "재생", en: "Play" },
   betaIntroPause: { ko: "일시 정지", en: "Pause" },
   betaIntroSeek: { ko: "재생 위치", en: "Playback position" },

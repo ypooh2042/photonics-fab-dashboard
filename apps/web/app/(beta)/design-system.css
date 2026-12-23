@@ -11243,6 +11243,11 @@
   max-height: max(10rem, calc(100dvh - 12rem));
 }
 
+/* Reserve the extra notice row so Play stays in reach on a sideways phone. */
+.beta-root .intro-dialog:has(.notice-error) .intro-video {
+  max-height: max(5rem, calc(100dvh - 16rem));
+}
+
 .beta-root .intro-controls {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
