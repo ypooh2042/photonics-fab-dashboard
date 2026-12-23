@@ -3,6 +3,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Intro, { IntroHelp, IntroLink, IntroPreview } from "@/app/(beta)/intro/Intro";
+import { dictionary } from "@/lib/i18n";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { claimIntro, markIntroSeen } from "./intro-seen";
 
@@ -190,4 +191,60 @@ it("allows a tablet to start", async () => {
 it("does not treat a low mouse window as a phone", async () => {
   await render({ width: 844, height: 390 });
   expect(starts).toHaveLength(1);
+});
+
+const elapse = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
+
+it.each(["preview", "dialog"])("keeps a slow %s alive while data arrives, then detects a stall", async where => {
+  vi.useFakeTimers();
+  await render({ reduce: where === "dialog" });
+  if (where === "dialog") await click(launch());
+  const video = where === "dialog" ? movie() : preview();
+  const failed = () => where === "dialog"
+    ? !!document.querySelector('[role="alert"]')
+    : !video.hasAttribute("src");
+  // Before the first frame and after seeking, playback can stand still
+  // through several downloads. Only the last ten seconds are silent.
+  for (const position of [0, 60]) {
+    video.currentTime = position;
+    await fire(video, "timeupdate");
+    for (let i = 0; i < 3; i++) {
+      await elapse(6000);
+      expect(failed()).toBe(false);
+      await fire(video, "progress");
+    }
+  }
+  await elapse(9999);
+  expect(failed()).toBe(false);
+  await elapse(1);
+  expect(failed()).toBe(true);
+});
+
+it("does not time out a paused movie even if more data arrives", async () => {
+  vi.useFakeTimers();
+  await render({ reduce: true });
+  await click(launch());
+  await fire(movie(), "pause");
+  await fire(movie(), "progress");
+  await elapse(15000);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("clears the failure when playback resumes outside the dialog controls", async () => {
+  await render({ reduce: true });
+  await click(launch());
+  await fire(movie(), "error");
+  expect(get('[role="alert"]')).not.toBeNull();
+  await act(async () => movie().play());
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(get(".intro-controls button").textContent).toBe(dictionary.betaIntroPause.ko);
+});
+
+it.each(["pause", "help"])("preserves keyboard focus on preview failure from %s", async from => {
+  await render();
+  const help = get(".guide-help");
+  (from === "pause" ? pause() : help).focus();
+  await fire(preview(), "error");
+  expect(document.activeElement).toBe(from === "pause" ? launch() : help);
+  expect(claimIntro(7, false)).toBe(true);
 });

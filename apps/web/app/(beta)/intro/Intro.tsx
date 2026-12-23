@@ -30,8 +30,9 @@ function preventHeldEnter(event: KeyboardEvent) {
 }
 
 // A connection can hang without an error, including before the first frame.
-// Watch elapsed playback rather than network activity. A paused tab, a reader
-// pausing the player, and a fully buffered video are all ordinary cases.
+// Slow connections keep downloading while the first frame or a seek waits.
+// Count either new data or playback advancing, but never rearm on a paused tab
+// or when the reader has paused the player.
 function watchPlayback(video: HTMLVideoElement, fail: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let position = 0;
@@ -47,16 +48,18 @@ function watchPlayback(video: HTMLVideoElement, fail: () => void) {
       else fail();
     }, 10000);
   }
-  function progress() {
-    if (timer !== undefined && video.currentTime !== position) arm();
+  function progress(event: Event) {
+    if (timer !== undefined && (event.type === "progress" || video.currentTime !== position)) arm();
   }
   video.addEventListener("play", arm);
+  video.addEventListener("progress", progress);
   video.addEventListener("timeupdate", progress);
   video.addEventListener("error", fail);
   for (const event of ["pause", "ended", "emptied"]) video.addEventListener(event, clear);
   return () => {
     clear();
     video.removeEventListener("play", arm);
+    video.removeEventListener("progress", progress);
     video.removeEventListener("timeupdate", progress);
     video.removeEventListener("error", fail);
     for (const event of ["pause", "ended", "emptied"]) video.removeEventListener(event, clear);
@@ -211,13 +214,18 @@ export function IntroPreview() {
   const [started, setStarted] = useState(false);
   const [stopped, setStopped] = useState(false);
 
+  function returnToPoster() {
+    if (document.activeElement === pause.current) launch.current?.focus();
+    setStopped(true);
+  }
+
   useEffect(() => {
     const video = preview.current;
     if (!video || stopped || launched || !window.IntersectionObserver) return;
     const phone = window.matchMedia(PHONE);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
-    const unwatch = watchPlayback(video, () => setStopped(true));
+    const unwatch = watchPlayback(video, returnToPoster);
 
     function release() {
       if (!video?.hasAttribute("src")) return;
@@ -246,7 +254,7 @@ export function IntroPreview() {
       }
       if (video.paused && !video.ended) {
         void video.play().catch((error) => {
-          if (error.name !== "AbortError") setStopped(true);
+          if (error.name !== "AbortError") returnToPoster();
         });
       }
     }
@@ -270,9 +278,8 @@ export function IntroPreview() {
   }, [readerId, launched, stopped]);
 
   function stop() {
-    if (document.activeElement === pause.current) launch.current?.focus();
     markIntroSeen(readerId);
-    setStopped(true);
+    returnToPoster();
   }
 
   return (
@@ -385,6 +392,7 @@ function Player({
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => setTime(Math.floor(event.currentTarget.currentTime))}
         onPlay={() => setPlaying(true)}
+        onPlaying={() => setFailed(false)}
         onPause={() => setPlaying(false)}
         onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
       />
