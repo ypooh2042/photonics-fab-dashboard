@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-23",
     lines: [
       {
+        kind: "fixed",
+        date: "2026-12-23",
+        ko: "내 공정에서 파일 이름과 진행 정보가 여러 줄로 표시될 때 공정 제목을 세로 가운데에 맞췄습니다.",
+        en: "In My process, flow titles now align with the vertical center of the file name and progress details when they wrap.",
+      },
+      {
         kind: "added",
         date: "2026-12-23",
         ko: "첫 공정을 만들기 전에는 홈에서 소개 영상이 소리 없이 재생됩니다. 홈 제목 옆 ?나 로그인 화면의 소개 영상 보기를 누르면 언제든 볼 수 있습니다.",

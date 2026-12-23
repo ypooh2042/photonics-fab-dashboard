@@ -286,14 +286,16 @@ export default async function BetaChipsPage() {
               tags: chip.tags,
               body: (
                 <>
-                  <p className={RECORD_NAME}>
-                    <Link className="text-link" href={`/chips/${chip.id}`} aria-label={rowName}>
-                      {chip.name}
-                    </Link>
-                  </p>
-                  <p className={`${RECORD_FACTS} meta`}>
-                    {factsOf(chip, t).join(FACT_SEPARATOR)}
-                  </p>
+                  <div className="flow-heading">
+                    <p className={RECORD_NAME}>
+                      <Link className="text-link" href={`/chips/${chip.id}`} aria-label={rowName}>
+                        {chip.name}
+                      </Link>
+                    </p>
+                    <p className={`${RECORD_FACTS} meta`}>
+                      {factsOf(chip, t).join(FACT_SEPARATOR)}
+                    </p>
+                  </div>
                   {chip.tags.length === 0 ? null : (
                     <p className="exposure-group-layers record-tags">
                       {chip.tags.map((tag) => (

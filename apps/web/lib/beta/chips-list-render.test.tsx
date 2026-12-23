@@ -58,6 +58,17 @@ it("gives duplicate flow names distinct links to the same editors as their pens"
   expect(new Set(names).size).toBe(2);
 });
 
+it("pairs each title with just its facts so the taller progress spine cannot center it", async () => {
+  const rows = (await listing()).querySelectorAll(".record");
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    const heading = row.querySelector(":scope > .flow-heading");
+    expect(heading?.children).toHaveLength(2);
+    expect(heading?.firstElementChild?.matches(".record-name")).toBe(true);
+    expect(heading?.lastElementChild?.matches(".record-facts")).toBe(true);
+  }
+});
+
 it("keeps the progress group before the pen in reading order", async () => {
   const row = (await listing()).querySelector(".record")!;
   const spine = row.querySelector(".step-spine")!;
