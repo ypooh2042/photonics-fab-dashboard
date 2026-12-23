@@ -79,9 +79,22 @@ export function takeSuggestedBatch(): number | null {
   }
 }
 
-/** Whether a popup is up or somebody is in a box, either of which a guide would be taking the page from. */
+/**
+ * Whether a popup is up or somebody has begun on the page, either of which a
+ * guide would be taking the page from.
+ *
+ * Begun is a focus inside `<main>` or something typed. The server's page can be
+ * used before its script arrives, so by now a reader may have filled a box and
+ * moved on to the next control, or to nothing. The bar is outside `<main>`, and
+ * the focus is still on its link after an ordinary way in.
+ */
 export function pageIsTaken(page: Document): boolean {
   if (page.querySelector("dialog[open]") !== null) return true;
   if ([...page.querySelectorAll("[popover]")].some((one) => one.matches(":popover-open"))) return true;
-  return page.activeElement?.matches("input, select, textarea, [contenteditable]") ?? false;
+  if (page.activeElement?.matches("main *, input, select, textarea, [contenteditable]")) return true;
+  // What the page filled in itself is the box's default as well. A checkbox has a value nobody typed.
+  const boxes = page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "input:not([type=checkbox], [type=radio]), textarea",
+  );
+  return [...boxes].some((box) => box.value !== box.defaultValue);
 }

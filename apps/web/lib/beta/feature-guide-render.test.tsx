@@ -158,6 +158,28 @@ describe("the guide on a first visit", () => {
     expect(popup()).toBeNull();
   });
 
+  it("does not come down on someone who typed before the page was ready and moved on", async () => {
+    await act(async () => root.unmount());
+    const host = dom.window.document.getElementById("root")!;
+    const element = page(
+      {},
+      <main>
+        <input aria-label="태그 검색" value="" onChange={() => {}} />
+        <button type="button">만든 날짜순</button>
+      </main>,
+    );
+    host.innerHTML = renderToString(element);
+    host.querySelector<HTMLInputElement>("main input")!.value = "xyz";
+    await act(async () => {
+      root = client.hydrateRoot(host, element);
+    });
+    await settle();
+    expect(popup()).toBeNull();
+    expect(host.querySelector<HTMLInputElement>("main input")!.value).toBe("xyz");
+    await arrive();
+    expect(heading()).toBe(first("chips"));
+  });
+
   it("hydrates what the server drew, with no popup in it", async () => {
     await act(async () => root.unmount());
     const host = dom.window.document.getElementById("root")!;

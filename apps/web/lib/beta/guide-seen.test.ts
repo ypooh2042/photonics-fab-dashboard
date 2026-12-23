@@ -9,6 +9,7 @@ import {
   guideSeenKey,
   markGuideRead,
   noteSuggestedBatch,
+  pageIsTaken,
   takeSuggestedBatch,
 } from "./guide-seen";
 
@@ -95,6 +96,39 @@ describe("the Batch 추천 Job 생성 has just made", () => {
     expect(takeSuggestedBatch()).toBeNull();
   });
 });
+
+describe("whether somebody already has the page", () => {
+  const page = (markup: string) => {
+    dom.window.document.body.innerHTML = `<header><a href="/chips">내 공정</a></header><main>${markup}</main>`;
+    return dom.window.document;
+  };
+  const focus = (selector: string) => dom.window.document.querySelector<HTMLElement>(selector)!.focus();
+
+  it("leaves the page to somebody whose focus is in it, and not to one still on the bar", () => {
+    const untouched = page("<input><button>만든 날짜순</button>");
+    expect(pageIsTaken(untouched)).toBe(false);
+    focus("a");
+    expect(pageIsTaken(untouched)).toBe(false);
+    focus("button");
+    expect(pageIsTaken(untouched)).toBe(true);
+  });
+
+  it.each(["input", "textarea"])("leaves it to somebody who typed in the %s and went elsewhere", (box) => {
+    const typed = page(`<${box}></${box}>`);
+    typed.querySelector<HTMLInputElement | HTMLTextAreaElement>(box)!.value = "xyz";
+    expect(typed.activeElement).toBe(typed.body);
+    expect(pageIsTaken(typed)).toBe(true);
+  });
+
+  it("does not take what the page itself filled in for typing", () => {
+    expect(
+      pageIsTaken(
+        page('<input value="xyz"><input type="checkbox" checked><input type="radio"><textarea>메모</textarea>'),
+      ),
+    ).toBe(false);
+  });
+});
+
 
 /** The harness answers "read" for every account, so it has to spell the key and the value as this module does. */
 it("is what the verification harness pre-answers", () => {
