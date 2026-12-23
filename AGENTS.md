@@ -34,7 +34,7 @@ Next.js 16과 SQLite로 만든 포토닉스 연구실 사이트다. 화면은 `a
 | `~/fab-dashboard` | 메인 체크아웃. **운영 사이트가 여기서 돈다** |
 
 - **메인 체크아웃에서는 아무것도 고치거나 빌드하지 않는다.** 거기서 `next build`를 돌리면 그것이 곧 배포다. 2026-12-14에 워커가 게이트를 거기서 돌려 운영 사이트가 깨졌다.
-- 메인 체크아웃에만 있는 것: `data/`, `.env`와 `.env.local`, `docs/<공정>/`(사이트가 요청마다 읽으므로 고치면 바로 반영된다), `new_site_sources/`, `services/gds-analyzer/venv`(klayout이 든 파이썬).
+- 메인 체크아웃에만 있는 것: `data/`, `.env`와 `.env.local`, `docs/<공정>/`(사이트가 요청마다 읽으므로 고치면 바로 반영된다), `new_site_sources/`, `services/gds-analyzer/venv`(klayout이 든 파이썬), `apps/web/public/intro/`(소개 영상과 표지. 없으면 화면에 영상 자리가 안 나온다).
 - 워크트리의 `node_modules`는 `orca.yaml`이 만들 때 복사해 넣는다. 없으면 워크트리 루트에서 `scripts/setup-worktree.sh`를 돌린다.
 - 병합, 푸시, 배포, 서비스 재시작, 라이브 마이그레이션은 코디네이터만 한다.
 - `git stash`는 모든 워크트리가 함께 쓰는 더미다. 쓰지 말고 임시 커밋으로 대신한다.
