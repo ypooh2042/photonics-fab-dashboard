@@ -54,6 +54,11 @@ export default function GuideDialog({
       aria-labelledby={`${id}-name ${id}-heading`}
       aria-describedby={`${id}-lines`}
       onClose={onClose}
+      // A held Enter presses whatever has the focus over and over, which would
+      // turn every card and close the last unread.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === "Enter") event.preventDefault();
+      }}
     >
       {/* Mounted on the way in, which is what puts every opening at the first card. */}
       {open ? (

@@ -24,6 +24,10 @@ export default function GuideButton() {
       aria-label={name}
       aria-haspopup="dialog"
       onClick={show}
+      // The Enter that closed the guide may still be down when the focus lands here.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === "Enter") event.preventDefault();
+      }}
     >
       <span aria-hidden="true">?</span>
     </button>

@@ -382,3 +382,16 @@ describe("the same guide in two tabs", () => {
   });
 });
 
+/** The browser presses a button again for every repeat of a held Enter, unless the keydown is turned down. */
+it("hears the first Enter and not its repeats, on the cards, the cross and the ?", async () => {
+  const pressed = (on: Element, key: string, repeat: boolean) =>
+    on.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true }));
+  await arrive();
+  const controls = [...popup()!.querySelectorAll("button"), help()];
+  expect(controls.length).toBeGreaterThan(2);
+  for (const control of controls) {
+    expect(pressed(control, "Enter", false)).toBe(true);
+    expect(pressed(control, "Enter", true)).toBe(false);
+    expect(pressed(control, "Tab", true)).toBe(true);
+  }
+});
