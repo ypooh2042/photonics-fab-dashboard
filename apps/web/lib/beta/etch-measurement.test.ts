@@ -9,6 +9,7 @@ import {
   type EtchLookup,
   type MeasuredStep,
 } from "./etch-measurement";
+import { etchFitGroupsOf } from "./etch-fit";
 import { NBSP } from "./fact-run";
 import type { CatalogDetails } from "./step-registry";
 
@@ -26,11 +27,13 @@ const SIN: Choice = listedChoice(22);
 const SIO2: Choice = listedChoice(23);
 const SOI: Choice = listedChoice(31);
 const RECIPE: Choice = listedChoice(41);
+const PE_OXIDE: Choice = listedChoice(24);
 
 const NAMES = new Map<number, readonly string[]>([
   [21, ["Si"]],
   [22, ["SiN", "Silicon nitride"]],
   [23, ["SiO2"]],
+  [24, ["PE SiO2"]],
 ]);
 const DETAILS = new Map<number, CatalogDetails>([
   [31, { subMaterial: "Si", lowerOxideThicknessUm: 2, topMaterial: "Si", topThicknessNm: 220 }],
@@ -167,7 +170,7 @@ describe("an etch that went through its film", () => {
     expect(measure(steps(undefined), 5).derivation.kind).toBe("partial");
   });
 
-  it("matches the substrate's top layer by name, ignoring case and the formula's digits", () => {
+  it("matches the substrate's top layer by name, ignoring case and reading SiN as Si3N4", () => {
     const flow = [
       prep(listedChoice(32)),
       coat(2, zepAt4000, [{ resist: ZEP, rpm: 4000, thicknessNm: 300 }]),
@@ -202,6 +205,49 @@ describe("the film an etch went into", () => {
   it("is the substrate's top layer when the named target is that layer", () => {
     const found = measure([prep(listedChoice(32)), etch(2, { durationS: 120, targetFilm: SIN }, depth)], 2);
     expect(found.context.etchedFilm).toEqual({ kind: "substrateTop", substrate: listedChoice(32), material: "Si3N4" });
+  });
+
+  it("is the deposited film whose name holds the target material, in one fit with an etch that names none", () => {
+    const flow = (params: Record<string, unknown>) => [prep(), cvd(2, PE_OXIDE, 500, 300), untargeted(3, params)];
+    const named = measure(flow({ targetFilm: typedChoice("SiO2") }), 3);
+    expect(named.context.etchedFilm).toEqual({ kind: "film", film: PE_OXIDE });
+    expect(named.readings.filmThickness).toEqual({ nm: 300, from: "measured" });
+    expect(named.derivation.kind).toBe("throughEtch");
+    const none = measure(flow({}), 3);
+    expect(named).toEqual(none);
+    const record = (measurement: typeof named) => ({ measurement, fitChoice: null });
+    expect(etchFitGroupsOf([record(named), record(none)])).toHaveLength(1);
+  });
+
+  it("is not a deposited film of another material, SiO2 for a target of Si", () => {
+    const found = measure([prep(), cvd(2, PE_OXIDE, 500), untargeted(3, { targetFilm: typedChoice("Si") })], 3);
+    expect(found.context.etchedFilm).toEqual({ kind: "substrateTop", substrate: SOI, material: "Si" });
+  });
+
+  it("passes over the etch's own hard mask to the substrate's top layer", () => {
+    const masked = { maskType: "hardmask", hardMaskThicknessNm: 100 };
+    const materials = { film: PE_OXIDE, etch_chemistry: RECIPE };
+    const over = (target: string) =>
+      measure(
+        [
+          prep(listedChoice(32)),
+          cvd(2, PE_OXIDE, 100),
+          untargeted(3, { ...masked, targetFilm: typedChoice(target) }, materials),
+        ],
+        3,
+      );
+    expect(over("Si3N4").context.etchedFilm).toEqual({
+      kind: "substrateTop",
+      substrate: listedChoice(32),
+      material: "Si3N4",
+    });
+    expect(over("Si3N4").readings.filmThickness).toEqual({ nm: 300, from: "substrate" });
+    expect(over("SiO2").context.etchedFilm).toEqual({ kind: "film", film: typedChoice("SiO2") });
+  });
+
+  it("does not take SiO for SiO2", () => {
+    const found = measure([prep(), cvd(2, PE_OXIDE, 300), untargeted(3, { targetFilm: typedChoice("SiO") })], 3);
+    expect(found.context.etchedFilm).toEqual({ kind: "film", film: typedChoice("SiO") });
   });
 
   it("with none named, is the nearest film deposited before it, with that film's thickness", () => {

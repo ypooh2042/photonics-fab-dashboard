@@ -1,5 +1,6 @@
 import type { DictKey } from "@/lib/i18n";
 import { readStoredChoice, sameChoice, type Choice } from "./choice";
+import { namesMaterial } from "./equipment-facts";
 import { maskSeedForEtch } from "./etch-prediction";
 import { factRun } from "./fact-run";
 import { labelled } from "./flow-fields";
@@ -120,8 +121,8 @@ export type EtchDerivation =
     };
 
 /**
- * The film an etch went into: a film by name (a named target, or the film a CVD
- * put down), or a substrate's own top layer under the substrate's full name.
+ * The film an etch went into: a film by name (the film a CVD put down, or a
+ * target nothing on the chip answers to), or a substrate's own top layer under the substrate's full name.
  *
  * The substrate arm keys on the substrate and not on its `topMaterial`, because
  * one recipe for one time took visibly less off one nitride than off another,
@@ -254,11 +255,6 @@ function resistMaskStart(
   return { start: null, material: resist };
 }
 
-/** Case, spacing and a formula's digits ignored, so `SiN` reads as `Si3N4`. */
-function foldedName(name: string): string {
-  return name.toLowerCase().replace(/[\s\d]/g, "");
-}
-
 function depositedThickness(step: MeasuredStep): FilmThickness | null {
   const measured = positive(step.actualParams?.thicknessNm);
   if (measured !== null) return { nm: measured, from: "measured" };
@@ -282,10 +278,12 @@ function substrateTop(
 /**
  * The film the etch went into, and Tf.
  *
- * With a target named: the nearest earlier CVD of that film (measured 두께
- * before planned); else the substrate's top layer when one of the target's
- * names folds equal to its material; else the target alone, of unknown
- * thickness.
+ * With a target material named: the nearest earlier CVD, this etch's hard mask
+ * apart, whose film's name holds the material (measured 두께 before planned);
+ * else the substrate's top layer when that is the material; else the target
+ * alone, of unknown thickness. The film found is the CVD's own answer and not the
+ * target's word, so the etch joins one that named no target in one fit. An older
+ * step's target may be a film's catalog id, which finds the CVD of that film.
  *
  * With none named, the top of the stack at the etch: the nearest earlier CVD
  * whose film is not this etch's hard mask, else the substrate's top layer. An
@@ -302,15 +300,23 @@ function etchedLayerOf(
 ): { readonly film: EtchedFilm | null; readonly thickness: FilmThickness | null } {
   const filmOf = (step: MeasuredStep) => choiceIn(step.plannedMaterials, "film");
   if (target !== null) {
-    const deposited = nearestBefore(steps, etch.position, "cvd", (step) =>
-      sameChoice(filmOf(step) ?? undefined, target),
-    );
-    if (deposited !== undefined) return { film: { kind: "film", film: target }, thickness: depositedThickness(deposited) };
+    const answers = (film: Choice) =>
+      target.kind === "listed"
+        ? sameChoice(film, target)
+        : !(hardMask !== null && sameChoice(film, hardMask)) &&
+          lookup.namesOf(film).some((name) => namesMaterial(name, target.text));
+    const deposited = nearestBefore(steps, etch.position, "cvd", (step) => {
+      const film = filmOf(step);
+      return film !== null && answers(film);
+    });
+    const film = deposited === undefined ? null : filmOf(deposited);
+    if (deposited !== undefined && film !== null) {
+      return { film: { kind: "film", film }, thickness: depositedThickness(deposited) };
+    }
     if (substrate !== null) {
       const top = substrateTop(substrate, lookup);
       const material = top.film.kind === "substrateTop" ? top.film.material : null;
-      const names = lookup.namesOf(target).map(foldedName);
-      if (material !== null && foldedName(material) !== "" && names.includes(foldedName(material))) return top;
+      if (material !== null && lookup.namesOf(target).some((name) => namesMaterial(name, material))) return top;
     }
     return { film: { kind: "film", film: target }, thickness: null };
   }

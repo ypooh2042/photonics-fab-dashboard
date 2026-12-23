@@ -59,6 +59,27 @@ function materialKey(name: string): string {
   return SAME_MATERIAL[folded] ?? folded;
 }
 
+/**
+ * Whether two names are one material, the only such rule on this surface: the
+ * step's box, the machine's fit and the measured etch all ask here. A formula's
+ * digits count, so SiO is not SiO2. A blank name is no material.
+ */
+export function sameMaterial(left: string, right: string): boolean {
+  const key = materialKey(left);
+  return key !== "" && key === materialKey(right);
+}
+
+/**
+ * Whether a film's name holds this material. A label carries its process and
+ * thickness around the material (`LP SiO2 500nm`), so it holds one when it as a
+ * whole, or any one of its words, is that material; a word must equal the
+ * material, so `Si` is not in `SiO2`.
+ */
+export function namesMaterial(label: string, material: string): boolean {
+  const words = label.normalize("NFKC").split(/[^\p{L}\p{N}]+/u);
+  return [label, ...words].some((word) => sameMaterial(word, material));
+}
+
 /** Trimmed, blanks dropped, each name once by the fold with its first spelling kept. */
 export function keptMaterials(names: readonly string[]): readonly string[] {
   const seen = new Set<string>();
@@ -97,15 +118,21 @@ export function etchMaterialCandidates(
 }
 
 /**
+ * The candidates, and after them any material already named that they lack, each
+ * once. A machine's dialog draws its 식각 가능 물질 from this over what the machine
+ * holds, so an edit never drops one nobody unticked, and an etch step's 식각 대상
+ * 막 offers it over what every etch machine holds (etch-target-film.ts).
+ */
+export function etchMaterialTicks(candidates: readonly string[], held: readonly string[]): readonly string[] {
+  const known = new Set(candidates.map(foldMaterial));
+  return [...candidates, ...keptMaterials(held).filter((name) => !known.has(foldMaterial(name)))];
+}
+
+/**
  * Whether a machine listing these materials etches the named target. With none
- * listed it etches every target. A film's label carries its process and
- * thickness around the material (`LP SiO2 500nm`), so the target matches when it
- * as a whole, or any one of its words, is a listed material; a word must equal
- * the material, so `Si` is not `SiO2`.
+ * listed it etches every target. A target is a material's name, or on an older
+ * step a film's label, so it matches when it names a listed material.
  */
 export function etchesTarget(etchable: readonly string[], target: string): boolean {
-  if (etchable.length === 0) return true;
-  const listed = new Set(etchable.map(materialKey));
-  const words = target.normalize("NFKC").split(/[^\p{L}\p{N}]+/u);
-  return [target, ...words].some((word) => listed.has(materialKey(word)));
+  return etchable.length === 0 || etchable.some((material) => namesMaterial(target, material));
 }

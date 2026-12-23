@@ -496,7 +496,7 @@ export const MASK_TYPE_DEFAULT: MaskType = "resist";
 /** The etch parameter the answer is stored under, typed against the step so a rename fails tsc rather than leaving the gate pointed at nothing. */
 export const MASK_TYPE_KEY: keyof StepParams<"etch"> & string = "maskType";
 
-/** The etch parameter naming the film the etch removes, 식각 대상 막. */
+/** The etch parameter naming the material the etch removes, 식각 대상 막. */
 export const TARGET_FILM_KEY: keyof StepParams<"etch"> & string = "targetFilm";
 
 /**
@@ -2294,14 +2294,16 @@ const REGISTRY = {
       // schema guessing which of the two it was.
       durationS: z.number().int().positive().max(86_400),
       /**
-       * The film this etch removes, 식각 대상 막. 식각 스텝에 식각 대상 막 칸
+       * The material this etch removes, 식각 대상 막. 식각 스텝에 식각 대상 막 칸
        * 두는건 맞는것같아.
        *
        * A PARAMETER AND NOT A MATERIALS BOX, because the materials map holds one
        * answer per catalog and this step's `film` box is already its hard mask.
-       * Every active film is offered here, not only the ones ticked as hard
-       * masks. `PARAM_CHOICES` below is what makes this, and never the hard
-       * mask, the film an etch machine's list is checked against.
+       * What is offered is the materials the etch machines name, stored by name
+       * in the typed arm (etch-target-film.ts), because an etch machine's list
+       * is names too. The listed arm is a film's catalog id, which a step written
+       * before that may hold. `PARAM_CHOICES` below is what makes this, and
+       * never the hard mask, what that machine list is checked against.
        *
        * Optional and not owed: an etch step converted before the box existed
        * carries none.
@@ -3084,8 +3086,10 @@ export function stageChoicesOf(
  * Where a step type names one, that parameter IS the step's answer in that
  * catalog for every reader that compares the step against something, and the
  * materials box under the same catalog key is never compared. The etch is the
- * case: its materials `film` is the hard mask, and an etch machine's 식각 가능한
- * 막 checked against a hard mask warns about the wrong film (26649b6).
+ * case: its materials `film` is the hard mask, and an etch machine's 식각 가능
+ * 물질 checked against a hard mask warns about the wrong film (26649b6). Its 식각
+ * 대상 막 is a material's name today, and the film catalog filed here is where an
+ * id an older step holds is checked and named.
  */
 const PARAM_CHOICES: {
   readonly [T in StepType]?: Readonly<Partial<Record<CatalogKey, keyof StepParams<T> & string>>>;

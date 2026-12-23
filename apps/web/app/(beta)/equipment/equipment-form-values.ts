@@ -1,7 +1,6 @@
 import type { Equipment, SpecRow } from "@/lib/beta/equipment";
 import {
   etchMaterialCandidates,
-  foldMaterial,
   SAMPLE_SIZE_LABELS,
   SAMPLE_SIZES,
   SUBSTRATE_KINDS,
@@ -123,15 +122,8 @@ export const SUBSTRATE_OPTIONS: readonly { readonly value: string; readonly labe
   (kind) => ({ value: kind, labelKey: SUBSTRATE_KIND_LABELS[kind] }),
 );
 
-/**
- * The 식각 가능 물질 ticks: the substrate catalog's materials, and after them any
- * the machine already names that the catalog no longer does, so an edit never
- * drops one nobody unticked.
- */
-export function etchMaterialTicks(candidates: readonly string[], held: readonly string[]): readonly string[] {
-  const known = new Set(candidates.map(foldMaterial));
-  return [...candidates, ...held.filter((name) => !known.has(foldMaterial(name)))];
-}
+/** The 식각 가능 물질 ticks, which an etch step's 식각 대상 막 offers as well. */
+export { etchMaterialTicks } from "@/lib/beta/equipment-facts";
 
 /** The 증착 방식 select's answers after 지정 안 함. */
 export const METHOD_OPTIONS: readonly { readonly value: string; readonly labelKey: DictKey }[] = DEPOSITION_METHODS.map(

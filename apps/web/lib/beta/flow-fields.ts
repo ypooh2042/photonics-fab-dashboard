@@ -1026,7 +1026,9 @@ const FIELDS = {
       need: "required",
     },
     // 식각 대상 막, drawn beside the recipe box by QUALIFIES because picking a
-    // recipe fills it. `optional`: an etch step converted before the box
+    // recipe fills it. Its answers are the etch machines' materials by name
+    // (etch-target-film.ts); `catalog` is where an older step's id is looked up.
+    // `optional`: an etch step converted before the box
     // existed carries none, and nothing owes one.
     {
       key: TARGET_FILM_KEY,
@@ -1314,8 +1316,9 @@ export function fieldsOf(stepType: StepType): readonly StepBox[] {
  *
  * THE FIFTH IS THE ETCH'S 식각 대상 막 AND IT IS THE ONE `choice` HERE. Picking
  * the recipe fills it from the recipe's 식각 대상, so it is drawn right after the
- * box that fills it; MaterialPicker draws a `choice` qualifier as a catalog box
- * over that catalog's whole list.
+ * box that fills it; MaterialPicker draws a `choice` qualifier as a box over the
+ * materials the etch machines name, and not over the film catalog: 공정 장비쪽에
+ * 맞춰줘야지.
  */
 const QUALIFIES: Readonly<Partial<Record<CatalogKey, string>>> = {
   developer: "developS",
@@ -2980,7 +2983,12 @@ function written(
       continue;
     }
     if (field.kind === "choice") {
-      if (isChoice(value)) parts.push({ label: field.label, value: nameChoice(value), named: false });
+      if (!isChoice(value)) continue;
+      /* 식각 대상 막 is a material by its name, which is how it is stored even when
+         it was picked off the list, so the namer's 목록에 없음 would be false on
+         it. An older step's catalog id still goes to the namer. */
+      const said = field.key === TARGET_FILM_KEY && value.kind === "typed" ? value.text : nameChoice(value);
+      parts.push({ label: field.label, value: said, named: false });
       continue;
     }
     if (field.kind === "flag") {

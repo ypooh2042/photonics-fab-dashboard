@@ -192,18 +192,23 @@ is no restriction). With nothing linked a recipe catalog reads `없음`
   says `· 맞지 않음` on its option. Nothing refuses the save.
 - **An etch machine's 식각 가능 물질 are checked against the step's 식각 대상
   막 and never its hard mask (0069).** The etch step's materials `film` box is
-  its hard mask; the film it removes is the parameter `targetFilm`, the
-  `param_targetFilm` select drawn right after `material_etch_chemistry`.
-  `stepChoicesOf` reads the target by name (a listed film's stored label or the
-  typed words) and `mismatchesOf` compares it with the machine's materials by
-  `etchesTarget` (lib/beta/equipment-facts.ts): the target as a whole or any
-  one of its words, each folded by `foldMaterial` (NFKC, spaces dropped, case
-  folded), must equal a listed material, so `LP SiO2 500nm` fits `SiO2` and
-  `Si` does not; `SiN` reads as `Si3N4`. A miss reads `이 장비가 지원하지 않는
-  식각 대상 막: <name>` and the machine's option says `· 맞지 않음`. Picking an etch recipe
-  still fills an empty `targetFilm` from the recipe's 식각 대상 (`etches`).
-  The machine's 사용 이력 names the target film after the recipe
-  (`CF4 SiN etch · SiN`).
+  its hard mask; what it removes is the parameter `targetFilm`, the
+  `param_targetFilm` select drawn right after `material_etch_chemistry`. It
+  offers the names a machine's own ticks do, plus any an etch machine holds
+  beyond them (`etchTargetMaterials`, lib/beta/etch-target-film.ts), then
+  `기타(직접입력)`, whose free box is `param_targetFilm_typed`. **Pick it by label**:
+  a material's option value is a negative place on the list. The row stores the
+  name, `{"kind":"typed","text":"Si3N4"}`, with no 목록에 없음 mark anywhere it is
+  read; a stored `SiN` shows as `Si3N4`. An older `listed` film shows its label
+  and saves back unchanged. `mismatchesOf` compares the name with the machine's
+  materials by `etchesTarget` (lib/beta/equipment-facts.ts): the target as a
+  whole or any one of its words must be a listed material by `sameMaterial`
+  (NFKC, spaces dropped, case folded, `SiN` is `Si3N4`), so `LP SiO2 500nm` fits
+  `SiO2` and `Si` does not. A miss reads `이 장비가 지원하지 않는 식각 대상 막:
+  <name>` and the machine's option says `· 맞지 않음`. Picking an etch recipe
+  fills an empty `targetFilm` from the recipe's 식각 대상 (`etches`), under the
+  list's name for it. The machine's 사용 이력 names the target after the recipe
+  (`CF4 SiN etch · Si3N4`).
 - **Sole-candidate fill.** Picking a recipe pinned to exactly one machine of the
   group fills an empty 장비 box; a picked machine is never replaced. Measured at
   u307: `material_etch_chemistry` 3 on an empty etch step saved `equipment_id` 1.
@@ -307,9 +312,11 @@ exactly as stored, and drops every etch machine's film links.
 `stepHeightBeforeStripNm` or `stepHeightAfterStripNm` in `actual_params`, open
 flows included, with its whole flow, through `etchMeasurementsOf`.
 `etchFitGroupsOf` (lib/beta/etch-fit.ts) groups them by recipe and the film the
-etch went into: the named target film, else the nearest earlier CVD film that
-is not the hard mask, else the substrate's top layer keyed by the substrate
-itself (a chip with no 칩 준비 step reads `chips.substrate`). Unknown film is
+etch went into. With a 식각 대상 막 named, that is the nearest earlier CVD film
+that is not the hard mask and whose name holds the material, else the
+substrate's top layer when it is that material, else the name alone; with none
+named, the nearest earlier CVD film that is not the hard mask, else the
+substrate's top layer. The top layer is keyed by the substrate itself (a chip with no 칩 준비 step reads `chips.substrate`). Unknown film is
 its own group.
 
 - **The section.** Only on an etch machine with at least one measured etch:

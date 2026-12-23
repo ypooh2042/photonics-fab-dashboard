@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etchMaterialCandidates, etchesTarget, foldMaterial, keptMaterials } from "./equipment-facts";
+import { etchMaterialCandidates, etchesTarget, foldMaterial, keptMaterials, namesMaterial, sameMaterial } from "./equipment-facts";
 
 describe("an etch machine's candidate materials", () => {
   it("are every substrate's 기판 and 상부 필름 materials, SiO2 where a lower oxide is there, each once whatever its case", () => {
@@ -52,5 +52,19 @@ describe("whether an etch machine etches a step's 식각 대상 막", () => {
   it("reads this lab's SiN as Si3N4", () => {
     expect(etchesTarget(["Si3N4"], "SiN")).toBe(true);
     expect(etchesTarget(["Si3N4"], "LP SiN")).toBe(true);
+  });
+});
+
+describe("the one comparison of two material names", () => {
+  it("takes SiN for Si3N4 and keeps every other formula's digits", () => {
+    expect(sameMaterial("SiN", "si₃n₄")).toBe(true);
+    expect(sameMaterial("SiO", "SiO2")).toBe(false);
+    expect(sameMaterial("", "")).toBe(false);
+  });
+
+  it("finds a material among the words of a film's name", () => {
+    expect(namesMaterial("PE SiO2", "SiO2")).toBe(true);
+    expect(namesMaterial("PE SiO2", "Si")).toBe(false);
+    expect(namesMaterial("LP SiN 300nm", "Si3N4")).toBe(true);
   });
 });

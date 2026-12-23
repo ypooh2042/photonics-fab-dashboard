@@ -43,7 +43,7 @@ export interface StepPick {
 export interface StepChoices {
   readonly picks: readonly StepPick[];
   readonly method: string | null;
-  /** 식각 대상 막 by name: a listed film's label or the typed words. Null on a step with none. */
+  /** 식각 대상 막 by name: the material, or the label of the film an older step names by id. Null on a step with none. */
   readonly target: string | null;
 }
 
@@ -53,7 +53,7 @@ export type Mismatch =
   /** The machine lists materials in this catalog and this one is not among them. */
   | { readonly kind: "material_unsupported"; readonly catalogKey: CatalogKey; readonly optionId: number }
   | { readonly kind: "method_mismatch"; readonly machine: DepositionMethod; readonly step: DepositionMethod }
-  /** The machine names the materials it etches and the step's 식각 대상 막 is not among them by the fold. */
+  /** The machine names the materials it etches and the step's 식각 대상 막 names none of them. */
   | { readonly kind: "target_not_etchable"; readonly target: string };
 
 /** The words each method reads as, the ones the step's and the recipe's own 증착 방식 box show. */
@@ -141,8 +141,9 @@ export function soleMachineForRecipe(
  * method is the copy the pick made under `recipe.variantKey`. A typed answer
  * names no row and is left out of the picks.
  *
- * 식각 대상 막 is read by name as well, because an etch machine's materials are
- * names (0069): the typed words, or the listed film's label through `nameOf`.
+ * 식각 대상 막 is read by name, because an etch machine's materials are names
+ * (0069) and the box offers those same names (etch-target-film.ts): the stored
+ * words, or on an older step the listed film's label through `nameOf`.
  * A listed film `nameOf` does not know reads as no target.
  */
 export function stepChoicesOf(

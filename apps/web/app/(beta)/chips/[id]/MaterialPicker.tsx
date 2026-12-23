@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import type { DictKey } from "@/lib/i18n";
 import { optionNoteOf } from "@/lib/beta/catalog-details";
 import { readDraftChoice, type Choice } from "@/lib/beta/choice";
+import { shownTarget, storedTarget, targetEntries } from "@/lib/beta/etch-target-film";
 import { FIELD_PACK } from "@/lib/beta/field-width";
 import { fieldsAt, narrowedOutNote, offersCatalog, qualifierOf } from "@/lib/beta/flow-fields";
 import { retiredMaterialLabel, type MaterialView } from "@/lib/beta/material-view";
@@ -143,6 +144,7 @@ export default function MaterialPicker({
   recorded,
   recordedInParams,
   offered,
+  targetMaterials = [],
   limitTo,
   params,
   locked,
@@ -156,9 +158,11 @@ export default function MaterialPicker({
   chosen: Readonly<Record<string, Choice>>;
   /** What the stored step names, resolved. The only source for an option the catalog no longer offers. */
   recorded: Readonly<Record<string, MaterialView>>;
-  /** What the stored step names inside its parameters, resolved and keyed by option id, for a `choice` qualifier's withdrawn answer. */
+  /** What the stored step names inside its parameters, resolved and keyed by option id, for a withdrawn film an older 식각 대상 막 names. */
   recordedInParams: Readonly<Record<string, MaterialView>>;
   offered: Readonly<Record<string, readonly OptionView[]>>;
+  /** What an etch step's 식각 대상 막 offers, by name (`etchTargetMaterials`). Every other step type has no such box. */
+  targetMaterials?: readonly string[];
   /**
    * The ids this step may pick, per catalog, for a catalog another choice
    * narrows. Only the developer box has one today, and an absent key is a box
@@ -295,12 +299,13 @@ export default function MaterialPicker({
               onChange={(next) => onPick(catalogKey, next)}
             />
             {qualifier === null ? null : qualifier.kind === "choice" ? (
-              <ParamChoiceBox
+              <TargetMaterialBox
                 name={`param_${qualifier.key}`}
                 label={qualifier.label}
                 catalogKey={qualifier.catalog}
                 value={readDraftChoice(params[qualifier.key])}
-                options={offered[qualifier.catalog] ?? []}
+                materials={targetMaterials}
+                films={offered[qualifier.catalog] ?? []}
                 recorded={recordedInParams}
                 editable={editable && !(locked ?? []).includes(qualifier.key)}
                 busy={busy}
@@ -335,16 +340,24 @@ export default function MaterialPicker({
 }
 
 /**
- * A catalog answer the step keeps in a parameter, drawn as the same box a
- * materials pick is, over the catalog's whole list. A withdrawn answer the step
- * already names stays readable through what the page resolved for it.
+ * 식각 대상 막: the box a materials pick is drawn as, over the materials the etch
+ * machines name rather than over a catalog. A film an older step names by its
+ * catalog id stays readable, off the offered films or off what the page resolved
+ * for a withdrawn one.
+ *
+ * A name typed under 기타 stays in the free box while it is being typed, even
+ * where it passes over a material on the list: SiC is written through Si. The
+ * words are what is remembered and not that the box is open, so a value that
+ * came from elsewhere, a recipe's or a reload's, reads as the entry it names.
+ * Compared trimmed, because a save trims them under the reader's hands.
  */
-function ParamChoiceBox({
+function TargetMaterialBox({
   name,
   label,
   catalogKey,
   value,
-  options,
+  materials,
+  films,
   recorded,
   editable,
   busy,
@@ -354,32 +367,38 @@ function ParamChoiceBox({
   label: DictKey;
   catalogKey: CatalogKey;
   value: Choice | undefined;
-  options: readonly OptionView[];
+  materials: readonly string[];
+  films: readonly OptionView[];
   recorded: Readonly<Record<string, MaterialView>>;
   editable: boolean;
   busy: boolean;
   onChange: (next: Choice | undefined) => void;
 }) {
   const { t, lang } = useLanguage();
-  const keptId =
-    value !== undefined && value.kind === "listed" && !options.some((option) => option.id === value.optionId)
-      ? value.optionId
-      : undefined;
-  const keptLabel =
-    retiredMaterialLabel(keptId === undefined ? undefined : recorded[String(keptId)], lang, t) ??
-    t("betaFlowMaterialMissing");
+  const [typing, setTyping] = useState<string | null>(null);
+  const filmId = value?.kind === "listed" ? value.optionId : undefined;
+  const film = films.find((option) => option.id === filmId);
+  const filmLabel =
+    film !== undefined
+      ? labelFor(film, lang)
+      : (retiredMaterialLabel(filmId === undefined ? undefined : recorded[String(filmId)], lang, t) ??
+        t("betaFlowMaterialMissing"));
+  const beingTyped = value?.kind === "typed" && value.text.trim() === typing?.trim();
   return (
     <ChoiceField
       name={name}
       label={label}
-      value={value}
-      options={options}
-      kept={keptId === undefined ? undefined : { id: keptId, label: keptLabel }}
+      value={beingTyped ? value : shownTarget(value, materials)}
+      options={targetEntries(materials)}
+      kept={filmId === undefined ? undefined : { id: filmId, label: filmLabel }}
       offersTyped={offersTypedChoice(catalogKey)}
       offersBlank={offersBlankChoice(catalogKey)}
       editable={editable}
       busy={busy}
-      onChange={onChange}
+      onChange={(next) => {
+        setTyping(next?.kind === "typed" ? next.text : null);
+        onChange(storedTarget(next, materials));
+      }}
     />
   );
 }

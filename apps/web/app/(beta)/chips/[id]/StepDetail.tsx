@@ -65,7 +65,7 @@ import {
   etchRecipeForStep,
   seededHardBakeForEtch,
 } from "@/lib/beta/etch-prediction";
-import { seededTargetFilm } from "@/lib/beta/etch-target-film";
+import { etchTargetMaterials, seededTargetFilm } from "@/lib/beta/etch-target-film";
 import { editDropsRecipeChoice, type RecipeSlot } from "@/lib/beta/recipe-ownership";
 import { BEAM_CURRENT_KEY, CHIP_SIZE_KEYS } from "@/lib/beta/commissions";
 import { ALIGNMENT_KEYS, alignMarksOf } from "@/lib/beta/exposure-alignment";
@@ -350,6 +350,8 @@ export default function StepDetail({
       .flat()
       .map((option) => [option.id, labelFor(option, lang)] as const),
   ]);
+  /** What 식각 대상 막 offers, which is what the etch machines' 식각 가능 물질 are ticked from. */
+  const targetMaterials = step.stepType === "etch" ? etchTargetMaterials(offered.substrate ?? [], machines) : [];
   /** Each option's name as stored rather than as this reader's language shows it, which an etch machine's materials are compared with. */
   const storedNames = new Map<number, string>([
     ...[...Object.values(step.materials), ...Object.values(step.nestedMaterials)].flatMap((view) =>
@@ -1092,7 +1094,7 @@ export default function StepDetail({
     /* The etch recipe's 식각 대상 fills an empty 식각 대상 막. */
     const seededTarget =
       catalogKey === "etch_chemistry"
-        ? seededTargetFilm(seededBake, offered[catalogKey] ?? [], listedIdOf(choice), offered.film ?? [])
+        ? seededTargetFilm(seededBake, offered[catalogKey] ?? [], listedIdOf(choice), targetMaterials)
         : seededBake;
     /* A substrate the lab lists fills the thickness through its lock, and any
        other one is a different piece whose thickness nobody has typed yet, so
@@ -1281,6 +1283,7 @@ export default function StepDetail({
         recorded={step.materials}
         recordedInParams={step.nestedMaterials}
         offered={offered}
+        targetMaterials={targetMaterials}
         limitTo={limitTo}
         params={toSave.params}
         locked={lockedParams}
