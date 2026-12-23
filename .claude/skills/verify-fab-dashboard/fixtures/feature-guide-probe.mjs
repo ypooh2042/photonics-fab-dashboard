@@ -37,7 +37,7 @@ const DESIGNER = { username: "designer_u10", password: "DesignPass_123" };
 const ADMIN = { username: "admin_u10", password: "AdminPass_123" };
 const PAGES = [
   { route: "/chips", name: "내 공정 안내", first: "칩마다 공정 순서를 계획하세요", cards: 3 },
-  { route: "/layouts", name: "내 레이아웃 안내", first: "레이아웃을 올려 노광 시간을 가늠하세요", cards: 1 },
+  { route: "/layouts", name: "내 레이아웃 안내", first: "레이아웃 디자인 규약을 꼭 지켜 주세요", cards: 3 },
   { route: "/slots", name: "공정 슬롯 안내", first: "예약할 수 있는 공정 날짜를 찾으세요", cards: 2 },
   { route: "/loadings", name: "모의 JobMaker 안내", first: "전자빔 노광을 미리 연습하세요", cards: 2 },
 ];
@@ -119,7 +119,8 @@ async function visits() {
       await page.keyboard.press("Enter");
       if (cards === 3) {
         await page.keyboard.press("Enter");
-        claim("the third card covers measurements", await card(page), "완료한 스텝과 실측값을 기록하세요");
+        const last = route === "/layouts" ? "정렬 노광에는 정렬 마크를 넣으세요" : "완료한 스텝과 실측값을 기록하세요";
+        claim(`${route} reaches the third card`, await card(page), last);
         claim("the last press is focused", await focused(page), "알겠습니다");
         await shot(page, `${label}-3`);
       }

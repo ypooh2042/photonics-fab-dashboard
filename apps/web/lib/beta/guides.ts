@@ -23,7 +23,9 @@ export type GuideFigureName =
   | "chipWithoutLayout"
   | "standardFlow"
   | "stepProgress"
+  | "layoutRules"
   | "layoutTools"
+  | "layoutMarks"
   | "slotCalendar"
   | "slotBooking"
   | "jobMarkers"
@@ -69,11 +71,22 @@ export const GUIDE_DECKS: Readonly<Record<GuideDeck, Cards>> = {
       lines: ["betaGuideChipsMark", "betaGuideChipsMeasure", "betaGuideChipsFinish"],
     },
   ],
+  // Read the rules before drawing. The marks tool makes a second layout to pick on the chip.
   layouts: [
+    {
+      figure: "layoutRules",
+      heading: "betaGuideLayoutsRules",
+      lines: ["betaGuideLayoutsRulesRead", "betaGuideLayoutsRulesRequired"],
+    },
     {
       figure: "layoutTools",
       heading: "betaGuideLayoutsUpload",
       lines: ["betaGuideLayoutsUploadAnalysis", "betaGuideLayoutsUploadTools"],
+    },
+    {
+      figure: "layoutMarks",
+      heading: "betaGuideLayoutsMarks",
+      lines: ["betaGuideLayoutsMarksAdd", "betaGuideLayoutsMarksChoose", "betaGuideLayoutsMarksStep"],
     },
   ],
   slots: [

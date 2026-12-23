@@ -8,7 +8,7 @@ import GuideButton from "@/app/(beta)/guide/GuideButton";
 import GuideDialog from "@/app/(beta)/guide/GuideDialog";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { translate } from "@/lib/i18n";
-import { GUIDE_DECKS, type GuideCard, type GuideFeature } from "./guides";
+import { GUIDE_DECKS, type GuideFeature } from "./guides";
 import { GUIDE_READ, guideSeenKey, noteSuggestedBatch } from "./guide-seen";
 
 /**
@@ -272,26 +272,24 @@ describe("the cards", () => {
     expect(popup()).toBeNull();
   });
 
-  it("turn three cards with no code of their own", async () => {
-    const [card] = GUIDE_DECKS.layouts;
-    const deck: readonly GuideCard[] = [card, card, card];
-    const closed = vi.fn();
-    await act(async () =>
-      root.render(
-        <LanguageProvider initialLang="ko">
-          <GuideDialog open name="안내" cards={deck} onClose={closed} />
-        </LanguageProvider>,
-      ),
-    );
+  it("puts the rules before uploading, then explains which layout to choose after adding marks", async () => {
+    await arrive({ feature: "layouts" });
     expect(popup()?.textContent).toContain("1 / 3");
+    expect(heading()).toContain("규약");
+    expect(popup()?.querySelector(".guide-card strong")?.textContent).toBe(translate("betaLayoutRulesHeading", "ko"));
     await press(NEXT);
+    expect(heading()).toBe(translate("betaGuideLayoutsUpload", "ko"));
     await press(NEXT);
     expect(popup()?.textContent).toContain("3 / 3");
+    const marks = popup()?.querySelector(".guide-card");
+    expect(marks?.querySelector("strong")?.textContent).toBe(translate("betaLayoutsMarks", "ko"));
+    expect(marks?.textContent).toContain("새 레이아웃");
+    expect(marks?.textContent).toContain("같은 좌표");
     await press(BACK);
     expect(popup()?.textContent).toContain("2 / 3");
     await press(NEXT);
     await press(DONE);
-    expect(closed).toHaveBeenCalledOnce();
+    expect(popup()).toBeNull();
   });
 });
 
@@ -303,6 +301,8 @@ describe("모의 JobMaker", () => {
     noteSuggestedBatch(41);
     await arrive({ feature: "loadings", batchId: 41 });
     expect(heading()).toBe(RESULT);
+    expect(popup()?.querySelector(".meta, .guide-progress")).toBeNull();
+    expect(dom.window.document.activeElement?.textContent).toBe(DONE);
     await press(DONE);
     await act(async () => help().click());
     expect(heading()).toBe(RESULT);

@@ -11,7 +11,7 @@ The first time an account opens 내 공정 (`/chips`), 내 레이아웃 (`/layou
 
 ## How to get to it (user POV)
 
-내 공정 has three cards, from planning a chip and generating the standard flow to marking progress and entering measurements. 내 레이아웃 has one about uploads and exposure time. 공정 슬롯 separates calendar details from the final booking press. 모의 JobMaker has two cards about rehearsing an exposure, or one about the suggested Job.
+내 공정 has three cards, from planning a chip and generating the standard flow to marking progress and entering measurements. 내 레이아웃 has three. Read 레이아웃 디자인 규약 under the list heading before drawing, upload a layout to estimate exposure time, then use 정렬 마크 추가 for aligned exposure. Pick the new layout for the chip and enter the same coordinates on the e-beam step. 공정 슬롯 separates calendar details from the final booking press. 모의 JobMaker has two cards about rehearsing an exposure, or one about the suggested Job.
 
 Open any of the four pages for the first time, or press the ? beside the heading. For the result card, open an e-beam step holding a layout, a dose and a beam current, press `모의 JobMaker`, then 생성.
 
@@ -29,7 +29,7 @@ for part in visits menu suggested barred slips sizes; do
 done
 ```
 
-The probe turns the guides on by itself, and its six parts can run side by side. `menu` is the ordinary way in, through the site's own links, and `slips` walks the five ways the review found to be interrupted or misled. Both `suggested` and `sizes` press 생성 in the same tab to reach the result card. The latter creates one Batch per viewport, language and theme in the disposable database. It checks the dialog height and forward button position against the first card, then captures each heading with the guide closed. The first and last cards in 내 공정 are 칩마다 공정 순서를 계획하세요 and 완료한 스텝과 실측값을 기록하세요.
+The probe turns the guides on by itself, and its six parts can run side by side. `menu` is the ordinary way in, through the site's own links, and `slips` walks the five ways the review found to be interrupted or misled. Both `suggested` and `sizes` press 생성 in the same tab to reach the result card. The latter creates one Batch per viewport, language and theme in the disposable database. It checks the dialog height and forward button position against the first card, then captures each heading with the guide closed. For 내 레이아웃, check that the first card names the link below 내 레이아웃 목록 and the last shows P and Q on a new copy of the layout. The first and last cards in 내 공정 are 칩마다 공정 순서를 계획하세요 and 완료한 스텝과 실측값을 기록하세요.
 
 ## Gotchas
 

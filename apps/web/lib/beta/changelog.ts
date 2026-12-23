@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-23",
+        ko: "내 레이아웃 안내에 레이아웃 디자인 규약을 읽는 곳과 정렬 노광에 쓸 마크를 넣는 방법을 추가했습니다.",
+        en: "The My layouts guide now shows where to read the layout design rules and how to add alignment marks for aligned exposure.",
+      },
+      {
+        kind: "added",
+        date: "2026-12-23",
         ko: "내 공정, 내 레이아웃, 공정 슬롯, 모의 JobMaker를 처음 열면 사용법이 보입니다. 제목 옆 ?를 누르면 다시 볼 수 있습니다.",
         en: "My process, My layouts, Process slots and Mock JobMaker each show a short guide on your first visit. Select ? beside the heading to see it again.",
       },

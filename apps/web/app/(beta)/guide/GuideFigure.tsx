@@ -19,6 +19,21 @@ function Layout({ x, y }: { readonly x: number; readonly y: number }) {
   );
 }
 
+/** A wider pattern leaves the origin clear and room for marks above the guides. */
+function Pattern() {
+  return (
+    <>
+      {[-24, -11, 11, 24].map((row) => (
+        <g key={row} transform={`translate(0 ${row})`}>
+          <path d="M-48 -4h30q9 0 15 4t15 4h36" />
+          <circle cx="-48" cy="-4" r="2.2" />
+          <circle cx="48" cy="4" r="2.2" />
+        </g>
+      ))}
+    </>
+  );
+}
+
 /** Use the actual labels, including their units. Numbers here are examples, never a booking or a setting. */
 function Picture({ name }: { readonly name: GuideFigureName }) {
   const { t } = useLanguage();
@@ -77,6 +92,21 @@ function Picture({ name }: { readonly name: GuideFigureName }) {
           <text x="233" y="147" className="guide-label">145 nm</text>
         </>
       );
+    case "layoutRules":
+      return (
+        <>
+          <rect x="49" y="15" width="320" height="176" rx="12" />
+          <circle cx="82" cy="40" r="10" className="guide-done" />
+          <path d="M77 40l3 3 7-7" className="guide-check" />
+          <text x="103" y="45" className="caption-strong">{t("betaLayoutRulesHeading")}</text>
+          <g transform="translate(209 119)">
+            <rect x="-103" y="-46" width="206" height="92" className="guide-selection" />
+            <path className="guide-rule" strokeDasharray="4 4" d="M-132 0H132M0 -60V60" />
+            <Pattern />
+            <circle r="3" />
+          </g>
+        </>
+      );
     case "layoutTools":
       return (
         <>
@@ -89,6 +119,29 @@ function Picture({ name }: { readonly name: GuideFigureName }) {
           <rect x="169" y="70" width="228" height="66" rx="8" />
           <text x="185" y="99" className="guide-label">{t("betaLayoutsExposureTime")}</text>
           <path className="guide-rule" d="M186 115h69m15 0h24" />
+        </>
+      );
+    case "layoutMarks":
+      return (
+        <>
+          {[false, true].map((marked) => (
+            <g key={String(marked)} transform={`translate(${marked ? 302 : 116} 103)`}>
+              <rect x="-76" y="-78" width="152" height="156" rx="8" />
+              <rect x="-63" y="-65" width="126" height="104" rx="6" className="guide-selection" />
+              <Pattern />
+              {marked ? (
+                <>
+                  <path d="M-55 -46h18m-9 -9v18M37 -46h18m-9 -9v18" />
+                  <text x="-31" y="-41" className="guide-label">P</text>
+                  <text x="31" y="-41" textAnchor="end" className="guide-label">Q</text>
+                </>
+              ) : null}
+              <text y="63" textAnchor="middle" className={marked ? "guide-label" : "caption-strong"}>
+                {marked ? "Iris_marks.gds" : "Iris.gds"}
+              </text>
+            </g>
+          ))}
+          <path d="M198 103h22m-6-6 6 6-6 6" />
         </>
       );
     case "slotCalendar":

@@ -4593,6 +4593,16 @@ export const dictionary = {
     ko: "마지막 스텝까지 마치면 ‘공정 최종 완료’로 마무리하세요.",
     en: "After the last step, select “Close the flow” to finish.",
   },
+  // Administrators edit the rules in the notices. Point to the current text.
+  betaGuideLayoutsRules: { ko: "레이아웃 디자인 규약을 꼭 지켜 주세요", en: "Follow the layout design rules" },
+  betaGuideLayoutsRulesRead: {
+    ko: "그리기 전에 목록 제목 아래 ‘레이아웃 디자인 규약’을 읽어 보세요.",
+    en: "Before you draw, read “Layout design rules” below the list heading.",
+  },
+  betaGuideLayoutsRulesRequired: {
+    ko: "규약을 지키지 않은 레이아웃은 담당자가 전자빔 공정을 진행하지 않습니다.",
+    en: "The process manager won’t run the e-beam process if your layout breaks the rules.",
+  },
   betaGuideLayoutsUpload: { ko: "레이아웃을 올려 노광 시간을 가늠하세요", en: "Upload a layout to estimate exposure time" },
   betaGuideLayoutsUploadAnalysis: {
     ko: "파일을 고르면 업로드와 분석이 바로 시작됩니다.",
@@ -4601,6 +4611,19 @@ export const dictionary = {
   betaGuideLayoutsUploadTools: {
     ko: "분석이 끝나면 이름 옆 ⁝ 메뉴에서 ‘노광 시간 계산’을 열어 보세요.",
     en: "Once it’s ready, open the ⁝ menu beside the file name and select “Estimate exposure time”.",
+  },
+  betaGuideLayoutsMarks: { ko: "정렬 노광에는 정렬 마크를 넣으세요", en: "Add marks for aligned exposure" },
+  betaGuideLayoutsMarksAdd: {
+    ko: "이름 옆 ⁝ 메뉴에서 ‘정렬 마크 추가’를 열고 마크 두 개 이상의 중심 좌표를 입력하세요.",
+    en: "Open “Add alignment marks” from the ⁝ menu beside the file name. Enter at least two mark centres.",
+  },
+  betaGuideLayoutsMarksChoose: {
+    ko: "마크를 넣은 새 레이아웃이 목록에 생깁니다. 칩에는 이 레이아웃을 고르세요.",
+    en: "A new layout with the marks appears in your list. Choose it for the chip.",
+  },
+  betaGuideLayoutsMarksStep: {
+    ko: "전자빔 스텝에도 같은 좌표를 적어 주세요.",
+    en: "Enter the same coordinates on the e-beam step.",
   },
   betaGuideSlotsCalendar: { ko: "예약할 수 있는 공정 날짜를 찾으세요", en: "Find an open process slot" },
   betaGuideSlotsCalendarDay: {
