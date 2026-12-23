@@ -28,16 +28,19 @@ const SIO2: Choice = listedChoice(23);
 const SOI: Choice = listedChoice(31);
 const RECIPE: Choice = listedChoice(41);
 const PE_OXIDE: Choice = listedChoice(24);
+const LP_OXIDE: Choice = listedChoice(25);
 
 const NAMES = new Map<number, readonly string[]>([
   [21, ["Si"]],
   [22, ["SiN", "Silicon nitride"]],
   [23, ["SiO2"]],
   [24, ["PE SiO2"]],
+  [25, ["LP SiO2 500nm"]],
 ]);
 const DETAILS = new Map<number, CatalogDetails>([
   [31, { subMaterial: "Si", lowerOxideThicknessUm: 2, topMaterial: "Si", topThicknessNm: 220 }],
   [32, { subMaterial: "Si", lowerOxideThicknessUm: 10, topMaterial: "Si3N4", topThicknessNm: 300 }],
+  [33, { subMaterial: "Si", topMaterial: "Si3N4 (LPCVD)", topThicknessNm: 200 }],
 ]);
 const lookup: EtchLookup = {
   detailsOf: (optionId) => DETAILS.get(optionId),
@@ -243,6 +246,68 @@ describe("the film an etch went into", () => {
     });
     expect(over("Si3N4").readings.filmThickness).toEqual({ nm: 300, from: "substrate" });
     expect(over("SiO2").context.etchedFilm).toEqual({ kind: "film", film: typedChoice("SiO2") });
+  });
+
+  it.each([
+    ["a listed film, the mask typed", PE_OXIDE, typedChoice("PE SiO2")],
+    ["a listed film, the mask typed with a space in the formula", PE_OXIDE, typedChoice("pe Si O2")],
+    ["a typed film, the mask listed", typedChoice("PE SiO2"), PE_OXIDE],
+  ])("passes over its own hard mask stored the other way: %s", (_, film, mask) => {
+    const params = { maskType: "hardmask", hardMaskThicknessNm: 100, targetFilm: typedChoice("SiO2") };
+    const flow = [prep(listedChoice(32)), cvd(2, film, 100), untargeted(3, params, { film: mask, etch_chemistry: RECIPE })];
+    const found = measure(flow, 3);
+    expect(found.context.etchedFilm).toEqual({ kind: "film", film: typedChoice("SiO2") });
+    expect(found.readings.filmThickness).toBeNull();
+  });
+
+  it.each([
+    ["a listed film, the mask typed", PE_OXIDE, typedChoice("PE SiO2")],
+    ["a typed film, the mask listed", typedChoice("PE SiO2"), PE_OXIDE],
+  ])("passes over that mask with no target named too: %s", (_, film, mask) => {
+    const params = { maskType: "hardmask", hardMaskThicknessNm: 100 };
+    const flow = [prep(listedChoice(32)), cvd(2, film, 100), untargeted(3, params, { film: mask, etch_chemistry: RECIPE })];
+    const found = measure(flow, 3);
+    expect(found.context.etchedFilm).toMatchObject({ kind: "substrateTop", material: "Si3N4" });
+    expect(found.readings.filmThickness).toEqual({ nm: 300, from: "substrate" });
+  });
+
+  it("does not pass over another film of the hard mask's material", () => {
+    const params = { maskType: "hardmask", hardMaskThicknessNm: 100, targetFilm: typedChoice("SiO2") };
+    const materials = { film: typedChoice("PE SiO2"), etch_chemistry: RECIPE };
+    const found = measure([prep(), cvd(2, LP_OXIDE, 500), cvd(3, PE_OXIDE, 100), untargeted(4, params, materials)], 4);
+    expect(found.context.etchedFilm).toEqual({ kind: "film", film: LP_OXIDE });
+    expect(found.readings.filmThickness).toEqual({ nm: 500, from: "planned" });
+  });
+
+  it("passes over its own hard mask for an older target that names that film by id", () => {
+    const params = { maskType: "hardmask", hardMaskThicknessNm: 100, targetFilm: PE_OXIDE };
+    const flow = [prep(), cvd(2, PE_OXIDE, 100), untargeted(3, params, { film: PE_OXIDE, etch_chemistry: RECIPE })];
+    expect(measure(flow, 3).readings.filmThickness).toBeNull();
+  });
+
+  it("reads a formula with a space in it as one material, in a target and in a film", () => {
+    const onSilicon = measure([prep(), untargeted(2, { targetFilm: typedChoice("Si O2") })], 2);
+    expect(onSilicon.context.etchedFilm).toEqual({ kind: "film", film: typedChoice("Si O2") });
+    expect(onSilicon.derivation.kind).toBe("partial");
+    const spaced = typedChoice("PE Si O2");
+    const over = (target: string) =>
+      measure([prep(), cvd(2, PE_OXIDE, 500), cvd(3, spaced, 100), untargeted(4, { targetFilm: typedChoice(target) })], 4);
+    expect(over("SiO2").context.etchedFilm).toEqual({ kind: "film", film: spaced });
+    expect(over("Si").context.etchedFilm).toEqual({ kind: "substrateTop", substrate: SOI, material: "Si" });
+  });
+
+  it.each(["SiN (LPCVD)", "Si3N4", "SiN", "Si3N4 (LPCVD)"])(
+    "is the substrate's Si3N4 (LPCVD) top layer for a target of %s",
+    (target) => {
+      const found = measure([prep(listedChoice(33)), untargeted(2, { targetFilm: typedChoice(target) })], 2);
+      expect(found.context.etchedFilm).toMatchObject({ kind: "substrateTop", substrate: listedChoice(33) });
+      expect(found.derivation.kind).toBe("throughEtch");
+    },
+  );
+
+  it("is not that layer for another material under the same process", () => {
+    const found = measure([prep(listedChoice(33)), untargeted(2, { targetFilm: typedChoice("SiO2 (LPCVD)") })], 2);
+    expect(found.readings.filmThickness).toBeNull();
   });
 
   it("does not take SiO for SiO2", () => {

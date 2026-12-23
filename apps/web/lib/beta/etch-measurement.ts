@@ -1,6 +1,6 @@
 import type { DictKey } from "@/lib/i18n";
 import { readStoredChoice, sameChoice, type Choice } from "./choice";
-import { namesMaterial } from "./equipment-facts";
+import { namesMaterial, sameMaterial, sameName } from "./equipment-facts";
 import { maskSeedForEtch } from "./etch-prediction";
 import { factRun } from "./fact-run";
 import { labelled } from "./flow-fields";
@@ -262,6 +262,14 @@ function depositedThickness(step: MeasuredStep): FilmThickness | null {
   return planned === null ? null : { nm: planned, from: "planned" };
 }
 
+/** Whether two answers are one film: the same answer, or, unless both are catalog ids, the same whole name. */
+function sameFilm(left: Choice, right: Choice, lookup: EtchLookup): boolean {
+  if (sameChoice(left, right)) return true;
+  if (left.kind === "listed" && right.kind === "listed") return false;
+  const names = lookup.namesOf(right);
+  return lookup.namesOf(left).some((name) => names.some((other) => sameName(name, other)));
+}
+
 function substrateTop(
   substrate: Choice,
   lookup: EtchLookup,
@@ -289,6 +297,9 @@ function substrateTop(
  * whose film is not this etch's hard mask, else the substrate's top layer. An
  * etch rarely names a target, so this arm is the one that usually tells a full
  * etch apart and keeps two nitrides out of one fit.
+ *
+ * The hard mask is known by `sameFilm` in every arm, since one box may be picked
+ * and the other typed. Another film of the mask's material is not the mask.
  */
 function etchedLayerOf(
   steps: readonly MeasuredStep[],
@@ -299,12 +310,13 @@ function etchedLayerOf(
   lookup: EtchLookup,
 ): { readonly film: EtchedFilm | null; readonly thickness: FilmThickness | null } {
   const filmOf = (step: MeasuredStep) => choiceIn(step.plannedMaterials, "film");
+  const isMask = (film: Choice) => hardMask !== null && sameFilm(film, hardMask, lookup);
   if (target !== null) {
     const answers = (film: Choice) =>
-      target.kind === "listed"
+      !isMask(film) &&
+      (target.kind === "listed"
         ? sameChoice(film, target)
-        : !(hardMask !== null && sameChoice(film, hardMask)) &&
-          lookup.namesOf(film).some((name) => namesMaterial(name, target.text));
+        : lookup.namesOf(film).some((name) => namesMaterial(name, target.text)));
     const deposited = nearestBefore(steps, etch.position, "cvd", (step) => {
       const film = filmOf(step);
       return film !== null && answers(film);
@@ -316,13 +328,13 @@ function etchedLayerOf(
     if (substrate !== null) {
       const top = substrateTop(substrate, lookup);
       const material = top.film.kind === "substrateTop" ? top.film.material : null;
-      if (material !== null && lookup.namesOf(target).some((name) => namesMaterial(name, material))) return top;
+      if (material !== null && lookup.namesOf(target).some((name) => sameMaterial(name, material))) return top;
     }
     return { film: { kind: "film", film: target }, thickness: null };
   }
   const deposited = nearestBefore(steps, etch.position, "cvd", (step) => {
     const film = filmOf(step);
-    return film !== null && !(hardMask !== null && sameChoice(film, hardMask));
+    return film !== null && !isMask(film);
   });
   const film = deposited === undefined ? null : filmOf(deposited);
   if (deposited !== undefined && film !== null) {

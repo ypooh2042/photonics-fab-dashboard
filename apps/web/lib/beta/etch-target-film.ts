@@ -1,5 +1,5 @@
 import { listedChoice, MAX_TYPED_CHOICE, readStoredChoice, typedChoice, type Choice } from "./choice";
-import { etchMaterialCandidates, etchMaterialTicks, foldMaterial, sameMaterial } from "./equipment-facts";
+import { etchMaterialCandidates, etchMaterialTicks, foldMaterial, sameName } from "./equipment-facts";
 import { TARGET_FILM_KEY } from "./step-registry";
 
 /**
@@ -28,14 +28,14 @@ export function etchTargetMaterials(
   return etchMaterialTicks(etchMaterialCandidates(substrates), named).filter((name) => name.length <= MAX_TYPED_CHOICE);
 }
 
-/** The list's own name for the material these words say, the same spelling before another name of it, or null when the list has none. */
+/**
+ * The list's own name for the material these words say, the same spelling before
+ * another spelling of it, or null when the list has none. A process in the words
+ * has to be in the entry too, so no entry stands for a film it is not.
+ */
 export function materialOnList(words: string, materials: readonly string[]): string | null {
-  const spelled = foldMaterial(words);
-  return (
-    materials.find((name) => foldMaterial(name) === spelled) ??
-    materials.find((name) => sameMaterial(name, words)) ??
-    null
-  );
+  const same = materials.filter((name) => sameName(name, words));
+  return same.find((name) => foldMaterial(name) === foldMaterial(words)) ?? same.at(0) ?? null;
 }
 
 /**

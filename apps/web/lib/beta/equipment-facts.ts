@@ -60,24 +60,38 @@ function materialKey(name: string): string {
 }
 
 /**
- * Whether two names are one material, the only such rule on this surface: the
- * step's box, the machine's fit and the measured etch all ask here. A formula's
- * digits count, so SiO is not SiO2. A blank name is no material.
+ * A name's words, cut at anything but letters and digits, SiN read as Si3N4 in
+ * each. A capital O or N standing alone after a space, its digits with it, belongs
+ * to the word before when that is one element: `Si O2` is SiO2, and `Ti Au`,
+ * `SiO2 N2 anneal` and `Si N-type` keep their words.
+ *
+ * The one reading the step's box, the machine's fit and the measured etch share.
  */
-export function sameMaterial(left: string, right: string): boolean {
-  const key = materialKey(left);
-  return key !== "" && key === materialKey(right);
+function wordsOf(name: string): readonly string[] {
+  return name
+    .normalize("NFKC")
+    .replace(/(?<![\p{L}\p{N}])([A-Z][a-z]?\d*)\s+(?=\d*[ON]\d*(?![\p{L}\p{N}-]))/gu, "$1")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "")
+    .map(materialKey);
 }
 
-/**
- * Whether a film's name holds this material. A label carries its process and
- * thickness around the material (`LP SiO2 500nm`), so it holds one when it as a
- * whole, or any one of its words, is that material; a word must equal the
- * material, so `Si` is not in `SiO2`.
- */
+/** The same name, word for word, process and thickness included. A blank is no name. */
+export function sameName(left: string, right: string): boolean {
+  const words = wordsOf(left);
+  const others = wordsOf(right);
+  return words.length > 0 && words.length === others.length && words.every((word, at) => word === others[at]);
+}
+
+/** Whether a film's name is this material's, or one of its words is the material: `LP SiO2 500nm` holds SiO2 and not Si. */
 export function namesMaterial(label: string, material: string): boolean {
-  const words = label.normalize("NFKC").split(/[^\p{L}\p{N}]+/u);
-  return [label, ...words].some((word) => sameMaterial(word, material));
+  const words = wordsOf(material);
+  return sameName(label, material) || (words.length === 1 && wordsOf(label).includes(words[0]));
+}
+
+/** Whether two names are one material, where either may carry the process: `Si3N4 (LPCVD)` and Si3N4. */
+export function sameMaterial(left: string, right: string): boolean {
+  return namesMaterial(left, right) || namesMaterial(right, left);
 }
 
 /** Trimmed, blanks dropped, each name once by the fold with its first spelling kept. */
@@ -130,9 +144,12 @@ export function etchMaterialTicks(candidates: readonly string[], held: readonly 
 
 /**
  * Whether a machine listing these materials etches the named target. With none
- * listed it etches every target. A target is a material's name, or on an older
- * step a film's label, so it matches when it names a listed material.
+ * listed it etches every target. A target spelled as a listed material but for its
+ * spaces (`si3 n4`) is that material too.
  */
 export function etchesTarget(etchable: readonly string[], target: string): boolean {
-  return etchable.length === 0 || etchable.some((material) => namesMaterial(target, material));
+  return (
+    etchable.length === 0 ||
+    etchable.some((material) => materialKey(target) === materialKey(material) || sameMaterial(target, material))
+  );
 }

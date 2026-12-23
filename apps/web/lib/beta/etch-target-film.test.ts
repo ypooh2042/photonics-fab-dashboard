@@ -37,6 +37,9 @@ describe("a stored target on that list", () => {
     expect(materialOnList("si3n4 ", ["Si", "Si3N4"])).toBe("Si3N4");
     expect(materialOnList("SiN", ["Si", "Si3N4"])).toBe("Si3N4");
     expect(materialOnList("SiN", ["Si3N4", "SiN"])).toBe("SiN");
+    expect(materialOnList("Si O2", ["Si", "SiO2"])).toBe("SiO2");
+    expect(materialOnList("Ti Au", ["Ti", "Au"])).toBeNull();
+    expect(materialOnList("SiN (LPCVD)", ["Si", "Si3N4 (LPCVD)"])).toBe("Si3N4 (LPCVD)");
   });
 
   it("is none for a material the list lacks, a longer name that holds one included", () => {

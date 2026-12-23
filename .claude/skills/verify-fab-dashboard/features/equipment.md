@@ -314,8 +314,11 @@ flows included, with its whole flow, through `etchMeasurementsOf`.
 `etchFitGroupsOf` (lib/beta/etch-fit.ts) groups them by recipe and the film the
 etch went into. With a 식각 대상 막 named, that is the nearest earlier CVD film
 that is not the hard mask and whose name holds the material, else the
-substrate's top layer when it is that material, else the name alone; with none
-named, the nearest earlier CVD film that is not the hard mask, else the
+substrate's top layer when it is that material, else the name alone. An older
+`listed` target finds the CVD of the same id. With none named, it is the nearest
+earlier CVD film that is not the hard mask. The mask is the same stored answer,
+or the same name word for word when either box was typed: `PE SiO2` typed is the
+`PE SiO2` listed, and `LP SiO2 500nm` is another film. Failing those, it is the
 substrate's top layer. The top layer is keyed by the substrate itself (a chip with no 칩 준비 step reads `chips.substrate`). Unknown film is
 its own group.
 
