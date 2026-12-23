@@ -38,7 +38,7 @@
 2. 하네스를 켠다. 포트는 지시서의 것이다.
    ```
    export FAB_VERIFY_PORT=<포트>
-   export FAB_VERIFY_PLAYWRIGHT=~/fab-dashboard-e2e-test/e2e/node_modules/playwright-core/index.js
+   export FAB_VERIFY_PLAYWRIGHT="$(git rev-parse --show-toplevel)/.claude/skills/verify-fab-dashboard/playwright.mjs"
    .claude/skills/verify-fab-dashboard/control-fab start --build
    ```
 3. 바꾼 화면을 폭 1440, 834, 400과 밝은 테마, 어두운 테마로 찍는다. 가로로 넘치지 않아야 한다.

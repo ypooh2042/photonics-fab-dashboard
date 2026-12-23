@@ -30,7 +30,7 @@
 화면이나 API가 바뀌었으면 하네스로 실제 앱을 띄워 확인한다. 켜는 법은 `verify-fab-dashboard` 스킬에 있고, 포트는 지시서의 것이며, 아래 변수가 필요하다.
 
 ```
-export FAB_VERIFY_PLAYWRIGHT=~/fab-dashboard-e2e-test/e2e/node_modules/playwright-core/index.js
+export FAB_VERIFY_PLAYWRIGHT="$(git rev-parse --show-toplevel)/.claude/skills/verify-fab-dashboard/playwright.mjs"
 ```
 
 저장되는 것은 화면이 아니라 `control-fab sql`로 읽어 확인한다.
