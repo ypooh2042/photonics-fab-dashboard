@@ -114,6 +114,7 @@ Each file starts with an H1 and one paragraph of user-visible behavior, then exa
 ## Features
 
 - [Introduction video](./intro-video.md) covers the optional preview after signup and on home, playback from sign-in and the home heading, and the poster on phones. Its probe is `fixtures/intro-probe.mjs`.
+- [Link preview](./link-preview.md) covers the title, description and picture a messenger shows under a pasted link, asked for without a cookie.
 - [Account lifecycle](./account-lifecycle.md) covers signup, the name in each language, the password reveal toggle, the approval gate, login, and the forced password change.
 - [Admin account management](./admin-accounts.md) covers approve, decline, suspend, reactivate, delete, temporary passwords and the process-operator capability. Decline and delete are two different operations; the file says why.
 - [Layout upload](./beta-layouts.md) covers the designer's own GDS uploads on the new surface: the per-layer areas, the preview, the server-side size cap, the storage allowance, ownership, delete, and the record's ⁝ menu: the 노광 시간 계산 calculator that prices a write off those areas before any chip exists, the tone conversion, and 정렬 마크 추가, which writes a second layout with alignment marks drawn on 99/0. New surface, both cookies. Its calculator is driven by `fixtures/exposure-calc-probe.mjs` on the scene `fixtures/exposure-layer-scene.sh` builds, and the menu's keys and the marks dialog by `fixtures/u291-layout-tools-probe.mjs`.

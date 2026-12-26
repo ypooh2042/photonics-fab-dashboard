@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import "./globals.css";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { getServerLang } from "@/lib/i18n-server";
+import { linkPreview, requestOrigin } from "@/lib/link-preview";
+import previewImage from "./link-preview.png";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,11 +50,20 @@ const pretendard = localFont({
   display: "swap",
 });
 
+/**
+ * The picture is imported and not put in `public/` or named `opengraph-image`:
+ * an import is served under `/_next/static`, which the shared password does not
+ * stand in front of (proxy.ts), and its address changes with its contents, so a
+ * messenger that kept the old one asks again.
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getServerLang();
+  const title = "KIMGROUP PDK";
+  const description = lang === "en" ? "Chip process flows and equipment slots" : "칩 공정 플로우와 장비 슬롯";
   return {
-    title: "KIMGROUP PDK",
-    description: lang === "en" ? "Chip process flows and equipment slots" : "칩 공정 플로우와 장비 슬롯",
+    title,
+    description,
+    ...linkPreview({ title, description, image: previewImage, origin: requestOrigin(await headers()) }),
   };
 }
 

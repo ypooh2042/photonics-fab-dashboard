@@ -42,6 +42,12 @@ export const RELEASES: readonly Release[] = [
     date: "2026-12-23",
     lines: [
       {
+        kind: "added",
+        date: "2026-12-26",
+        ko: "사이트 링크를 메신저에 붙여 넣으면 사이트 이름과 그림이 담긴 미리보기가 나옵니다.",
+        en: "A link to this site pasted into a messenger now shows a preview with the site's name and a picture.",
+      },
+      {
         kind: "fixed",
         date: "2026-12-26",
         ko: "공정 장비: 사용 불가 장비에는 평상시 직접 사용 표시를 숨기고 사용 불가와 그 사유만 보여 줍니다. 다시 사용 가능이 되면 직접사용 가능 표시가 돌아옵니다.",
