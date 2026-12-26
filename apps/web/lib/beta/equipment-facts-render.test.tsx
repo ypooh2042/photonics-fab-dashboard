@@ -51,7 +51,7 @@ function ticked(document: Document, prefix: string): readonly string[] {
 }
 
 describe("the state badges", () => {
-  it("distinguishes normal direct use from current availability", () => {
+  it("say 사용 불가 alone on a machine nobody can use now, whoever usually runs it", () => {
     const status = {
       kind: "unavailable",
       reason: "점검",
@@ -60,7 +60,7 @@ describe("the state badges", () => {
     const badges = (directUse: boolean) =>
       [...documentOf(<EquipmentStatusBadge status={status} directUse={directUse} t={t} />).querySelectorAll(".state-badge")]
         .map((badge) => badge.textContent);
-    expect(badges(true)).toEqual(["사용 불가", "평상시 직접 사용"]);
+    expect(badges(true)).toEqual(["사용 불가"]);
     expect(badges(false)).toEqual(["사용 불가"]);
   });
 

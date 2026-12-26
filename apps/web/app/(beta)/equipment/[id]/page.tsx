@@ -40,7 +40,7 @@ import EquipmentUsage from "./EquipmentUsage";
  * 제한 없음 on a film, then the card's own facts, 증착 가능 금속 or 식각 가능 물질
  * where the 공정 has one and 대응 가능 사이즈 and 대응 가능 기판 on every machine,
  * 지정 안 함 where nobody said, and 증착 방식 on a metal deposition machine.
- * The usual access mode rides beside the status badge. 사용법 PDF is the line under the
+ * 직접사용 가능 rides beside 사용 가능, and 사용 불가 stands alone. 사용법 PDF is the line under the
  * status, high enough to be on the first screen, and is left out for a reader
  * where the machine has none. An etch machine adds its 식각
  * 실측 above the 사용 이력: every measured etch run on it and the lab's fit,

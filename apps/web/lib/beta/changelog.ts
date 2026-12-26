@@ -43,6 +43,12 @@ export const RELEASES: readonly Release[] = [
     lines: [
       {
         kind: "fixed",
+        date: "2026-12-26",
+        ko: "공정 장비: 사용 불가 장비에는 평상시 직접 사용 표시를 숨기고 사용 불가와 그 사유만 보여 줍니다. 다시 사용 가능이 되면 직접사용 가능 표시가 돌아옵니다.",
+        en: "Equipment: an unavailable machine no longer shows Normally self-service, only Unavailable and the reason. Direct use returns once the machine is available again.",
+      },
+      {
+        kind: "fixed",
         date: "2026-12-23",
         ko: "내 공정에서 파일 이름과 진행 정보가 여러 줄로 표시될 때 공정 제목을 세로 가운데에 맞췄습니다.",
         en: "In My process, flow titles now align with the vertical center of the file name and progress details when they wrap.",

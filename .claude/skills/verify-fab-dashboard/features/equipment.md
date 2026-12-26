@@ -277,8 +277,9 @@ exactly as stored, and drops every etch machine's film links.
 
 - **The badges.** Beside the status, on the list and in `dd.equipment-status`:
   `span.state-badge[data-tone="ok"]` 사용 가능 or `[data-tone="danger"]` 사용
-  불가, then `[data-tone="primary"]` 직접사용 가능 (평상시 직접 사용 while unavailable)
-  on a direct-use machine and nothing on one that is not. Every `.state-badge` washes its own ink in at 10%
+  불가, then `[data-tone="primary"]` 직접사용 가능 beside 사용 가능 on a
+  direct-use machine. Nothing follows 사용 가능 on one that is not, or 사용 불가
+  on any machine. Every `.state-badge` washes its own ink in at 10%
   (`color-mix` over `currentColor`), the flow head's 완료 included.
 - **The dialog.** `directUse` (checkbox, `"true"`/`"false"`),
   `sampleSize:<size>` and `substrate:<kind>` checkboxes, and on an etch
