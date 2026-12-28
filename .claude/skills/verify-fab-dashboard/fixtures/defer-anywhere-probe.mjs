@@ -83,7 +83,7 @@ const admin = await as("admin_u10", "AdminPass_123");
 await go(admin, "/slots/timetables");
 const open = sql(`SELECT on_date FROM slots WHERE ${PLACED} AND closed_at IS NULL ORDER BY on_date`).split("\n");
 await button(admin, `${BEAM} · 정기 배치 중단`).click();
-const asked = (await admin.getByText("닫힐 슬롯").innerText()).match(/\d{4}-\d{2}-\d{2}/g);
+const asked = (await admin.locator(".timetable-card .escape-scope .meta").innerText()).match(/\d{4}-\d{2}-\d{2}/g);
 check("the stop names every open date but the reserved one",
   asked.join() === open.filter((date) => date !== sourceDay).join(), { asked, reserved: sourceDay });
 await shot(admin, "20-stop-question", button(admin, `${BEAM} · 중단하고 닫기`));

@@ -33,6 +33,7 @@ import type {
   TimetablePlacementResult,
 } from "@/lib/beta/slot-timetable-commands";
 import SaveButton from "../../SaveButton";
+import TimetableDates from "./TimetableDates";
 import HaltQuestion from "./HaltQuestion";
 import StandingSlots from "./StandingSlots";
 import type { FieldWidth } from "@/lib/beta/field-width";
@@ -193,9 +194,11 @@ export default function TimetableCard({
   const switching = switchPosting || refreshing;
   const switchLabel: DictKey = switching
     ? "betaTimetableSwitching"
-    : placing
-      ? "betaTimetableHalt"
-      : "betaTimetableResume";
+    : asking
+      ? "betaTimetableFold"
+      : placing
+        ? "betaTimetableHalt"
+        : "betaTimetableResume";
 
   /**
    * The date and the weekday it falls on, because the weekday is the fact being
@@ -573,13 +576,14 @@ export default function TimetableCard({
               appear silently beside a box they just typed in. */}
           <div role="status" aria-live="polite">
             <p className="meta">
-              {coming === null
-                ? t("betaTimetableNextDatesUnknown")
-                : /* `FACT_SEPARATOR` and not `factRun`: the second fact is six
-                     dated occurrences joined on a comma, measured at four lines in
-                     a 224px box at 320, which is the one thing `unbroken` must not
-                     be given. */
-                  `${t("betaTimetableNextDates")}${FACT_SEPARATOR}${coming.map(dated).join(", ")}`}
+              {coming === null ? (
+                t("betaTimetableNextDatesUnknown")
+              ) : (
+                <>
+                  {t("betaTimetableNextDates")}{FACT_SEPARATOR}
+                  <TimetableDates dates={coming} />
+                </>
+              )}
             </p>
 
             {/* AND WHAT THEY LEAVE BEHIND, WHICH IS TWO DIFFERENT STATES AND

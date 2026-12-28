@@ -7,7 +7,7 @@
 - `office-only` answers 404 for the page and 403 for all three commands to everybody but the site admin. The 공정 운영 권한 alone is refused, and an admin without it is accepted.
 - `stop-and-resume` sets one run's state through `POST /api/beta/slot-timetables/placement` with `{"timetable":"ebeam_window","placing":false}`. It is the state wanted and not a toggle, and only a change writes to `audit_log`, as `slot_timetable.placement_set`.
 - `stop-closes-empties` closes, in the stop's own transaction, every slot the run placed that is open, on today or later, and holds no booking. A reserved one, a hand-opened one, a past one and another run's stay. The answer carries `closed`, and the `audit_log` row carries `closedSlotIds`. A second stop closes nothing and a restart opens nothing.
-- `stop-asks-first` names the dates to be closed and counts the reserved slots that stay, with `중단하고 닫기` and `취소`. A run with nothing to close stops on the first press.
+- `stop-asks-first` names the dates to be closed and counts the reserved slots that stay, with `중단하고 닫기` and `취소`. While the question is open, the original switch reads `확인 접기`. A run with nothing to close stops on the first press.
 - `schedule-kept` leaves the schedule alone on a stop, and leaves the stop alone on a schedule save, from an old page too.
 - `skipped-by-name` puts the stopped runs in the button's result after `중단됨`, and prints one `halted` line each in the CLI.
 - `standing-slots` lists what a stopped run still has open and ahead, by the day each slot is on now, with its reservations and a link. These are the reserved ones, plus any whose reservation was withdrawn after the stop.

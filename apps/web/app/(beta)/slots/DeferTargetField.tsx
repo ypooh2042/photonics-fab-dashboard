@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import type { DeferDestinations } from "@/lib/beta/bookings";
 import type { DeferTarget } from "@/lib/beta/defer-pick";
+import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import { nameDeferralSlots } from "@/lib/beta/slot-pick-naming";
 import type { DictKey } from "@/lib/i18n";
@@ -43,10 +44,18 @@ export default function DeferTargetField({
     return <p className="notice notice-warn">{t("betaErrDeferralNoNextRun")}</p>;
   }
 
-  // The run, the day, the 담당자 and who opened it, which `name` cuts at the last.
-  const box = fieldMarkup({ base, caption: t("betaSlotsDeferTarget"), width: "prose", drawn: {} });
-  // Only a machine with a beam prices its bookings by the slot.
-  const reprices = destinations.slots.some((slot) => slot.beamCurrentNa !== null);
+  // A closed native select clips long names. Repeat the exact option below it
+  // where it can wrap, including any tie-breaker, and name both origins.
+  const options = nameDeferralSlots(destinations.slots, t, lang);
+  const picked = options.find((option) => option.id === target);
+  const box = fieldMarkup({
+    base,
+    caption: t("betaSlotsDeferTarget"),
+    width: "prose",
+    drawn: { hint: picked !== undefined },
+  });
+  // A single destination already shows the resulting minutes on each booking.
+  const reprices = target === IN_TURN && destinations.slots.some((slot) => slot.beamCurrentNa !== null);
   return (
     <>
       <label className={box.className}>
@@ -68,12 +77,20 @@ export default function DeferTargetField({
           {destinations.inTurn === null ? null : (
             <option value={IN_TURN}>{t("betaSlotsDeferInTurn")}</option>
           )}
-          {nameDeferralSlots(destinations.slots, t, lang).map(({ id, name }) => (
+          {options.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
         </select>
+        {picked ? (
+          <small id={box.id.hint}>
+            {picked.name}
+            {destinations.slots.find((slot) => slot.id === target)?.openedByHand
+              ? null
+              : FACT_SEPARATOR + t("betaSlotsOpenedByTimetable")}
+          </small>
+        ) : null}
       </label>
       <p className="notice notice-warn">
         {t(warningKey(destinations.inTurn, target))}

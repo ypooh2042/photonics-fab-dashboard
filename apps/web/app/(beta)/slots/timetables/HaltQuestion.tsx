@@ -2,9 +2,10 @@
 
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
-import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
-import { weekdayName } from "@/lib/beta/slot-calendar";
+import { unbroken } from "@/lib/beta/fact-run";
 import type { StandingSlot } from "@/lib/beta/slot-timetable-commands";
+import { countPhrase } from "@/lib/i18n";
+import TimetableDates from "./TimetableDates";
 
 /**
  * THE QUESTION IN FRONT OF STOPPING A RUN, WHICH CLOSES WHAT NOBODY HAS RESERVED.
@@ -50,16 +51,13 @@ export default function HaltQuestion({
       }}
     >
       <p className="notice notice-error">{t("betaTimetableHaltWarning")}</p>
-      {/* `FACT_SEPARATOR` before the dates and not `factRun` over them, for the
-          card's own reason: twelve dates in one unbreakable fact overflow it. */}
       <p className="meta">
-        {factRun([t("betaTimetableHaltCloses"), String(closing.length)])}
-        {FACT_SEPARATOR}
-        {closing.map((slot) => `${slot.onDate} (${weekdayName(slot.onDate, lang)})`).join(", ")}
+        <strong>{unbroken(countPhrase(closing.length, "betaTimetableHaltCloses", lang))}</strong>
+        <br />
+        <TimetableDates dates={closing.map((slot) => slot.onDate)} />
+        <br />
+        <strong>{unbroken(countPhrase(staying, "betaTimetableHaltStays", lang))}</strong>
       </p>
-      {staying === 0 ? null : (
-        <p className="meta">{factRun([t("betaTimetableHaltStays"), String(staying)])}</p>
-      )}
       <div className="record-actions record-confirm">
         <button
           type="button"

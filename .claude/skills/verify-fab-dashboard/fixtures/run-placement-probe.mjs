@@ -90,7 +90,7 @@ const stop = page.getByRole("button", { name: `${LP} · 정기 배치 중단`, e
 const offered = openDates("cvd_oxide_lp");
 await stop.focus();
 await page.keyboard.press("Enter");
-const asked = await lp.getByText("닫힐 슬롯").innerText();
+const asked = await lp.locator(".escape-scope .meta").innerText();
 check("the question names the dates that are open and empty",
   (asked.match(/\d{4}-\d{2}-\d{2}/g) ?? []).join("\n") === offered, asked);
 check("asking stores nothing", stored("cvd_oxide_lp") === before && openDates("cvd_oxide_lp") === offered);

@@ -168,6 +168,19 @@ describe("the slot the flows go to", () => {
     expect(rows("in-turn")).toEqual(["10 분", "25 분", "10 분"]);
   });
 
+  it("shows the complete picked name outside the select and keeps the all-or-nothing warning", () => {
+    const doc = popup(CHOICES, [9], AHEAD, 21);
+    expect(says(doc.querySelector("label small")?.textContent)).toBe(options(doc)[1]);
+    expect(doc.querySelector(".notice")?.textContent).toContain("하나라도");
+    expect(doc.body.textContent).not.toContain("다시 계산합니다");
+    expect(popup(CHOICES, [9]).querySelector("label small")).toBeNull();
+
+    const placed = popup(CHOICES, [9], AHEAD, 22);
+    const summary = placed.querySelector("label small")!;
+    expect(says(summary.textContent)).toBe(`${options(placed)[2]} · 정기 일정에 따라 자동 배치`);
+    expect(placed.querySelector("select")?.getAttribute("aria-describedby")).toBe(summary.id);
+  });
+
   it("speaks of recalculated minutes only on a machine that has any", () => {
     expect(popup(CHOICES, [9]).body.textContent).toContain("다시 계산합니다");
     expect(popup(CHOICES, [9], MUST_PICK, 31).body.textContent).not.toContain("다시 계산합니다");
@@ -236,6 +249,7 @@ describe("what one commitment's page sends", () => {
     expect(says(host.textContent)).not.toContain("→");
     await pick("21");
     expect(says(host.textContent)).toContain("25 분 → 61 분");
+    expect(says(host.querySelector("label small")?.textContent)).toBe(options(host)[1]);
     expect(posts).toEqual([]);
   });
 

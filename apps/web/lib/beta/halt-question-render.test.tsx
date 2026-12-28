@@ -77,15 +77,21 @@ describe("the press that stops a run", () => {
     await press("정기 배치 중단");
 
     expect(posts).toEqual([]);
-    expect(says()).toContain(`닫힐 슬롯 · 2 · ${[EMPTY, EMPTY_LATER].map(({ onDate }) => `${onDate} (${weekdayName(onDate, "ko")})`).join(", ")}`);
-    expect(says()).toContain("예약이 있어 열어 두는 슬롯 · 1");
+    expect(says()).toContain("닫힐 슬롯 2개");
+    expect(says()).toContain("예약이 있어 남는 슬롯 1개");
+    const times = [...host.querySelectorAll(".escape-scope time")];
+    expect(times.map((el) => el.textContent)).toEqual(
+      [EMPTY, EMPTY_LATER].map(({ onDate }) => `${onDate} (${weekdayName(onDate, "ko")})`),
+    );
+    expect(host.querySelector('[role="status"] time')).not.toBeNull();
     expect(says()).toContain("닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다");
-    expect(control("정기 배치 중단")?.getAttribute("aria-expanded")).toBe("true");
+    expect(control("확인 접기")?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("sends nothing on 취소 or Escape, and gives the switch its focus back", async () => {
     show([EMPTY]);
     for (const leave of [
+      () => press("확인 접기"),
       () => press("취소"),
       () =>
         act(async () => {
@@ -93,6 +99,8 @@ describe("the press that stops a run", () => {
         }),
     ]) {
       await press("정기 배치 중단");
+      expect(says()).toContain("닫힐 슬롯 1개");
+      expect(says()).toContain("예약이 있어 남는 슬롯 0개");
       await leave();
       expect(control("중단하고 닫기")).toBeUndefined();
       expect(document.activeElement).toBe(control("정기 배치 중단"));

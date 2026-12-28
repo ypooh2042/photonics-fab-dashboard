@@ -3305,8 +3305,8 @@ export const dictionary = {
   // `자리나 시간이` RATHER THAN `자리가`. A window rations both and either one
   // can be what spills a commitment onto a later slot.
   betaSlotsDeferWarning: {
-    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 슬롯에 차례로 넣습니다. 자리나 시간이 모자라면 그 다음 슬롯으로 넘어갑니다.",
-    en: "This moves the chosen commitments into the slots ahead, taking them in the order they were requested. When a slot has no room left, the rest go to the one after it.",
+    ko: "의뢰받은 순서대로 뒤 슬롯에 넣고, 자리나 시간이 모자라면 다음 슬롯으로 넘어갑니다.",
+    en: "Later slots fill in request order. If space or time runs short, the next slot is tried.",
   },
   // An oxide day rations nothing, so everything goes to the first one.
   betaSlotsDeferWarningRun: {
@@ -3314,16 +3314,16 @@ export const dictionary = {
     en: "This moves all the chosen commitments to the next slot of the same standing run.",
   },
   betaSlotsDeferWarningOne: {
-    ko: "고른 의뢰를 모두 이 슬롯으로 옮깁니다. 하나라도 들어가지 못하면 아무것도 옮기지 않습니다.",
-    en: "This moves all the chosen commitments to this slot. If any of them does not fit, none of them moves.",
+    ko: "고른 의뢰가 하나라도 이 슬롯에 들어가지 못하면 아무것도 옮기지 않습니다.",
+    en: "If any chosen commitment does not fit in this slot, none will move.",
   },
   betaSlotsDeferWarningChoose: {
     ko: "이 슬롯이나 뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣지 않습니다. 옮길 슬롯을 고르세요.",
     en: "It is not certain which machine this slot or the later ones run on, so they are not filled in turn. Choose the slot to move to.",
   },
   betaSlotsDeferReprices: {
-    ko: "빔 전류나 레이아웃 규약이 다른 슬롯에서는 예상 노광 시간을 그 슬롯에 맞춰 다시 계산합니다.",
-    en: "In a slot with another beam current or other layout rules, the estimated exposure time is calculated again for that slot.",
+    ko: "빔 전류나 레이아웃 규약이 다르면 예상 노광 시간을 다시 계산합니다.",
+    en: "Exposure time is recalculated if beam current or layout rules differ.",
   },
   betaSlotsDeferTarget: { ko: "옮길 슬롯", en: "Slot to move to" },
   betaSlotsDeferTargetChoose: { ko: "슬롯을 고르세요", en: "Choose a slot" },
@@ -4214,8 +4214,17 @@ export const dictionary = {
     ko: "중단하면 앞으로의 정기 슬롯 가운데 예약이 없는 것을 함께 닫습니다. 닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다.",
     en: "Stopping also closes this run's coming slots that nobody has reserved. A slot it closes does not reopen when placement resumes.",
   },
-  betaTimetableHaltCloses: { ko: "닫힐 슬롯", en: "Slots to close" },
-  betaTimetableHaltStays: { ko: "예약이 있어 열어 두는 슬롯", en: "Reserved slots left open" },
+  betaTimetableFold: { ko: "확인 접기", en: "Hide confirmation" },
+  betaTimetableHaltCloses: {
+    ko: "닫힐 슬롯 {count}개",
+    en: "{count} slots to close",
+    enOne: "{count} slot to close",
+  },
+  betaTimetableHaltStays: {
+    ko: "예약이 있어 남는 슬롯 {count}개",
+    en: "{count} reserved slots stay open",
+    enOne: "{count} reserved slot stays open",
+  },
   betaTimetableHaltConfirm: { ko: "중단하고 닫기", en: "Stop and close" },
   betaTimetableHaltClosed: { ko: "이번에 닫은 정기 슬롯", en: "Placed slots just closed" },
   // What a stop left open. It says the rule and not why each one is here: a

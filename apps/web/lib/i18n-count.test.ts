@@ -20,6 +20,8 @@ const KOREAN_BEFORE: Readonly<Record<CountedKey, string>> = {
   betaCatalogGases: "1 가스",
   betaCatalogSelectivities: "1 개",
   betaLoadingLayersCount: "레이어 1개",
+  betaTimetableHaltCloses: "닫힐 슬롯 1개",
+  betaTimetableHaltStays: "예약이 있어 남는 슬롯 1개",
   betaLoadingPreviewFetching: "패턴 1개의 도형을 불러오는 중입니다. 그때까지는 자리와 크기만 점선으로 표시합니다.",
   betaLoadingUnresolvedWarning:
     "사라진 패턴 1개가 배치에 남아 있습니다. 해당 배치를 지우거나 다른 패턴으로 다시 놓아주세요.",
