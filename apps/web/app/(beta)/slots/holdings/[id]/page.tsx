@@ -320,6 +320,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
           <HeldDeferral
             slotId={held.slot.id}
             bookingId={parsed.data}
+            reservedMinutes={held.reservedMinutes}
             subject={`${t(slotHeadingKey(held.slot))} · ${held.slot.schedule.onDate}`}
             destinations={deferDestinationsOf(asOperatorCaller(me), held.slot.id)}
           />

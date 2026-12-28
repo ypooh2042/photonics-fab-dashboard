@@ -1,3 +1,7 @@
+import type { DictKey } from "@/lib/i18n";
+import { unbroken, withUnit } from "./fact-run";
+import type { MinutesInSlot } from "./slot-deferral";
+
 /**
  * The ticks on the deferral popup, as a set of booking ids, and what 옮기기
  * sends from them.
@@ -55,4 +59,43 @@ export function firstTarget(offered: Offered): DeferTarget {
 export function standingTarget(offered: Offered, chosen: DeferTarget): DeferTarget {
   if (chosen === "in-turn") return firstTarget(offered);
   return offered.slots.some((slot) => slot.id === chosen) ? chosen : null;
+}
+
+/** What each offered slot would set aside for each booking, which bookings.ts reads with the command's own functions. */
+interface Priced {
+  readonly slots: readonly {
+    readonly id: number;
+    readonly takes: readonly { readonly bookingId: number; readonly minutes: MinutesInSlot }[];
+  }[];
+}
+
+/**
+ * What this booking would hold in the picked slot, or undefined while no one slot
+ * is picked. 차례로 넣기 names none: where a booking lands depends on what else
+ * is ticked, so a figure here would be a guess.
+ */
+export function minutesThere(
+  offered: Priced,
+  target: DeferTarget,
+  bookingId: number,
+): MinutesInSlot | undefined {
+  return offered.slots
+    .find((slot) => slot.id === target)
+    ?.takes.find((take) => take.bookingId === bookingId)?.minutes;
+}
+
+/** `7 분`, or `7 분 → 17 분` where the picked slot changes it. Null where the booking holds no minutes. */
+export function minutesLine(
+  now: number | null,
+  there: MinutesInSlot | undefined,
+  t: (key: DictKey) => string,
+): string | null {
+  if (now === null) return null;
+  const held = withUnit(String(now), t("betaSlotsMinutes"));
+  if (there === undefined || there === null || there === now) return held;
+  const next =
+    there === "unpriceable"
+      ? t("betaSlotsDeferUnpriceable")
+      : withUnit(String(there), t("betaSlotsMinutes"));
+  return unbroken(`${held} → ${next}`);
 }

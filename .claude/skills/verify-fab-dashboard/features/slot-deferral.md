@@ -7,9 +7,10 @@
 - `slot-holdings` shows a slot's commitments and its seat figures on the card, for a reader with the grant and for nobody else.
 - `defer-choose` names the bookings: the slot's page opens a popup listing every flow the slot holds, nothing ticked, and only the ticked ones are sent. A holding's page sends its own booking alone.
 - `defer-who` offers the gesture on a placed slot to every grant holder, and on a hand-opened one to its opener and its 담당자 where they hold the grant, open or closed.
-- `defer-target` is the one select, `옮길 슬롯`: `차례로 넣기` first where it is allowed, then every later slot, a hand-opened one ending in `직접 연 슬롯`. The wire field is `toSlotId`, absent for 차례로 넣기.
+- `defer-target` is the one select, `옮길 슬롯`: `차례로 넣기` first where it is allowed, then every later slot, an e-beam one always giving its current and `<n> 분 남음`, a hand-opened one ending in `직접 연 슬롯`. The wire field is `toSlotId`, absent for 차례로 넣기.
 - `defer-machine-certain` fills in turn only where the machine is certain: every later slot for the e-beam and dicing, and the same run's own later slots for oxide. Otherwise the select starts at `슬롯을 고르세요` and `옮기기` is held.
 - `defer-reprice` writes the target's minutes where the current or the requirement set differs, and leaves them exactly alone where both agree, even after the designer edited the step.
+- `defer-shows-minutes` puts each flow's minutes in the picked slot beside today's before the press, `7 분 → 17 분`, or `계산할 수 없음`, in the popup's rows and on the holding page under the select. `차례로 넣기` shows today's alone. `deferDestinationsOf` reads both this and the minutes left with the command's own functions, so what is shown is what is stored.
 - `defer-asked-order` moves bookings in `created_at` order, which is `의뢰받은 시간순에 따라`.
 - `defer-first-fit` puts each booking in the earliest occurrence with room for it, so a long exposure that cannot fit the next run does not push a short one past it.
 - `defer-whole-run` moves everything chosen out of an oxide or dicing date into one later date.
@@ -35,7 +36,7 @@ services/gds-analyzer/venv/bin/python .claude/skills/verify-fab-dashboard/fixtur
 
 **That scene's bodies have no chip prep step, so a window that states a loading count refuses them with `thickness_missing`.** Give the chip a `chip_prep` step with `substrateThicknessUm` first, as `defer-anywhere-scene.sh` does for two of them.
 
-**For the hand-opened half**, on top of those three: `fixtures/defer-anywhere-scene.sh`, then `fixtures/defer-anywhere-probe.mjs <shot dir>` once. The probe stops the e-beam run, opens a later day at another current, moves the reserved day's two bodies into it, and reads the designer's card. Measured: 7 minutes each at 20 nA became 17 each at 5 nA, the old slot had 30 of 30 minutes left and the new one 86 of 120. Its last screen, an oxide holding asking for a slot, is `/slots/holdings/<the booking with no minutes>`.
+**For the hand-opened half**, on top of those three: `fixtures/defer-anywhere-scene.sh`, then `fixtures/defer-anywhere-probe.mjs <shot dir>` once. The probe stops the e-beam run, opens a later day at another current, checks the minutes the popup shows against the ones stored, moves the reserved day's two bodies into it, and reads the designer's card. Measured: 7 minutes each at 20 nA became 17 each at 5 nA, the old slot had 30 of 30 minutes left and the new one 86 of 120. Its last screen, an oxide holding asking for a slot, is `/slots/holdings/<the booking with no minutes>`.
 
 The seats scene runs the placer itself. `--db` is passed every time, for the reason `scripts/place-slots.ts` gives: its default is the live database. Measured on a fresh instance: `26 placed, 0 already there`, with the e-beam Tuesdays biweekly at 30 minutes, 20 nA and `ebeam_loading_count` 1, and the LP and PE oxide Fridays alternating.
 

@@ -26,12 +26,15 @@ import SlotDeferButton from "../../SlotDeferButton";
 export default function HeldDeferral({
   slotId,
   bookingId,
+  reservedMinutes,
   subject,
   destinations,
 }: {
   readonly slotId: number;
   /** The commitment this page is about, which is the one the press moves. */
   readonly bookingId: number;
+  /** What it holds now, beside which the picked slot's figure is shown. */
+  readonly reservedMinutes: number | null;
   /** The run this moves, which is the same pair of values the 공정 슬롯 row above states. */
   readonly subject: string;
   readonly destinations: DeferDestinations;
@@ -41,7 +44,7 @@ export default function HeldDeferral({
     <SlotDeferButton
       slotId={slotId}
       subject={subject}
-      scope={{ kind: "one", bookingId }}
+      scope={{ kind: "one", bookingId, reservedMinutes }}
       destinations={destinations}
       armed={armed}
       onArm={() => setArmed(true)}

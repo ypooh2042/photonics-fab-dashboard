@@ -3329,6 +3329,10 @@ export const dictionary = {
   betaSlotsDeferTargetChoose: { ko: "슬롯을 고르세요", en: "Choose a slot" },
   betaSlotsDeferInTurn: { ko: "차례로 넣기", en: "Fill the slots in turn" },
   betaSlotsDeferOpenedByHand: { ko: "직접 연 슬롯", en: "Opened by hand" },
+  // After a figure: `120 분 남음`, in the slot's name in that select.
+  betaSlotsDeferMinutesLeft: { ko: "분 남음", en: "min left" },
+  // Where a flow's minutes in the picked slot would stand: `7 분 → 계산할 수 없음`.
+  betaSlotsDeferUnpriceable: { ko: "계산할 수 없음", en: "cannot be calculated" },
   betaSlotsDeferConfirm: { ko: "옮기기", en: "Move" },
   // The ellipsis every other in-flight label on this surface carries, from
   // `저장 중...` down.

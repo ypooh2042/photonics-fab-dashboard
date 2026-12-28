@@ -5,8 +5,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import type { PostFailure } from "@/lib/beta/client";
-import { allPicked, type DeferTarget } from "@/lib/beta/defer-pick";
-import { withUnit } from "@/lib/beta/fact-run";
+import { allPicked, minutesLine, minutesThere, type DeferTarget } from "@/lib/beta/defer-pick";
 import { displayNameFor } from "@/lib/beta/person-name";
 import DeferTargetField from "./DeferTargetField";
 
@@ -126,7 +125,11 @@ export default function DeferPickDialog({
                       <span className="step-sum">{displayNameFor(choice.requester, lang)}</span>
                       {choice.reservedMinutes === null ? null : (
                         <span className="step-sum">
-                          {withUnit(String(choice.reservedMinutes), t("betaSlotsMinutes"))}
+                          {minutesLine(
+                            choice.reservedMinutes,
+                            minutesThere(destinations, target, choice.bookingId),
+                            t,
+                          )}
                         </span>
                       )}
                     </label>

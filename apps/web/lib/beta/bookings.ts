@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { BOOKED_EXPOSURE_PARAMS, bookedTotals, commitmentsIn } from "./booking-guards";
+import { BOOKED_EXPOSURE_PARAMS, bookedTotals, commitmentsIn, type SlotCommitment } from "./booking-guards";
 import {
   isClear,
   layoutWarnings,
@@ -55,7 +55,14 @@ import type { DeferralPickRow, PickRow } from "./slot-pick-naming";
 import { SLOT_STEP_FLOW_TYPE } from "./slot-coverage";
 import type { RationedDay } from "./slot-schedule";
 import { slotIntake } from "./slot-step-types";
-import { inTurnOf, planDeferral, type DeferrableBooking } from "./slot-deferral";
+import {
+  inTurnOf,
+  minutesIn,
+  planDeferral,
+  type DeferrableBooking,
+  type DeferralTarget,
+  type MinutesInSlot,
+} from "./slot-deferral";
 import {
   asSlotRunner,
   laterSlotsOf,
@@ -1552,6 +1559,12 @@ export function deferChoicesOf(operator: OperatorCaller, slotId: SlotId): readon
   }));
 }
 
+/** A slot the work may go to, and what each booking would hold in it. */
+export interface DeferralOffer extends DeferralPickRow {
+  /** Every booking the source slot holds, in the order the lab was asked. */
+  readonly takes: readonly { readonly bookingId: BookingId; readonly minutes: MinutesInSlot }[];
+}
+
 /** Where a slot's work may be moved, which is what the deferral's one select offers. */
 export interface DeferDestinations {
   /**
@@ -1560,17 +1573,34 @@ export interface DeferDestinations {
    * `slots` is empty there is nothing to pick either.
    */
   readonly inTurn: "machine" | "run" | null;
-  readonly slots: readonly DeferralPickRow[];
+  readonly slots: readonly DeferralOffer[];
 }
 
-/** `readSlotToDefer` is the gate and `laterSlotsOf` the list, which are the command's own two. */
+/**
+ * `readSlotToDefer` is the gate and `laterSlotsOf` the list, which are the
+ * command's own two.
+ *
+ * AND SO ARE THE FIGURES. `그 슬롯의 전류를 기준으로 시간을 계산해서 생각해야함.`
+ * The operator weighs the slots before the press, so what each booking would hold
+ * and what each slot has left come through `bookingsToDefer`, `minutesIn` and
+ * `roomIn`, which are what the press is decided and written by.
+ */
 export function deferDestinationsOf(operator: OperatorCaller, slotId: SlotId): DeferDestinations {
   const db = getDb();
   const slot = readSlotToDefer(db, operator, slotId);
   const later = laterSlotsOf(db, operator, slot);
+  const held = bookingsToDefer(db, slot, commitmentsIn(db, slot.id), later);
   return {
     inTurn: inTurnOf(slot, later)?.over ?? null,
-    slots: later.map((to) => ({ ...pickRowOf(to), openedByHand: to.placedBy === null })),
+    slots: later.map((to) => ({
+      ...pickRowOf(to),
+      openedByHand: to.placedBy === null,
+      minutesLeft: roomIn(db, to).minutesLeft,
+      takes: held.map((booking) => ({
+        bookingId: booking.bookingId,
+        minutes: minutesIn(to.id, booking),
+      })),
+    })),
   };
 }
 
@@ -1610,6 +1640,44 @@ function repricedIn(
       return [slot.id, price.kind === "priced" ? price.reservation.reservedMinutes : null] as const;
     }),
   );
+}
+
+/**
+ * These commitments of `from` as the plan takes them, priced for these slots.
+ *
+ * THE FIGURE FOLLOWS THE SLOT ONLY WHERE THE SLOT IS DIFFERENT. At the same
+ * current under the same layout rules the stored minutes were measured against
+ * exactly this, and they stand even if the designer has edited the step since:
+ * `holdWarnings` tells both people about that and the facility alone moves a
+ * reservation. Another current makes the old figure a claim about a machine state
+ * nobody will set, and the window would quietly over-commit.
+ */
+function bookingsToDefer(
+  db: Database.Database,
+  from: Slot,
+  held: readonly SlotCommitment[],
+  targets: readonly Slot[],
+): readonly DeferrableBooking[] {
+  const differing = targets.filter(
+    (to) => to.beamCurrentNa !== from.beamCurrentNa || to.requirementSet !== from.requirementSet,
+  );
+  // booking-guards.ts answers with plain ids, because it may not import this
+  // module's BookingId. Branding them is this file's half of that split.
+  return held.map((commitment) => {
+    const bookingId = commitment.bookingId as BookingId;
+    return differing.length === 0
+      ? { ...commitment, bookingId }
+      : { ...commitment, bookingId, repriced: repricedIn(db, bookingId, differing) };
+  });
+}
+
+/** What this slot still has to give work moved into it. */
+function roomIn(db: Database.Database, to: Slot): DeferralTarget {
+  return {
+    slotId: to.id,
+    minutesLeft: to.schedule.kind === "rationed" ? remainingMinutes(db, to.id, to.schedule) : null,
+    seats: seatCensusOf(db, to),
+  };
 }
 
 export interface DeferralResult {
@@ -1669,34 +1737,9 @@ export function deferSlotBookings(
     if (held.length === 0) return { movedCount: 0, targetCount: 0 };
 
     const targets = deferralTargets(slot, laterSlotsOf(db, operator, slot), toSlotId);
-
-    // THE FIGURE FOLLOWS THE SLOT ONLY WHERE THE SLOT IS DIFFERENT. At the same
-    // current under the same layout rules the stored minutes were measured
-    // against exactly this, and they stand even if the designer has edited the
-    // step since: `holdWarnings` tells both people about that and the facility
-    // alone moves a reservation. Another current makes the old figure a claim
-    // about a machine state nobody will set, and the window would quietly
-    // over-commit.
-    const differing = targets.filter(
-      (to) => to.beamCurrentNa !== slot.beamCurrentNa || to.requirementSet !== slot.requirementSet,
-    );
-    // booking-guards.ts answers with plain ids, because it may not import this
-    // module's BookingId. Branding them is this file's half of that split.
-    const asked = held.map((commitment): DeferrableBooking => {
-      const bookingId = commitment.bookingId as BookingId;
-      return differing.length === 0
-        ? { ...commitment, bookingId }
-        : { ...commitment, bookingId, repriced: repricedIn(db, bookingId, differing) };
-    });
-
     const plan = planDeferral(
-      asked,
-      targets.map((to) => ({
-        slotId: to.id,
-        minutesLeft:
-          to.schedule.kind === "rationed" ? remainingMinutes(db, to.id, to.schedule) : null,
-        seats: seatCensusOf(db, to),
-      })),
+      bookingsToDefer(db, slot, held, targets),
+      targets.map((to) => roomIn(db, to)),
     );
 
     // ALL OR NOTHING OVER THE CHOSEN SET. The transaction gives it for free, and

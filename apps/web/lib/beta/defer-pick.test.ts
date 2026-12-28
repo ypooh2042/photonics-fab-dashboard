@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   allPicked,
   firstTarget,
+  minutesLine,
+  minutesThere,
   pickedInOrder,
   standingTarget,
   toggledAll,
   toggledPick,
 } from "./defer-pick";
+import { translate } from "@/lib/i18n";
 
 /**
  * Which rows of the deferral popup are ticked, and what 옮기기 sends from them.
@@ -57,5 +60,31 @@ describe("where the ticked rows go", () => {
     expect(standingTarget(inTurn, 8)).toBe(8);
     expect(standingTarget(inTurn, 99)).toBeNull();
     expect(standingTarget(mustPick, "in-turn")).toBeNull();
+  });
+});
+
+describe("what a row's minutes become in the picked slot", () => {
+  const offered = {
+    slots: [
+      { id: 5, takes: [{ bookingId: 11, minutes: 17 }, { bookingId: 7, minutes: "unpriceable" }] },
+      { id: 8, takes: [{ bookingId: 11, minutes: 7 }] },
+    ],
+  } as const;
+  const read = (now: number | null, target: Parameters<typeof minutesThere>[1], bookingId = 11) =>
+    minutesLine(now, minutesThere(offered, target, bookingId), (key) => translate(key, "ko"))?.replaceAll("\u00a0", " ") ?? null;
+
+  it("shows both only where the slot changes the figure", () => {
+    expect(read(7, 5)).toBe("7 분 → 17 분");
+    expect(read(7, 8)).toBe("7 분");
+  });
+
+  it("leaves the figure alone while no one slot is picked", () => {
+    expect(read(7, "in-turn")).toBe("7 분");
+    expect(read(7, null)).toBe("7 분");
+  });
+
+  it("says a figure cannot be calculated, and nothing where there is none to say", () => {
+    expect(read(7, 5, 7)).toBe("7 분 → 계산할 수 없음");
+    expect(read(null, 5, 99)).toBeNull();
   });
 });

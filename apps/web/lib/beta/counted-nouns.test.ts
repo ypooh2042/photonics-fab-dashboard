@@ -28,6 +28,7 @@ const ROOTS = ["app/(beta)", "app/api/beta", "lib/beta"];
 /** Words whose English is the same at one and at many. */
 const INVARIANT: readonly { key: DictKey; why: string }[] = [
   { key: "betaSlotsMinutes", why: "`min` is an abbreviation and does not inflect" },
+  { key: "betaSlotsDeferMinutesLeft", why: "`min left` is the same abbreviation" },
   { key: "betaChipsDone", why: "`3/11 done` counts nothing with the word" },
 ];
 

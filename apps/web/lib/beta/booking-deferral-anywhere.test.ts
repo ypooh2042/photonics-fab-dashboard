@@ -323,6 +323,117 @@ describe("the minutes a moved booking holds", () => {
   });
 });
 
+/**
+ * WHAT THE OPERATOR IS SHOWN BEFORE THE PRESS, against what the press stores.
+ *
+ * `그 슬롯의 전류를 기준으로 시간을 계산해서 생각해야함.` Thinking comes before
+ * pressing, so each case reads the offer, moves, and reads the row.
+ */
+describe("the minutes offered before the move", () => {
+  const offerOf = (operator: ActiveCaller, from: number, to: number) =>
+    bookings.deferDestinationsOf(operator as never, from as never).slots.find((slot) => slot.id === to)!;
+  const shown = (operator: ActiveCaller, from: number, to: number, bookingId: number) =>
+    offerOf(operator, from, to).takes.find((one) => one.bookingId === bookingId)?.minutes;
+  const raiseDose = (exposureId: number) =>
+    fixture.db
+      .prepare("UPDATE flow_steps SET planned_params = ? WHERE id = ?")
+      .run(JSON.stringify({ exposures: [{ doseUcCm2: DOSE * 4 }] }), exposureId);
+
+  it.each([
+    ["another current", { current: 2 }, false, "longer"],
+    ["another current after the dose was raised", { current: 2 }, true, "longer"],
+    ["other layout rules after the dose was raised", { rules: null }, true, "longer"],
+    ["the same terms", {}, false, "stored"],
+    ["the same terms after the dose was raised", {}, true, "stored"],
+  ] as const)("are what is stored in a slot of %s", (_name, terms, raised, expected) => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const target = ebeamOn(day(9), operator, terms);
+    const asked = exposureIn(source, "designer_one");
+    if (raised) raiseDose(asked.exposureId);
+
+    const offered = shown(operator, source, target, asked.id);
+    defer(operator, source, [asked.id], target);
+
+    expect(offered).toBe(whereIs(asked.id).minutes);
+    if (expected === "stored") expect(offered).toBe(asked.minutes);
+    else expect(offered).toBeGreaterThan(asked.minutes!);
+  });
+
+  it("are given for every booking the slot holds, each in every slot offered", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const slow = ebeamOn(day(9), operator, { current: 2 });
+    const same = ebeamOn(day(14), null);
+    const small = exposureIn(source, "designer_one");
+    const large = exposureIn(source, "designer_two", 3_000_000);
+
+    const slowly = [small, large].map((one) => shown(operator, source, slow, one.id));
+    expect([small, large].map((one) => shown(operator, source, same, one.id))).toEqual([small.minutes, large.minutes]);
+    defer(operator, source, [small.id, large.id], slow);
+    expect([small, large].map((one) => whereIs(one.id).minutes)).toEqual(slowly);
+  });
+
+  it("say so where the slot's figure cannot be calculated, which is where the move is refused", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const other = ebeamOn(day(9), operator, { current: 2 });
+    const same = ebeamOn(day(12), operator);
+    const asked = exposureIn(source, "designer_one");
+    fixture.db.prepare("UPDATE flow_steps SET planned_params = '{}' WHERE id = ?").run(asked.exposureId);
+
+    expect(shown(operator, source, other, asked.id)).toBe("unpriceable");
+    expect(shown(operator, source, same, asked.id)).toBe(asked.minutes);
+    expect(refusal(() => defer(operator, source, [asked.id], other))).toBe("deferral_target_full");
+  });
+
+  it("come with what the slot has left, which is the figure the move is held to", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const target = ebeamOn(day(9), operator, { minutes: 60 });
+    const already = exposureIn(target, "designer_one");
+    const asked = exposureIn(source, "designer_two");
+    const left = 60 - already.minutes!;
+    expect(offerOf(operator, source, target).minutesLeft).toBe(left);
+
+    // Exactly what is left goes in, and a minute more does not.
+    fixture.db.prepare("UPDATE bookings SET reserved_minutes = ? WHERE id = ?").run(left + 1, asked.id);
+    expect(refusal(() => defer(operator, source, [asked.id], target))).toBe("deferral_target_full");
+    fixture.db.prepare("UPDATE bookings SET reserved_minutes = ? WHERE id = ?").run(left, asked.id);
+    defer(operator, source, [asked.id], target);
+    expect(whereIs(asked.id)).toMatchObject({ slotId: target, minutes: left });
+  });
+
+  it("are nothing on a day that rations none", () => {
+    const operator = person("op_one");
+    const source = oxideOn(day(7), "cvd_oxide_lp");
+    const next = oxideOn(day(14), "cvd_oxide_lp");
+    const asked = depositionIn(source, "designer_one");
+
+    expect(offerOf(operator, source, next)).toMatchObject({
+      minutesLeft: null,
+      takes: [{ bookingId: asked.id, minutes: null }],
+    });
+  });
+
+  it("reach nobody who could not make the move", async () => {
+    const { asOperatorCaller } = await import("./session");
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), operator);
+    ebeamOn(day(9), operator, { current: 2 });
+    const { designer } = exposureIn(source, "designer_one");
+    const read = (caller: ActiveCaller) =>
+      refusal(() => bookings.deferDestinationsOf(asOperatorCaller(caller), source as never));
+
+    expect(read(operator)).toBe("accepted");
+    expect(read(designer)).toBe("forbidden");
+    expect(read(person("member", false))).toBe("forbidden");
+    expect(read(person("op_two"))).toBe("not_found");
+    // The pages ask for the offer only behind this.
+    expect(slots.readBookableSlot(fixture.db, designer, source as never).canDefer).toBe(false);
+  });
+});
+
 describe("which oxide furnace the work goes to", () => {
   it("fills the same run's later slots in turn and never another run's", () => {
     const operator = person("op_one");

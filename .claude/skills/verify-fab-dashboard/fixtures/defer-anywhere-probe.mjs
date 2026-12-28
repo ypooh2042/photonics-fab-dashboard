@@ -1,6 +1,7 @@
 // What only a browser can say about moving a stopped run's work into a slot a
 // person opened: that the stop leaves the reserved day alone, that the popup
-// offers the hand-opened slot and sends it, and what the designer then reads.
+// offers the hand-opened slot and sends it, that the minutes it showed before the
+// press are the ones stored, and what the designer then reads.
 // What was stored is read out of the database.
 //
 // It CHANGES the scene: run it once, after defer-anywhere-scene.sh.
@@ -102,18 +103,20 @@ const post = (page, where, body) =>
       (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sent) })).json(),
     [where, body],
   );
-const opened = (
-  await post(admin, "/api/beta/slots", {
-    type: "open",
-    stepType: "ebeam_litho",
-    schedule: { kind: "rationed", onDate: handDay, durationMinutes: 120 },
-    beamCurrentNa: 5,
-    ebeamLoadingCount: 1,
-    operatorMemo: null,
-    requirementSet: "kanc_ebeam_v1",
-    inChargeUserId: null,
-  })
-).slot.id;
+const openByHand = async (onDate, beamCurrentNa) =>
+  (
+    await post(admin, "/api/beta/slots", {
+      type: "open",
+      stepType: "ebeam_litho",
+      schedule: { kind: "rationed", onDate, durationMinutes: 120 },
+      beamCurrentNa,
+      ebeamLoadingCount: 1,
+      operatorMemo: null,
+      requirementSet: "kanc_ebeam_v1",
+      inChargeUserId: null,
+    })
+  ).slot.id;
+const opened = await openByHand(handDay, 5);
 
 // Move the reserved day's work into it.
 await go(admin, `/slots/${source}`);
@@ -123,9 +126,13 @@ const offered = await optionsOf(admin);
 check("the popup starts at 차례로 넣기 and offers the hand-opened slot first",
   offered[0] === "차례로 넣기" && offered[1].startsWith(handDay) && offered[1].endsWith("직접 연 슬롯") &&
   (await admin.locator('[name="deferTarget"]').inputValue()) === "in-turn", offered);
+check("and names its current and the minutes it has left", offered[1].includes("· 5 nA · 120 분 남음 ·"));
+const rows = async () => (await admin.locator(".layer-pick-row").allInnerTexts()).slice(1).map(plain);
+const inTurnRows = await rows();
 await shot(admin, "21-defer-in-turn");
 await admin.locator('[name="deferPickAll"]').check();
 await admin.locator('[name="deferTarget"]').selectOption(String(opened));
+const pickedRows = await rows();
 await shot(admin, "22-defer-picked");
 const before = sql("SELECT id, reserved_minutes FROM bookings WHERE slot_id = " + source);
 await button(admin, `${subject} · 옮기기`).click();
@@ -135,7 +142,23 @@ const moved = sql(`SELECT id, reserved_minutes FROM bookings WHERE slot_id = ${o
 const minutes = moved.split("\n").map((row) => Number(row.split("|")[1]));
 check("both moved, at the new slot's longer minutes",
   minutes.length === 2 && minutes.every((one, at) => one > Number(before.split("\n")[at].split("|")[1])), { before, moved });
+check("the popup had shown each one's stored minutes, and no change while filling in turn",
+  minutes.every((one, at) => pickedRows[at].includes(`7 분 → ${one} 분`)) && inTurnRows.every((row) => !row.includes("→")),
+  { inTurnRows, pickedRows });
 await shot(admin, "23-moved");
+
+// The same figure on one commitment's own page, out of the slot it is in now.
+later.setUTCDate(later.getUTCDate() + 1);
+const slower = await openByHand(later.toISOString().slice(0, 10), 2);
+await go(admin, `/slots/holdings/${moved.split("|")[0]}`);
+await admin.getByRole("button", { name: /다음 런으로 미루기$/ }).click();
+await admin.locator('[name="deferTarget"]').selectOption(String(slower));
+const line = plain(await admin.locator(".escape-scope .meta").innerText());
+check("a commitment's page shows what it will take in the picked slot",
+  new RegExp(`^예상 노광 시간 ${minutes[0]} 분 → \\d+ 분$`).test(line), line);
+await shot(admin, "24-holding-picked", admin.locator(".escape-scope .meta"));
+const pageOf = async (page) => (await page.request.get(`${BASE}/slots/${opened}`)).text();
+const offeredToAdmin = (await pageOf(admin)).includes("minutesLeft");
 
 // Out of a hand-opened oxide day, where the furnace is not certain.
 const oxide = sql("SELECT id FROM bookings WHERE reserved_minutes IS NULL");
@@ -156,6 +179,8 @@ const chip = sql("SELECT chip_id FROM commissions WHERE id = (SELECT commission_
 const step = sql(`SELECT id FROM flow_steps WHERE chip_id = ${chip} AND step_type = 'ebeam_litho'`);
 const designer = await as("designer_u10", "DesignPass_123");
 await go(designer, `/chips/${chip}?step=${step}`);
+check("the slot's page carries the offer to the operator and not to the designer",
+  offeredToAdmin && !(await pageOf(designer)).includes("minutesLeft"));
 const card = designer.locator(".book-card");
 await card.scrollIntoViewIfNeeded();
 const told = plain(await card.innerText());

@@ -8,6 +8,8 @@ import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import {
   firstTarget,
+  minutesLine,
+  minutesThere,
   pickedInOrder,
   standingTarget,
   toggledAll,
@@ -27,7 +29,12 @@ import DeferTargetField from "./DeferTargetField";
  */
 export type DeferScope =
   | { readonly kind: "choose"; readonly choices: readonly DeferChoice[] }
-  | { readonly kind: "one"; readonly bookingId: number };
+  | {
+      readonly kind: "one";
+      readonly bookingId: number;
+      /** Null on a date slot, which rations nothing. */
+      readonly reservedMinutes: number | null;
+    };
 
 /**
  * MOVES WHAT THIS SLOT IS HOLDING, OR THE PART OF IT CHOSEN, TO A LATER SLOT.
@@ -279,6 +286,16 @@ export default function SlotDeferButton({
             busy={busy}
             onTarget={setChosenTarget}
           />
+          {scope.reservedMinutes === null ? null : (
+            <p className="meta">
+              {`${t("betaHeldReserved")}${NBSP}`}
+              {minutesLine(
+                scope.reservedMinutes,
+                minutesThere(destinations, target, scope.bookingId),
+                t,
+              )}
+            </p>
+          )}
           <div className="record-actions record-confirm">
             <button
               type="button"

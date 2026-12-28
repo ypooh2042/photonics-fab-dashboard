@@ -123,8 +123,11 @@ interface Room {
   readonly seats: SeatCensus | null;
 }
 
-/** What this booking takes from this slot, or `unpriceable`, which is not the null of a slot that rations nothing. */
-function minutesIn(slotId: SlotId, booking: DeferrableBooking): number | null | "unpriceable" {
+/** Minutes one booking takes in one slot, or `unpriceable`, which is not the null of a slot that rations nothing. */
+export type MinutesInSlot = number | null | "unpriceable";
+
+/** The plan's figure and the one the operator is shown before the press, so the two are one answer. */
+export function minutesIn(slotId: SlotId, booking: DeferrableBooking): MinutesInSlot {
   const repriced = booking.repriced?.get(slotId);
   return repriced === undefined ? booking.reservedMinutes : (repriced ?? "unpriceable");
 }

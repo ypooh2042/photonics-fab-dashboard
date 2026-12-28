@@ -1,5 +1,5 @@
 import type { DictKey, Lang } from "@/lib/i18n";
-import { FACT_SEPARATOR, unbroken } from "./fact-run";
+import { FACT_SEPARATOR, unbroken, withUnit } from "./fact-run";
 import type { SeatCensus } from "./loading-seats";
 import { displayNameFor, type PersonNames } from "./person-name";
 import { formatBeamCurrent, type SlotStepType } from "./slot-step-types";
@@ -84,6 +84,8 @@ export interface PickRow {
 /** A row of the slots a deferral may move work into. */
 export interface DeferralPickRow extends PickRow {
   readonly openedByHand: boolean;
+  /** Null for a day that rations no minutes. */
+  readonly minutesLeft: number | null;
 }
 
 /**
@@ -321,16 +323,31 @@ export function chosenSlotLabel<T extends PickRow>(
  * so it reads `CVD` where a placed one reads its run, and it may run at another
  * current than the run it stands among. Last, because it is about the row and not
  * what separates it from its neighbours.
+ *
+ * THE CURRENT AND THE MINUTES LEFT STAND ON EVERY E-BEAM ROW HERE, where the
+ * booking picker keeps the first as a rung and the second behind the press.
+ * `그 슬롯의 전류를 기준으로 시간을 계산해서 생각해야함`: these are the two an
+ * operator weighs one slot against another by, and a select has no press to put
+ * them behind. The current is added only where the ladder did not already climb
+ * to it, so no name says it twice.
  */
 export function nameDeferralSlots(
   slots: readonly DeferralPickRow[],
   t: (key: DictKey) => string,
   lang: Lang,
 ): readonly { readonly id: number; readonly name: string }[] {
-  return nameSlotsOfPick(slots, t, lang).map(({ slot, name }) => ({
-    id: slot.id,
-    name: slot.openedByHand
-      ? `${name}${FACT_SEPARATOR}${unbroken(t("betaSlotsDeferOpenedByHand"))}`
-      : name,
-  }));
+  return nameSlotsOfPick(slots, t, lang).map(({ slot, facts }) => {
+    const current = slot.beamCurrentNa === null ? null : formatBeamCurrent(slot.beamCurrentNa);
+    return {
+      id: slot.id,
+      name: [
+        ...facts,
+        ...(current === null || facts.includes(current) ? [] : [current]),
+        ...(slot.minutesLeft === null
+          ? []
+          : [withUnit(String(slot.minutesLeft), t("betaSlotsDeferMinutesLeft"))]),
+        ...(slot.openedByHand ? [unbroken(t("betaSlotsDeferOpenedByHand"))] : []),
+      ].join(FACT_SEPARATOR),
+    };
+  });
 }

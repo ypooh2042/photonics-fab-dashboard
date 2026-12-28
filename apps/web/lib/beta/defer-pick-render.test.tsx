@@ -28,7 +28,7 @@ const CHOICES = [
   { bookingId: 2, title: "칩 다", requester: { displayName: "가", displayNameEn: null }, reservedMinutes: 10 },
 ] as unknown as readonly DeferChoice[];
 
-const slot = (id: number, when: string, openedByHand: boolean, beamCurrentNa: number | null = 5) => ({
+const slot = (id: number, when: string, openedByHand: boolean, beamCurrentNa: number | null = 5, takes: unknown[] = []) => ({
   id,
   slotStepType: beamCurrentNa === null ? "cvd" : "ebeam_litho",
   stepTypeKey: beamCurrentNa === null ? "betaSlotsStepCvd" : "betaSlotsStepEbeam",
@@ -37,10 +37,19 @@ const slot = (id: number, when: string, openedByHand: boolean, beamCurrentNa: nu
   beamCurrentNa,
   census: null,
   openedByHand,
+  minutesLeft: beamCurrentNa === null ? null : 120,
+  takes,
 });
 const AHEAD = {
   inTurn: "machine",
-  slots: [slot(21, "2030-01-05", true), slot(22, "2030-01-15", false)],
+  slots: [
+    slot(21, "2030-01-05", true, 5, [
+      { bookingId: 4, minutes: 10 },
+      { bookingId: 9, minutes: 61 },
+      { bookingId: 2, minutes: "unpriceable" },
+    ]),
+    slot(22, "2030-01-15", false, 20),
+  ],
 } as unknown as DeferDestinations;
 const MUST_PICK = { inTurn: null, slots: [slot(31, "2030-01-05", true, null)] } as unknown as DeferDestinations;
 const NOWHERE: DeferDestinations = { inTurn: "machine", slots: [] };
@@ -117,8 +126,8 @@ describe("the slot the flows go to", () => {
   it("offers the slots in turn first, then each later slot and which a person opened", () => {
     expect(options(popup(CHOICES, [9]))).toEqual([
       "차례로 넣기",
-      "2030-01-05 · 담당자 없음 · 직접 연 슬롯",
-      "2030-01-15 · 담당자 없음",
+      "2030-01-05 · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯",
+      "2030-01-15 · 담당자 없음 · 20 nA · 120 분 남음",
     ]);
   });
 
@@ -134,6 +143,26 @@ describe("the slot the flows go to", () => {
     expect(doc.querySelector("select")).toBeNull();
     expect(doc.body.textContent).toContain("같은 공정의 슬롯을 뒤 날짜에 직접 연 뒤에");
     expect(buttonReading(doc, "옮기기")?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("says the current once where the name already needed it to be told apart", () => {
+    const twins = {
+      inTurn: "machine",
+      slots: [slot(41, "2030-01-05", true, 5), slot(42, "2030-01-05", false, 20)],
+    } as unknown as DeferDestinations;
+    expect(options(popup(CHOICES, [9], twins)).slice(1)).toEqual([
+      "2030-01-05 · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯",
+      "2030-01-05 · 담당자 없음 · 20 nA · 120 분 남음",
+    ]);
+  });
+
+  it("shows what each flow will take in the picked slot, and today's minutes in turn", () => {
+    const rows = (target: DeferTarget) =>
+      [...popup(CHOICES, [9], AHEAD, target).querySelectorAll("li label")]
+        .slice(1)
+        .map((label) => says(label.lastElementChild?.textContent));
+    expect(rows(21)).toEqual(["10 분", "25 분 → 61 분", "10 분 → 계산할 수 없음"]);
+    expect(rows("in-turn")).toEqual(["10 분", "25 분", "10 분"]);
   });
 
   it("speaks of recalculated minutes only on a machine that has any", () => {
@@ -163,13 +192,13 @@ describe("what one commitment's page sends", () => {
     vi.unstubAllGlobals();
   });
 
-  function show(destinations: DeferDestinations) {
+  function show(destinations: DeferDestinations, minutes: number | null = 25) {
     const root = createRoot(host);
     unmount = () => root.unmount();
     act(() =>
       root.render(
         <LanguageProvider initialLang="ko">
-          <HeldDeferral slotId={3} bookingId={9} subject="칸" destinations={destinations} />
+          <HeldDeferral slotId={3} bookingId={9} reservedMinutes={minutes} subject="칸" destinations={destinations} />
         </LanguageProvider>,
       ),
     );
@@ -194,6 +223,23 @@ describe("what one commitment's page sends", () => {
       { type: "defer", slotId: 3, bookingIds: [9] },
       { type: "defer", slotId: 3, bookingIds: [9], toSlotId: 22 },
     ]);
+  });
+
+  it("says what this commitment will take in the picked slot before it is moved", async () => {
+    show(AHEAD);
+    await press("다음 런으로 미루기");
+    expect(says(host.textContent)).toContain("25 분");
+    expect(says(host.textContent)).not.toContain("→");
+    await pick("21");
+    expect(says(host.textContent)).toContain("25 분 → 61 분");
+    expect(posts).toEqual([]);
+  });
+
+  it("speaks of no minutes for a commitment that holds none", async () => {
+    show(MUST_PICK, null);
+    await press("다음 런으로 미루기");
+    await pick("31");
+    expect(host.querySelector(".meta")).toBeNull();
   });
 
   it("sends nothing until a slot is picked where one has to be", async () => {
