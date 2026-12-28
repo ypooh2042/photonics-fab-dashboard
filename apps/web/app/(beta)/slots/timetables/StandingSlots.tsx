@@ -9,9 +9,10 @@ import type { StandingSlot } from "@/lib/beta/slot-timetable-commands";
 /**
  * What a stopped run still has on the calendar, one link per slot.
  *
- * A stop closes nothing, so these stay open and bookable, and nothing else says
- * so. It reports and offers no way to close them together: what becomes of them is
- * decided slot by slot, on each one's own page.
+ * A stop leaves the reserved ones open, so these are still bookable and nothing
+ * else says so. One whose reservation was withdrawn since is here too, empty. It
+ * offers no way to close them together: what becomes of them is decided slot by
+ * slot, on each one's own page.
  *
  * The second figure is how many of the slots somebody has reserved into, which is
  * what the same two words count on a card that is placing. Each line then says how

@@ -1,5 +1,6 @@
 // What only a browser can say about stopping a run on /slots/timetables: that
-// the press leaves half-typed boxes alone and saves none of them, that a page
+// the question names exactly the dates the press then closes, that the press
+// leaves half-typed boxes alone and saves none of them, that a page
 // left open since before a stop cannot undo it by saving, that the placement
 // button names what it skipped, and that the sentence after a restart goes once
 // the slots are laid. What was stored is read out of the database.
@@ -38,6 +39,10 @@ const sql = (query) =>
 const stored = (key) =>
   sql(`SELECT anchor_date, every_weeks, placement_enabled FROM slot_timetable_schedules WHERE timetable_key = '${key}'`);
 const laid = (key) => Number(sql(`SELECT COUNT(*) FROM slots WHERE placed_by_timetable = '${key}'`));
+const openDates = (key) =>
+  sql(`SELECT on_date FROM slots WHERE placed_by_timetable = '${key}' AND closed_at IS NULL ORDER BY on_date`);
+const closedCount = (key) =>
+  Number(sql(`SELECT COUNT(*) FROM slots WHERE placed_by_timetable = '${key}' AND closed_at IS NOT NULL`));
 const switches = () => Number(sql("SELECT COUNT(*) FROM audit_log WHERE action = 'slot_timetable.placement_set'"));
 
 const failed = [];
@@ -82,9 +87,25 @@ const rows = switches();
 await lp.locator('[name="everyWeeks"]').fill("");
 await lp.locator('[name="anchorDate"]').fill("2026-11-19");
 const stop = page.getByRole("button", { name: `${LP} · 정기 배치 중단`, exact: true });
+const offered = openDates("cvd_oxide_lp");
 await stop.focus();
 await page.keyboard.press("Enter");
+const asked = await lp.getByText("닫힐 슬롯").innerText();
+check("the question names the dates that are open and empty",
+  (asked.match(/\d{4}-\d{2}-\d{2}/g) ?? []).join("\n") === offered, asked);
+check("asking stores nothing", stored("cvd_oxide_lp") === before && openDates("cvd_oxide_lp") === offered);
+await shot(page, "09-asking");
+await page.keyboard.press("Escape");
+check("Escape drops the question and keeps focus on the switch",
+  (await lp.getByText("닫힐 슬롯").count()) === 0 &&
+  (await page.evaluate(() => document.activeElement?.textContent)) === "정기 배치 중단");
+await page.keyboard.press("Enter");
+await press(page, `${LP} · 중단하고 닫기`);
 await lp.getByText("정기 배치 중단됨").waitFor();
+const shut = offered.split("\n").length;
+check("the press closes those dates and says how many",
+  openDates("cvd_oxide_lp") === "" && closedCount("cvd_oxide_lp") === shut &&
+  (await lp.innerText()).replaceAll("\u00a0", " ").includes(`이번에 닫은 정기 슬롯 · ${shut}`), shut);
 check("a stop is stored and the schedule is not", stored("cvd_oxide_lp") === before.replace(/1$/, "0"), stored("cvd_oxide_lp"));
 check("the half-typed boxes still hold what was typed",
   (await lp.locator('[name="everyWeeks"]').inputValue()) === "" &&
@@ -97,7 +118,9 @@ await shot(page, "10-stopped-with-unsaved-boxes");
 
 // The page opened before the stop still offers one, and saves without undoing it.
 await press(old, `${LP} · 정기 배치 중단`);
+await press(old, `${LP} · 중단하고 닫기`);
 await card(old, LP).getByText("정기 배치 중단됨").waitFor();
+check("and says it closed none", (await card(old, LP).innerText()).replaceAll("\u00a0", " ").includes("이번에 닫은 정기 슬롯 · 0"));
 check("a second stop from an older page stays a stop, with no second row",
   stored("cvd_oxide_lp").endsWith("|0") && switches() === rows + 1);
 await card(old, LP).locator('[name="everyWeeks"]').fill("1");
@@ -105,7 +128,10 @@ await card(old, LP).locator('button[type="submit"]').click();
 await card(old, LP).getByText("저장했습니다").waitFor();
 check("a schedule saved while stopped is stored and stays stopped", stored("cvd_oxide_lp") === "2026-11-20|1|0", stored("cvd_oxide_lp"));
 
-// The e-beam taken weekly while stopped: a placement would lay the weeks between.
+// The e-beam stopped and taken weekly: a placement would lay the weeks between.
+await press(old, `${BEAM} · 정기 배치 중단`);
+await press(old, `${BEAM} · 중단하고 닫기`);
+await card(old, BEAM).getByText("정기 배치 중단됨").waitFor();
 await card(old, BEAM).locator('[name="everyWeeks"]').fill("1");
 await card(old, BEAM).locator('button[type="submit"]').click();
 await card(old, BEAM).getByText("저장했습니다").waitFor();
@@ -122,6 +148,7 @@ check("a placement lays the restarted run on its saved schedule and not the stop
 check("the result names the runs it skipped", said.includes("중단됨") && said.includes(BEAM) && said.includes(PE), said);
 await card(old, LP).getByText("다시 시작했습니다").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
 check("the restart sentence goes once the slots are laid", !(await card(old, LP).innerText()).includes("다시 시작했습니다"));
+check("and leaves the dates the stop closed closed", closedCount("cvd_oxide_lp") === shut);
 await shot(old, "12-placed-after-restart");
 
 for (const lang of ["ko", "en"]) {

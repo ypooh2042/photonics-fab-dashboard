@@ -5,7 +5,7 @@ import { slotContentsFor } from "./bookings";
 import { labToday } from "./lab-time";
 import { asAdminCaller, type ActiveCaller } from "./session";
 import { placeTimetableSlots, placementHorizon } from "./slot-placement";
-import { listOpenSlots, listPlacedOccurrences } from "./slots";
+import { closeUnreservedSlotsOfRun, listOpenSlots, listPlacedOccurrences } from "./slots";
 import {
   anchorDateField,
   beamCurrentField,
@@ -50,7 +50,9 @@ import {
  *
  * NOTHING HERE MOVES A SLOT, AND THAT IS THE DECISION THIS UNIT TURNS ON.
  * Editing a schedule changes which dates slot-placement.ts offers from its next
- * run onward. Every row already on the calendar stays where it is.
+ * run onward. Every row already on the calendar stays where it is. Stopping a run
+ * is the one press here that touches a row, and it closes only what nobody has
+ * reserved: `setTimetablePlacement` below.
  *
  * A placed slot can carry a reservation, so a schedule edit that dragged its
  * placed slots with it would move a day somebody was promised, on one form
@@ -197,35 +199,50 @@ export const timetablePlacementSchema = z.object({
 
 export type TimetablePlacement = z.infer<typeof timetablePlacementSchema>;
 
+/** The run as it now stands, and how many slots this press closed. */
+export interface TimetablePlacementResult extends TimetablePlacement {
+  readonly closed: number;
+}
+
 /**
- * Sets whether one run is placed. It touches no slot in either direction: what
- * was laid stays, and a restarted run reaches the calendar with the next
- * placement.
+ * Sets whether one run is placed, and on a stop closes the slots it still offers
+ * that nobody has reserved. The owner, 2026-12-28, asked whether a stop should:
+ * `그래 함께 닫는 방향으로 가자.`
+ *
+ * A RESERVED ONE STAYS OPEN, because somebody was promised that day. What becomes
+ * of it is decided slot by slot, and one whose reservation is later withdrawn is
+ * not closed behind anybody's back: only the press that stops a run closes.
+ *
+ * A RESTART OPENS NOTHING. A closed slot holds its date for good, so the run comes
+ * back from the first date nothing was ever laid on, with the next placement.
  *
  * The trail records a change and not a press, so the state already standing
- * writes nothing. `before` is read inside the write's own transaction, which is
- * what makes two presses at once one row.
+ * writes nothing and closes nothing. `before`, the reservations and the close are
+ * all inside the write's own transaction: two presses at once are one row, and a
+ * reservation either lands first and keeps its slot or finds it closed.
  */
 export function setTimetablePlacement(
   caller: ActiveCaller,
   { timetable, placing }: TimetablePlacement,
-): TimetablePlacement {
+): TimetablePlacementResult {
   const admin = asAdminCaller(caller);
   const db = getDb();
 
-  const apply = db.transaction(() => {
+  const apply = db.transaction((): number => {
     const before = !readHaltedTimetables(db).has(timetable);
-    if (before === placing) return;
+    if (before === placing) return 0;
     writeTimetablePlacement(db, timetable, placing);
+    const closedSlotIds = placing ? [] : closeUnreservedSlotsOfRun(db, admin, timetable);
     recordTimetablePlacementAudit(db, { kind: "user", userId: admin.userId }, {
       timetable,
       before,
       after: placing,
+      closedSlotIds,
     });
+    return closedSlotIds.length;
   });
-  apply.immediate();
 
-  return { timetable, placing };
+  return { timetable, placing, closed: apply.immediate() };
 }
 
 /**
@@ -308,7 +325,7 @@ export function runPlacementNow(caller: ActiveCaller): PlacementSummary {
   };
 }
 
-/** One slot a stopped run still has on the calendar, on the day it is on now. */
+/** One slot a run has open and ahead, on the day it is on now. */
 export interface StandingSlot {
   readonly slotId: number;
   readonly onDate: string;
@@ -329,17 +346,19 @@ export interface TimetableBoardRun {
   readonly timetable: SlotTimetable;
   /** Open, still-ahead occurrences of this run. listPlacedOccurrences argues both cuts. */
   readonly placed: readonly PlacedOccurrence[];
+  /** Whether the lab has stopped placing this run. */
+  readonly halted: boolean;
   /**
-   * Null while the run is placing. Once the lab has stopped it, what it still has
-   * open and ahead, soonest first. One field, so no run is placing and listing
-   * what a stop left behind.
+   * What the run has open and ahead, soonest first, whichever state it is in. On a
+   * placing run it is what a stop would close or leave, which the card shows before
+   * the press; on a stopped one it is what is left.
    *
    * NOT `placed` READ AGAIN. That is cut and named by the day the timetable spoke
    * of, which is right for comparing it with a schedule. Whoever deals with these
    * goes to the slot on the day it is on, and an operator may have moved it past
-   * a day `placed` has already dropped.
+   * a day `placed` has already dropped. It is also the cut the stop closes by.
    */
-  readonly stopped: { readonly open: readonly StandingSlot[] } | null;
+  readonly open: readonly StandingSlot[];
 }
 
 export interface TimetableBoard {
@@ -363,10 +382,10 @@ export function readTimetableBoard(caller: ActiveCaller): TimetableBoard {
   const placed = listPlacedOccurrences(caller);
   const halted = readHaltedTimetables(db);
 
-  const leftOpen = listOpenSlots(caller).filter((slot) => slot.placedBy !== null && halted.has(slot.placedBy));
-  const contents = slotContentsFor(caller, leftOpen);
-  const standingOf = (key: SlotTimetableKey): readonly StandingSlot[] =>
-    leftOpen
+  const onOffer = listOpenSlots(caller).filter((slot) => slot.placedBy !== null);
+  const contents = slotContentsFor(caller, onOffer);
+  const openOf = (key: SlotTimetableKey): readonly StandingSlot[] =>
+    onOffer
       .filter((slot) => slot.placedBy === key)
       .map((slot) => ({
         slotId: slot.id,
@@ -379,7 +398,8 @@ export function readTimetableBoard(caller: ActiveCaller): TimetableBoard {
     runs: SLOT_TIMETABLE_KEYS.map((key) => ({
       timetable: timetables[key],
       placed: placed[key],
-      stopped: halted.has(key) ? { open: standingOf(key) } : null,
+      halted: halted.has(key),
+      open: openOf(key),
     })),
   };
 }

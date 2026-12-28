@@ -4155,8 +4155,9 @@ export const dictionary = {
   betaTimetableHaltedRuns: { ko: "중단됨", en: "Stopped" },
 
   // STOPPING ONE RUN. 전자빔 공정의 정기 run 배치를 중단하면 규칙대로 배치하는게
-  // 아니라 담당자가 알아서 열도록 해야하는거지. The word is 중단 everywhere, never
-  // 닫기: closing is what happens to one slot, and this closes none.
+  // 아니라 담당자가 알아서 열도록 해야하는거지. The word for the run is 중단
+  // everywhere and never 닫기, which is what happens to a slot. A stop does close
+  // slots, 그래 함께 닫는 방향으로 가자, so the two words stand side by side here.
   betaTimetablePlacingState: { ko: "정기 배치 중", en: "Placement active" },
   betaTimetableHaltedState: { ko: "정기 배치 중단됨", en: "Placement stopped" },
   betaTimetableHalt: { ko: "정기 배치 중단", en: "Stop placement" },
@@ -4166,20 +4167,30 @@ export const dictionary = {
     ko: "담당자가 공정 슬롯에서 직접 슬롯을 엽니다. 자동 배치를 다시 시작하면 저장한 일정을 씁니다.",
     en: "The process manager opens slots manually on Process slots. Automatic placement resumes with the saved schedule.",
   },
-  // What was laid before the stop. It stays open and goes on taking reservations,
-  // which is the half a person stopping a run would not expect.
+  // The question in front of a stop, asked only when it would close something.
+  betaTimetableHaltWarning: {
+    ko: "중단하면 앞으로의 정기 슬롯 가운데 예약이 없는 것을 함께 닫습니다. 닫은 날짜는 정기 배치를 다시 시작해도 돌아오지 않습니다.",
+    en: "Stopping also closes this run's coming slots that nobody has reserved. The dates it closes do not come back when placement resumes.",
+  },
+  betaTimetableHaltCloses: { ko: "닫힐 슬롯", en: "Slots to close" },
+  betaTimetableHaltStays: { ko: "예약이 있어 열어 두는 슬롯", en: "Reserved slots left open" },
+  betaTimetableHaltConfirm: { ko: "중단하고 닫기", en: "Stop and close" },
+  betaTimetableHaltClosed: { ko: "이번에 닫은 정기 슬롯", en: "Placed slots just closed" },
+  // What a stop left open. It says the rule and not why each one is here: a
+  // reservation may have been withdrawn since, and a run stopped before a stop
+  // closed anything has empty ones too.
   betaTimetableStanding: { ko: "아직 열려 있는 정기 슬롯", en: "Placed slots still open" },
   betaTimetableStandingNote: {
-    ko: "중단하기 전에 깔린 슬롯입니다. 그대로 열려 있고 예약도 계속 받습니다.",
-    en: "These were placed before the stop. They stay open and still take reservations.",
+    ko: "예약이 있는 슬롯은 중단해도 닫지 않습니다. 그 뒤 예약이 취소되어도 저절로 닫히지 않고, 열려 있는 동안 예약을 계속 받습니다.",
+    en: "A stop leaves reserved slots open. They do not close by themselves if the reservation is cancelled later, and they take reservations while they are open.",
   },
   betaTimetableStandingNone: {
     ko: "앞으로 열려 있는 정기 슬롯은 없습니다.",
     en: "No placed slot is still open ahead.",
   },
   betaTimetableResumed: {
-    ko: "다시 시작했습니다. 지금 배치하기를 눌러야 달력에 슬롯이 올라갑니다.",
-    en: "Resumed. Press Place slots now to put its slots on the calendar.",
+    ko: "다시 시작했습니다. 지금 배치하기를 누르면 저장한 일정대로 슬롯을 깔고, 이미 닫은 날짜는 건너뜁니다.",
+    en: "Resumed. Place slots now lays its slots by the saved schedule and skips the dates already closed.",
   },
 
   // The long process descriptions on /steps/<type>. One contiguous block,

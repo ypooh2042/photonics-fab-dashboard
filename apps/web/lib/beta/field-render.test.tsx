@@ -155,7 +155,7 @@ describe("standing run placement", () => {
       ebeamLoadingCount: null,
     });
     const doc = documentOf(
-      <TimetableCard timetable={timetable} placed={[]} today={today} stopped={stopped ? { open: [] } : null} />,
+      <TimetableCard timetable={timetable} placed={[]} today={today} halted={stopped} />,
     );
     const badge = doc.querySelector(`.state-badge[data-tone="${tone}"][role="status"]`);
     expect(badge?.textContent).toBe(state);

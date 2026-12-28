@@ -44,8 +44,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-28",
-        ko: "정기 run 일정: run마다 정기 배치를 중단하고 다시 시작할 수 있습니다. 중단한 공정은 자동으로 배치되지 않고 담당자가 슬롯을 직접 열며, 공정 슬롯 페이지가 담당자에게 어느 공정인지 알려 줍니다.",
-        en: "Standing runs: placement can be stopped and resumed for each run. A stopped run is no longer placed automatically; its process manager opens the slots by hand, and the process slots page tells them which runs those are.",
+        ko: "정기 run 일정: run마다 정기 배치를 중단하고 다시 시작할 수 있습니다. 중단하면 예약이 없는 앞으로의 정기 슬롯이 함께 닫히고 예약이 있는 슬롯은 남으며, 닫은 날짜는 다시 시작해도 돌아오지 않습니다. 중단한 공정은 담당자가 슬롯을 직접 열고, 공정 슬롯 페이지가 담당자에게 어느 공정인지 알려 줍니다.",
+        en: "Standing runs: placement can be stopped and resumed for each run. Stopping also closes that run's coming slots nobody has reserved and keeps the reserved ones; the closed dates do not come back on a resume. A stopped run's process manager opens its slots by hand, and the process slots page tells them which runs those are.",
       },
       {
         kind: "changed",

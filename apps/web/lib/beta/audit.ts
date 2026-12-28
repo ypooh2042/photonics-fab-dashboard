@@ -174,11 +174,17 @@ export function recordTimetableAudit(
  * in every respect but its action, so a trail filtered on reschedules does not
  * fill with switches. The payload is the state and not the schedule, which a stop
  * leaves alone.
+ *
+ * A STOP ALSO NAMES THE SLOTS IT CLOSED, on this row and not one row each. Nothing
+ * reopens a slot, and a slot's own `closed_at` does not say what closed it. An
+ * empty list is a stop that found nothing to close; a restart closes nothing and
+ * carries no list.
  */
 export interface TimetablePlacementAuditEvent {
   readonly timetable: string;
   readonly before: boolean;
   readonly after: boolean;
+  readonly closedSlotIds: readonly number[];
 }
 
 export function recordTimetablePlacementAudit(
@@ -192,7 +198,11 @@ export function recordTimetablePlacementAudit(
   ).run(
     actorString(actor),
     JSON.stringify({ timetable: event.timetable, placing: event.before }),
-    JSON.stringify({ timetable: event.timetable, placing: event.after }),
+    JSON.stringify({
+      timetable: event.timetable,
+      placing: event.after,
+      ...(event.after ? {} : { closedSlotIds: event.closedSlotIds }),
+    }),
   );
 }
 

@@ -81,7 +81,8 @@ export default async function BetaSlotTimetablesPage() {
           key={run.timetable.key}
           timetable={run.timetable}
           placed={run.placed}
-          stopped={run.stopped}
+          halted={run.halted}
+          open={run.open}
           today={board.today}
         />
       ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
@@ -27,8 +27,13 @@ import {
   type RunValueDrift,
   type SlotTimetable,
 } from "@/lib/beta/slot-timetables";
-import type { StandingSlot, TimetablePlacement } from "@/lib/beta/slot-timetable-commands";
+import type {
+  StandingSlot,
+  TimetablePlacement,
+  TimetablePlacementResult,
+} from "@/lib/beta/slot-timetable-commands";
 import SaveButton from "../../SaveButton";
+import HaltQuestion from "./HaltQuestion";
 import StandingSlots from "./StandingSlots";
 import type { FieldWidth } from "@/lib/beta/field-width";
 import type { DictKey } from "@/lib/i18n";
@@ -128,17 +133,16 @@ function valuesOf(timetable: SlotTimetable): TimetableFormValues {
 export default function TimetableCard({
   timetable,
   placed,
-  stopped = null,
+  halted = false,
+  open = [],
   today,
 }: {
   readonly timetable: SlotTimetable;
   readonly placed: readonly PlacedOccurrence[];
-  /**
-   * What a stopped run still has open, or null for one that is placing, which is
-   * what every run is until the admin stops it. Read off the server every time
-   * and never kept here.
-   */
-  readonly stopped?: { readonly open: readonly StandingSlot[] } | null;
+  /** Whether the admin has stopped this run. Read off the server every time and never kept here. */
+  readonly halted?: boolean;
+  /** What the run has open and ahead: what a stop would close or leave, and then what it left. */
+  readonly open?: readonly StandingSlot[];
   readonly today: string;
 }) {
   const { t, lang } = useLanguage();
@@ -163,10 +167,17 @@ export default function TimetableCard({
   const [switchFailure, setSwitchFailure] = useState<PostFailure | null>(null);
   /**
    * How many slots this run had when it was started again on this page, or null.
-   * The sentence about pressing 지금 배치하기 stands until that number moves, which
-   * is the placement it asks for.
+   * The sentence about 지금 배치하기 goes when that number moves. A placement that
+   * finds every date already laid or closed moves nothing, so the sentence says
+   * what a press does and never that one is still owed.
    */
   const [resumedWith, setResumedWith] = useState<number | null>(null);
+  /** Whether the question in front of a stop is open. */
+  const [asking, setAsking] = useState(false);
+  /** How many slots the stop pressed on this page closed, by the server's count, or null. */
+  const [closedByStop, setClosedByStop] = useState<number | null>(null);
+  // Mounted in every state, so cancelling and stopping both hand focus back to it.
+  const switchRef = useRef<HTMLButtonElement>(null);
   /* Per card, because four of these stand on one page and every one of them
      draws a box called 기준일. */
   const boxId = useId();
@@ -176,7 +187,9 @@ export default function TimetableCard({
   const changed = JSON.stringify(values) !== JSON.stringify(valuesOf(stored));
   const refused = Object.values(problems).some((says) => says !== undefined);
 
-  const placing = stopped === null;
+  const placing = !halted;
+  // A stop that would close nothing takes nothing away, so it asks nothing.
+  const asksFirst = placing && open.some((slot) => slot.bookings === 0);
   const switching = switchPosting || refreshing;
   const switchLabel: DictKey = switching
     ? "betaTimetableSwitching"
@@ -314,20 +327,43 @@ export default function TimetableCard({
    * Its own request, carrying the state wanted and none of the boxes, so stopping
    * a run saves nothing half typed. The boxes are left alone too: the refresh
    * brings back new props and this card's own state stands.
+   *
+   * WHAT IT CLOSED IS THE SERVER'S FIGURE AND NOT THE LIST THE QUESTION SHOWED. A
+   * reservation can land or be withdrawn while the question is open.
    */
   async function setPlacing(wanted: boolean) {
     setSwitchFailure(null);
     setResumedWith(null);
+    setClosedByStop(null);
     setSwitchPosting(true);
     const command: TimetablePlacement = { timetable: timetable.key, placing: wanted };
-    const result = await postBeta<TimetablePlacement>("/api/beta/slot-timetables/placement", command);
+    const result = await postBeta<TimetablePlacementResult>(
+      "/api/beta/slot-timetables/placement",
+      command,
+    );
     setSwitchPosting(false);
     if (!result.ok) {
       setSwitchFailure(result.failure);
       return;
     }
     if (wanted) setResumedWith(placed.length);
+    else setClosedByStop(result.data.closed);
+    dropQuestion();
     startRefresh(() => router.refresh());
+  }
+
+  function dropQuestion() {
+    if (!asking) return;
+    setAsking(false);
+    switchRef.current?.focus();
+  }
+
+  function pressSwitch() {
+    if (switching) return;
+    if (asking) return dropQuestion();
+    setSwitchFailure(null);
+    if (asksFirst) return setAsking(true);
+    void setPlacing(!placing);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -385,23 +421,38 @@ export default function TimetableCard({
               not `disabled` for SaveButton's reason: the press is where a keyboard
               reader's focus is. */}
           <button
+            ref={switchRef}
             type="button"
             className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
             aria-disabled={switching || undefined}
+            aria-expanded={asksFirst || asking ? asking : undefined}
             aria-label={`${t(timetable.labelKey)} · ${t(switchLabel)}`}
-            onClick={() => {
-              if (!switching) void setPlacing(!placing);
+            onClick={pressSwitch}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !switching) dropQuestion();
             }}
           >
             {t(switchLabel)}
           </button>
         </div>
       </div>
+      {asking ? (
+        <HaltQuestion
+          run={t(timetable.labelKey)}
+          slots={open}
+          busy={switching}
+          onConfirm={() => void setPlacing(false)}
+          onCancel={dropQuestion}
+        />
+      ) : null}
       {switchFailure ? <p role="alert" className="notice notice-error">{t(switchFailure.key)}</p> : null}
       {placing ? null : <p className="meta">{t("betaTimetableHaltedNote")}</p>}
       <div role="status">
         {placing && resumedWith === placed.length ? (
           <p className="notice">{t("betaTimetableResumed")}</p>
+        ) : null}
+        {!placing && closedByStop !== null ? (
+          <p className="notice">{factRun([t("betaTimetableHaltClosed"), String(closedByStop)])}</p>
         ) : null}
       </div>
 
@@ -515,7 +566,7 @@ export default function TimetableCard({
         ) : null}
       </div>
 
-      {stopped === null ? (
+      {placing ? (
         <>
           {/* WHAT THE BOXES ABOVE PRODUCE. Always in the DOM, so a reader who cannot
               see the screen is told the dates changed rather than having them
@@ -646,7 +697,7 @@ export default function TimetableCard({
           )}
         </>
       ) : (
-        <StandingSlots run={t(timetable.labelKey)} slots={stopped.open} />
+        <StandingSlots run={t(timetable.labelKey)} slots={open} />
       )}
 
       {/* The refusal said once for the card as well as once per box, because a

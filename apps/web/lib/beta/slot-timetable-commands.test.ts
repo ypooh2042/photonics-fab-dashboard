@@ -361,8 +361,8 @@ describe("stopping a run and starting it again", () => {
 
   it("records the change once, however many times the same state is sent", () => {
     const admin = insertAdmin("admin_one");
-    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false });
-    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false });
+    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false, closed: 0 });
+    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false, closed: 0 });
     expect(halted()).toEqual(["ebeam_window"]);
 
     const rows = switchRows();
@@ -373,7 +373,11 @@ describe("stopping a run and starting it again", () => {
       entity_id: null,
     });
     expect(JSON.parse(rows[0].before_json)).toEqual({ timetable: "ebeam_window", placing: true });
-    expect(JSON.parse(rows[0].after_json)).toEqual({ timetable: "ebeam_window", placing: false });
+    expect(JSON.parse(rows[0].after_json)).toEqual({
+      timetable: "ebeam_window",
+      placing: false,
+      closedSlotIds: [],
+    });
 
     halt(admin, true);
     halt(admin, true);
@@ -422,6 +426,126 @@ describe("stopping a run and starting it again", () => {
     expect(mod.haltedRunsFor(manager)).toEqual(["cvd_oxide_lp", "ebeam_window"]);
     expect(mod.haltedRunsFor(admin)).toEqual(["cvd_oxide_lp", "ebeam_window"]);
     expect(mod.haltedRunsFor(designer)).toEqual([]);
+  });
+});
+
+/**
+ * `그래 함께 닫는 방향으로 가자.` A stop closes what the run still offers and nobody
+ * has reserved. Everything it must leave alone stands beside it in one scene.
+ */
+describe("what a stop closes", () => {
+  function insertDicingBooking(slotId: number, bookedBy: number): number {
+    const chipId = Number(
+      fixture.db.prepare("INSERT INTO chips (owner_user_id, name) VALUES (?, '칩 하나')").run(bookedBy)
+        .lastInsertRowid,
+    );
+    const stepId = Number(
+      fixture.db
+        .prepare("INSERT INTO flow_steps (chip_id, position, step_type, planned_params) VALUES (?, 1, 'dicing', '{}')")
+        .run(chipId).lastInsertRowid,
+    );
+    return Number(
+      fixture.db
+        .prepare("INSERT INTO bookings (flow_step_id, slot_id, booked_by) VALUES (?, ?, ?)")
+        .run(stepId, slotId, bookedBy).lastInsertRowid,
+    );
+  }
+
+  const stop = (admin: ActiveCaller, placing = false) =>
+    mod.setTimetablePlacement(admin, { timetable: "chip_dicing", placing });
+  const dicing = (date: string) =>
+    (
+      fixture.db
+        .prepare("SELECT id FROM slots WHERE placed_by_timetable = 'chip_dicing' AND placed_for_date = ?")
+        .get(date) as { id: number }
+    ).id;
+  const openIds = () =>
+    (fixture.db.prepare("SELECT id FROM slots WHERE closed_at IS NULL ORDER BY id").all() as { id: number }[]).map(
+      (row) => row.id,
+    );
+  const trail = () =>
+    (
+      fixture.db
+        .prepare("SELECT after_json FROM audit_log WHERE action = 'slot_timetable.placement_set' ORDER BY id")
+        .all() as { after_json: string }[]
+    ).map((row) => JSON.parse(row.after_json));
+
+  /**
+   * Dicing on 11-20 (today), 12-04 and 12-18, with a day already gone, one named
+   * for a gone day and moved ahead, one reserved, one opened by hand, and the
+   * other three runs' slots.
+   */
+  function scene() {
+    const admin = insertAdmin("admin_one");
+    const designer = insertPerson("designer_one", false);
+    const manager = insertPerson("manager_one", true);
+    mod.placeTimetableSlots(fixture.db, "2026-11-20", "2026-12-18");
+    const place = (forDate: string, onDate: string) =>
+      Number(
+        fixture.db
+          .prepare(
+            `INSERT INTO slots (step_type, on_date, placed_by_timetable, placed_for_date)
+             VALUES ('dicing', ?, 'chip_dicing', ?)`,
+          )
+          .run(onDate, forDate).lastInsertRowid,
+      );
+    const gone = place("2026-11-06", "2026-11-06");
+    const movedAhead = place("2026-10-23", "2026-12-07");
+    const byHand = Number(
+      fixture.db
+        .prepare("INSERT INTO slots (opened_by, step_type, on_date) VALUES (?, 'dicing', '2026-12-10')")
+        .run(manager.userId).lastInsertRowid,
+    );
+    const reserved = dicing("2026-12-04");
+    const bookingId = insertDicingBooking(reserved, designer.userId);
+    const empties = [dicing("2026-11-20"), dicing("2026-12-18"), movedAhead].sort((a, b) => a - b);
+    return { admin, designer, gone, byHand, reserved, bookingId, empties };
+  }
+
+  it("closes the run's empty slots from today on and nothing else", () => {
+    const { admin, gone, byHand, reserved, empties } = scene();
+    const before = openIds();
+
+    expect(stop(admin)).toEqual({ timetable: "chip_dicing", placing: false, closed: empties.length });
+
+    const after = openIds();
+    expect(before.filter((id) => !after.includes(id))).toEqual(empties);
+    expect(after).toEqual(expect.arrayContaining([gone, byHand, reserved]));
+  });
+
+  it("names what it closed on the one trail row the stop writes", () => {
+    const { admin, empties } = scene();
+    stop(admin);
+    expect(trail()).toEqual([{ timetable: "chip_dicing", placing: false, closedSlotIds: empties }]);
+  });
+
+  /** The reservation was withdrawn after the stop, so the slot is empty and open, and a second stop is not a stop. */
+  it("closes nothing on a second stop, even a slot emptied in between", () => {
+    const { admin, reserved, bookingId } = scene();
+    stop(admin);
+    fixture.db.prepare("DELETE FROM bookings WHERE id = ?").run(bookingId);
+
+    expect(stop(admin)).toEqual({ timetable: "chip_dicing", placing: false, closed: 0 });
+    expect(openIds()).toContain(reserved);
+    expect(trail()).toHaveLength(1);
+  });
+
+  it("opens nothing on a restart, and the next placement skips the dates it closed", () => {
+    const { admin, empties } = scene();
+    stop(admin);
+    const standing = openIds();
+
+    expect(stop(admin, true)).toEqual({ timetable: "chip_dicing", placing: true, closed: 0 });
+    expect(openIds()).toEqual(standing);
+    expect(trail()[1]).toEqual({ timetable: "chip_dicing", placing: true });
+
+    const run = mod.placeTimetableSlots(fixture.db, "2026-11-20", "2027-01-01");
+    const laid = run.records.filter((row) => row.timetable === "chip_dicing");
+    expect(laid.filter((row) => row.outcome === "already").map((row) => row.onDate)).toEqual(
+      expect.arrayContaining(["2026-11-20", "2026-12-18"]),
+    );
+    expect(laid.filter((row) => row.outcome === "placed").length).toBeGreaterThan(0);
+    expect(openIds().filter((id) => empties.includes(id))).toEqual([]);
   });
 });
 
@@ -775,11 +899,12 @@ describe("the board the form is drawn from", () => {
   });
 
   /**
-   * What a stopped run's card lists, which is a different cut from `placed`: the
-   * day the slot is on now, because somebody has to go to it, and not the day
-   * the run named it by.
+   * What the card lists as open and ahead, which is a different cut from
+   * `placed`: the day the slot is on now, because somebody has to go to it, and
+   * not the day the run named it by. A placing run carries it too, because it is
+   * what the question in front of a stop is drawn from.
    */
-  it("lists a stopped run's open slots by the day each one is on, with its reservations", () => {
+  it("lists a run's open slots by the day each one is on, and only the reserved ones after a stop", () => {
     const admin = insertAdmin("admin_one");
     const designer = insertPerson("designer_one", false);
     mod.placeTimetableSlots(fixture.db, "2026-11-20", "2026-12-18");
@@ -798,13 +923,13 @@ describe("the board the form is drawn from", () => {
       .run(idOf("2026-11-20"));
     const run = () =>
       mod.readTimetableBoard(admin).runs.find((entry) => entry.timetable.key === "chip_dicing");
+    const reserved = { slotId: idOf("2026-12-04"), onDate: "2026-12-04", bookings: 2 };
 
-    expect(run()?.stopped).toBeNull();
+    expect(run()?.halted).toBe(false);
+    expect(run()?.open).toEqual([reserved, { slotId: idOf("2026-11-06"), onDate: "2026-12-07", bookings: 0 }]);
 
     mod.setTimetablePlacement(admin, { timetable: "chip_dicing", placing: false });
-    expect(run()?.stopped?.open).toEqual([
-      { slotId: idOf("2026-12-04"), onDate: "2026-12-04", bookings: 2 },
-      { slotId: idOf("2026-11-06"), onDate: "2026-12-07", bookings: 0 },
-    ]);
+    expect(run()?.halted).toBe(true);
+    expect(run()?.open).toEqual([reserved]);
   });
 });

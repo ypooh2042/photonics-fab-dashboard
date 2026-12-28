@@ -23,7 +23,7 @@ import {
   type PlacedOccurrence,
   type SlotTimetableKey,
 } from "./slot-timetables";
-import { asOperatorCaller, type ActiveCaller, type OperatorCaller } from "./session";
+import { asOperatorCaller, type ActiveCaller, type AdminCaller, type OperatorCaller } from "./session";
 
 /**
  * Everything a caller may do to a 공정 슬롯, and every SQL statement against the
@@ -1166,6 +1166,39 @@ export function closeSlot(caller: ActiveCaller, id: SlotId): Slot {
 
   db.prepare("UPDATE slots SET closed_at = datetime('now') WHERE id = ? AND closed_at IS NULL").run(id);
   return readSlot(db, caller, id);
+}
+
+/**
+ * Closes every slot one standing run still offers and nobody has reserved, and
+ * names them. `그래 함께 닫는 방향으로 가자`, about what a stop leaves behind.
+ *
+ * THE SAME CLOSE AS THE ONE ABOVE, so it is as final: no route reopens a slot, and
+ * a closed one keeps its date, which the placer will not lay again.
+ *
+ * AHEAD BY THE DAY THE SLOT IS ON, which is STILL_A_RUN's cut and so the cut the
+ * page lists them by. One moved past its own named day is still on offer; one
+ * whose day has gone is a record already.
+ *
+ * It opens no transaction because the stop it belongs to is one, and a slot
+ * reserved while that stop waited for the lock has to be seen as reserved.
+ */
+export function closeUnreservedSlotsOfRun(
+  db: Database.Database,
+  admin: AdminCaller,
+  run: SlotTimetableKey,
+): readonly SlotId[] {
+  void admin;
+  const rows = db
+    .prepare(
+      `UPDATE slots AS s SET closed_at = datetime('now')
+        WHERE s.placed_by_timetable = ?
+          AND s.closed_at IS NULL
+          AND ${STILL_A_RUN}
+          AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.slot_id = s.id)
+        RETURNING id`,
+    )
+    .all(run, labToday()) as { id: number }[];
+  return rows.map((row) => row.id as SlotId).sort((a, b) => a - b);
 }
 
 /**

@@ -2,10 +2,11 @@
 # The four standing runs of /slots/timetables, each in a different state, for
 # features/standing-runs.md. Everything after the first admin goes through HTTP.
 #
-#   LP Oxide   placing, with slots on the calendar
+#   LP Oxide   placing, none of its slots reserved, so a stop asks and closes all
 #   PE Oxide   stopped before it was ever placed, so nothing of it is open
-#   칩 다이싱   stopped, one of its slots holding a reservation
-#   e-beam     stopped, its slots open and none reserved
+#   칩 다이싱   stopped with two slots left: one reserved, and one whose
+#              reservation was withdrawn after the stop, so it is empty and open
+#   e-beam     placing, as LP is
 #
 # The state just after a restart is the page's own and is not stored: press
 # `PE Oxide 증착 · 정기 배치 다시 시작` on the page to see it.
@@ -49,23 +50,28 @@ say "PE stopped before anything is placed, then the other three placed"
 placing cvd_oxide_pe false
 "$CF" api POST /api/beta/slot-placement '{}'
 
-say "the designer reserves into the second dicing date"
+say "the designer reserves into the second and third dicing dates"
 as designer_rp
 post /api/beta/flows '{"type":"create_chip","name":"칩 1","layoutId":null,"ebeamMode":"self_run","substrate":{"kind":"typed","text":"SiN300"}}'
 chip=$("$CF" sql "SELECT MAX(id) FROM chips;")
-post /api/beta/flows "{\"type\":\"add_step\",\"chipId\":$chip,\"stepType\":\"dicing\",\"atPosition\":1}"
-step=$("$CF" sql "SELECT MAX(id) FROM flow_steps WHERE chip_id = $chip AND step_type = 'dicing';")
-slot=$("$CF" sql "SELECT id FROM slots WHERE placed_by_timetable = 'chip_dicing' ORDER BY on_date LIMIT 1 OFFSET 1;")
-post /api/beta/bookings "{\"type\":\"book\",\"subject\":{\"kind\":\"step\",\"stepId\":$step},\"slotId\":$slot,\"shownMinutes\":null}"
+for offset in 1 2; do
+  post /api/beta/flows "{\"type\":\"add_step\",\"chipId\":$chip,\"stepType\":\"dicing\",\"atPosition\":$offset}"
+  step=$("$CF" sql "SELECT MAX(id) FROM flow_steps WHERE chip_id = $chip AND step_type = 'dicing';")
+  slot=$("$CF" sql "SELECT id FROM slots WHERE placed_by_timetable = 'chip_dicing' ORDER BY on_date LIMIT 1 OFFSET $offset;")
+  post /api/beta/bookings "{\"type\":\"book\",\"subject\":{\"kind\":\"step\",\"stepId\":$step},\"slotId\":$slot,\"shownMinutes\":null}"
+done
 
-say "dicing and the e-beam stopped with their slots standing"
+say "dicing stopped, which closes its empty slots, and then one reservation withdrawn"
 as admin_rp
-placing chip_dicing false
-placing ebeam_window false
+"$CF" api POST /api/beta/slot-timetables/placement '{"timetable":"chip_dicing","placing":false}'
+as designer_rp
+post /api/beta/bookings "{\"type\":\"cancel\",\"bookingId\":$("$CF" sql "SELECT MAX(id) FROM bookings;")}"
+as admin_rp
 
-say "each run, whether it is placed, its open slots and the reservations in them"
+say "each run, whether it is placed, its open slots, its closed ones and the reservations"
 "$CF" sql "SELECT t.timetable_key, t.placement_enabled,
                   (SELECT COUNT(*) FROM slots s WHERE s.placed_by_timetable = t.timetable_key AND s.closed_at IS NULL),
+                  (SELECT COUNT(*) FROM slots s WHERE s.placed_by_timetable = t.timetable_key AND s.closed_at IS NOT NULL),
                   (SELECT COUNT(*) FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE s.placed_by_timetable = t.timetable_key)
              FROM slot_timetable_schedules t ORDER BY t.timetable_key;"
 printf '\nadmin_rp is logged in; every password is %s. %s/slots/timetables\n' "$PW" "$BASE"
