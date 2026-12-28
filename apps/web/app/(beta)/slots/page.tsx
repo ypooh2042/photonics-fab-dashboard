@@ -115,19 +115,12 @@ export default async function BetaSlotsPage({
             because the grant holder who has to open those slots by hand cannot
             see the page that stopped it. haltedRunsFor decides who reads it. */}
         <p className="meta slot-guide">
-          {t("betaSlotsIntroBefore")}
+          {t(halted.length ? "betaSlotsHaltedIntroBefore" : "betaSlotsIntroBefore")}
           <Link className="text-link" href="/slots/notices">
             {t("betaSlotsIntroLink")}
           </Link>
-          {t("betaSlotsIntroAfter")}
-          {halted.length === 0 ? null : (
-            <>
-              {" "}
-              {t("betaSlotsHaltedBefore")}
-              {halted.map((key) => t(SLOT_TIMETABLE_SHAPES[key].labelKey)).join(", ")}
-              {t("betaSlotsHaltedAfter")}
-            </>
-          )}
+          {t(halted.length ? "betaSlotsHaltedIntroAfter" : "betaSlotsIntroAfter")}
+          {halted.map((key) => t(SLOT_TIMETABLE_SHAPES[key].labelKey)).join(", ")}
           {me.office === "admin" ? (
             <>
               {FACT_SEPARATOR}

@@ -372,35 +372,38 @@ export default function TimetableCard({
     // in its own UI language, and stays silent about the two rules it cannot
     // see: the half-hour grid and a number box that threw away what was typed.
     <form className="product-tile-light timetable-card" onSubmit={submit} noValidate>
-      <h2 className="tagline">{t(timetable.labelKey)}</h2>
-
-      {/* Always in the DOM, so a press on the button below is heard as the state
-          it changed. */}
-      <div role="status" aria-live="polite">
-        <p className="meta">{t(placing ? "betaTimetablePlacingState" : "betaTimetableHaltedState")}</p>
-        {placing ? null : <p className="meta">{t("betaTimetableHaltedNote")}</p>}
+      <div className="timetable-head">
+        <h2 className="tagline">{t(timetable.labelKey)}</h2>
+        {/* Wrap the pair together below a long run name. Only the state is
+            live, so changing the button label doesn't announce a second action. */}
+        <div className="record-actions">
+          <span className="state-badge" data-tone={placing ? "ok" : "danger"} role="status">
+            {t(placing ? "betaTimetablePlacingState" : "betaTimetableHaltedState")}
+          </span>
+          {/* The run's name leads the accessible name, as it does on the diskette
+              below, because four of these stand on the page. `aria-disabled` and
+              not `disabled` for SaveButton's reason: the press is where a keyboard
+              reader's focus is. */}
+          <button
+            type="button"
+            className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
+            aria-disabled={switching || undefined}
+            aria-label={`${t(timetable.labelKey)} · ${t(switchLabel)}`}
+            onClick={() => {
+              if (!switching) void setPlacing(!placing);
+            }}
+          >
+            {t(switchLabel)}
+          </button>
+        </div>
+      </div>
+      {switchFailure ? <p role="alert" className="notice notice-error">{t(switchFailure.key)}</p> : null}
+      {placing ? null : <p className="meta">{t("betaTimetableHaltedNote")}</p>}
+      <div role="status">
         {placing && resumedWith === placed.length ? (
           <p className="notice">{t("betaTimetableResumed")}</p>
         ) : null}
       </div>
-      <div className="record-actions">
-        {/* The run's name leads the accessible name, as it does on the diskette
-            below, because four of these stand on the page. `aria-disabled` and
-            not `disabled` for SaveButton's reason: the press is where a keyboard
-            reader's focus is. */}
-        <button
-          type="button"
-          className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
-          aria-disabled={switching || undefined}
-          aria-label={`${t(timetable.labelKey)} · ${t(switchLabel)}`}
-          onClick={() => {
-            if (!switching) void setPlacing(!placing);
-          }}
-        >
-          {t(switchLabel)}
-        </button>
-      </div>
-      {switchFailure ? <p className="notice notice-error">{t(switchFailure.key)}</p> : null}
 
       <div className={FIELD_PACK}>
         <label className={boxFor("anchorDate").className}>

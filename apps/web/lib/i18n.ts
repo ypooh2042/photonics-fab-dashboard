@@ -918,12 +918,12 @@ export const dictionary = {
   },
   betaSlotsIntroLink: { ko: "의뢰 시 유의사항", en: "commissioning notices" },
   betaSlotsIntroAfter: { ko: "을 참고해 주세요.", en: " before you do." },
-  // For the people who open slots and the site admin, and only while a standing
-  // run is stopped. The names go between the two halves.
-  betaSlotsHaltedBefore: { ko: "지금 ", en: "Placement is stopped for " },
-  betaSlotsHaltedAfter: {
-    ko: " 공정은 정기 배치가 중단되어 담당자가 슬롯을 직접 열어야 합니다.",
-    en: ", so a process manager has to open those slots by hand.",
+  // Keep room for the run names above the month. In Korean the link
+  // starts the shorter reminder, so it has no opening words.
+  betaSlotsHaltedIntroBefore: { ko: "", en: "Read the " },
+  betaSlotsHaltedIntroAfter: {
+    ko: "을 꼭 읽어 주세요. 정기 배치 중단(담당자가 직접 열기) · ",
+    en: " first. Placement stopped (managers open slots manually) · ",
   },
   betaSlotsEmpty: { ko: "열려 있는 공정 슬롯이 없습니다.", en: "No process slots are open." },
 
@@ -4146,8 +4146,8 @@ export const dictionary = {
   betaTimetablePlaceNow: { ko: "지금 배치하기", en: "Place slots now" },
   betaTimetablePlacing: { ko: "배치 중", en: "Placing" },
   betaTimetablePlaceHint: {
-    ko: "저장한 일정대로 앞으로 12주의 슬롯을 지금 깝니다. 중단한 run은 건너뜁니다. 이미 있는 날짜는 건드리지 않으니 두 번 눌러도 안전합니다.",
-    en: "Lays the next twelve weeks of slots from the saved schedules, skipping any stopped run. It touches no date that already has one, so pressing twice is safe.",
+    ko: "중단한 run을 빼고 저장한 일정대로 12주치를 깝니다. 직접 연 슬롯이 있는 날에도 따로 깝니다. 두 번 눌러도 기존 정기 슬롯은 그대로입니다.",
+    en: "Places 12 weeks per active schedule, even on days with manual slots. Pressing twice leaves existing scheduled slots intact.",
   },
   betaTimetablePlacedCount: { ko: "새로 깐 슬롯", en: "Newly placed" },
   betaTimetableAlreadyCount: { ko: "이미 있던 슬롯", en: "Already there" },
@@ -4157,14 +4157,14 @@ export const dictionary = {
   // STOPPING ONE RUN. 전자빔 공정의 정기 run 배치를 중단하면 규칙대로 배치하는게
   // 아니라 담당자가 알아서 열도록 해야하는거지. The word is 중단 everywhere, never
   // 닫기: closing is what happens to one slot, and this closes none.
-  betaTimetablePlacingState: { ko: "정기 배치 중", en: "Placed on schedule" },
+  betaTimetablePlacingState: { ko: "정기 배치 중", en: "Placement active" },
   betaTimetableHaltedState: { ko: "정기 배치 중단됨", en: "Placement stopped" },
   betaTimetableHalt: { ko: "정기 배치 중단", en: "Stop placement" },
   betaTimetableResume: { ko: "정기 배치 다시 시작", en: "Resume placement" },
   betaTimetableSwitching: { ko: "바꾸는 중", en: "Changing" },
   betaTimetableHaltedNote: {
-    ko: "이 run은 배치되지 않고, 담당자가 공정 슬롯 페이지에서 슬롯을 직접 엽니다. 아래 일정은 그대로 남아 있다가 다시 시작하면 쓰입니다.",
-    en: "This run is not placed. Its process manager opens the slots by hand on the process slots page. The schedule below is kept, and is used again once placement resumes.",
+    ko: "담당자가 공정 슬롯에서 직접 슬롯을 엽니다. 자동 배치를 다시 시작하면 저장한 일정을 씁니다.",
+    en: "The process manager opens slots manually on Process slots. Automatic placement resumes with the saved schedule.",
   },
   // What was laid before the stop. It stays open and goes on taking reservations,
   // which is the half a person stopping a run would not expect.

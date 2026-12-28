@@ -8501,7 +8501,7 @@
 }
 
 /* Keep the live region mounted without an empty grid row before the first press. */
-.beta-root .timetable-placement > [role="status"]:empty {
+.beta-root :is(.timetable-placement, .timetable-card) > [role="status"]:empty {
   position: absolute;
 }
 
@@ -8509,6 +8509,22 @@
   padding: var(--space-lg) 0 0;
   border-block-start: 1px solid var(--color-hairline);
   gap: var(--space-md);
+}
+
+/* Keep the badge and switch in one record-actions row. At 400px only
+   the shortest Korean title fits beside that pair, so give every run its
+   own title line on phones. */
+.beta-root .timetable-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+@media (max-width: 519px) {
+  .beta-root .timetable-head > .tagline {
+    flex-basis: 100%;
+  }
 }
 
 /* THE PLACED SLOTS ONE SAVE WOULD LEAVE HOLDING THE OLD FIGURES, ONE LINE EACH.

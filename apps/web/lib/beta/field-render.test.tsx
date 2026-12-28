@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
 import SlotForm, { EMPTY_SLOT_FORM } from "@/app/(beta)/slots/SlotForm";
 import TimetableCard from "@/app/(beta)/slots/timetables/TimetableCard";
+import { labToday } from "@/lib/beta/lab-time";
 import { resolvedTimetable } from "@/lib/beta/slot-timetables";
 
 /**
@@ -139,6 +140,31 @@ const PICKERS = BOXES.filter((box) =>
 );
 
 const nameOf = (box: { readonly control: Element }) => box.control.getAttribute("name");
+
+describe("standing run placement", () => {
+  it.each([
+    [false, "ok", "정기 배치 중", "정기 배치 중단"],
+    [true, "danger", "정기 배치 중단됨", "정기 배치 다시 시작"],
+  ] as const)("pairs the status with its switch and keeps the schedule editable (stopped %s)", (stopped, tone, state, action) => {
+    const today = labToday();
+    const timetable = resolvedTimetable("cvd_oxide_lp", {
+      anchorDate: today,
+      everyWeeks: 2,
+      durationMinutes: null,
+      beamCurrentNa: null,
+      ebeamLoadingCount: null,
+    });
+    const doc = documentOf(
+      <TimetableCard timetable={timetable} placed={[]} today={today} stopped={stopped ? { open: [] } : null} />,
+    );
+    const badge = doc.querySelector(`.state-badge[data-tone="${tone}"][role="status"]`);
+    expect(badge?.textContent).toBe(state);
+    const button = badge?.nextElementSibling;
+    expect(button?.matches('button[type="button"]')).toBe(true);
+    expect(button && computeAccessibleName(button)).toBe(`${doc.querySelector("h2")?.textContent} · ${action}`);
+    expect(doc.querySelectorAll("input:enabled:not([readonly])")).toHaveLength(2);
+  });
+});
 
 describe("the boxes these forms really draw", () => {
   /**

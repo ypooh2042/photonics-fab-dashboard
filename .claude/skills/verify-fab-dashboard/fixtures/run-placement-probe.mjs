@@ -86,7 +86,7 @@ await stop.focus();
 await page.keyboard.press("Enter");
 await lp.getByText("정기 배치 중단됨").waitFor();
 check("a stop is stored and the schedule is not", stored("cvd_oxide_lp") === before.replace(/1$/, "0"), stored("cvd_oxide_lp"));
-check("the half-typed boxes still hold what was typed", 
+check("the half-typed boxes still hold what was typed",
   (await lp.locator('[name="everyWeeks"]').inputValue()) === "" &&
   (await lp.locator('[name="anchorDate"]').inputValue()) === "2026-11-19");
 check("one press is one trail row", switches() === rows + 1);
