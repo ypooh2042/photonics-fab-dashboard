@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
+import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
@@ -26,7 +27,9 @@ import {
   type RunValueDrift,
   type SlotTimetable,
 } from "@/lib/beta/slot-timetables";
+import type { StandingSlot, TimetablePlacement } from "@/lib/beta/slot-timetable-commands";
 import SaveButton from "../../SaveButton";
+import StandingSlots from "./StandingSlots";
 import type { FieldWidth } from "@/lib/beta/field-width";
 import type { DictKey } from "@/lib/i18n";
 
@@ -65,6 +68,11 @@ import type { DictKey } from "@/lib/i18n";
  * lib/beta/field-markup.ts binds it to the box as a description instead: a
  * sentence folded into the name is a sentence a reader hears twice, once as the
  * name and once as the text after it, which is what D234 measured here.
+ *
+ * A STOPPED RUN'S CARD SAYS WHAT IS STILL OPEN INSTEAD OF WHAT IS COMING. Its
+ * schedule places nothing, so a list of dates would be a list of days nobody is
+ * going to run, and what a save would leave behind is a question about a placement
+ * that will not happen. The boxes stay editable, and both come back with a restart.
  *
  * This file imports nothing that touches the database. slot-timetables.ts and
  * slot-timetable-fields.ts are pure for exactly this reason, and the schedule
@@ -120,10 +128,17 @@ function valuesOf(timetable: SlotTimetable): TimetableFormValues {
 export default function TimetableCard({
   timetable,
   placed,
+  stopped = null,
   today,
 }: {
   readonly timetable: SlotTimetable;
   readonly placed: readonly PlacedOccurrence[];
+  /**
+   * What a stopped run still has open, or null for one that is placing, which is
+   * what every run is until the admin stops it. Read off the server every time
+   * and never kept here.
+   */
+  readonly stopped?: { readonly open: readonly StandingSlot[] } | null;
   readonly today: string;
 }) {
   const { t, lang } = useLanguage();
@@ -143,6 +158,15 @@ export default function TimetableCard({
    * between two keys. Each message clears the moment its own box changes.
    */
   const [problems, setProblems] = useState<TimetableFormProblems>({});
+  const [switchPosting, setSwitchPosting] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const [switchFailure, setSwitchFailure] = useState<PostFailure | null>(null);
+  /**
+   * How many slots this run had when it was started again on this page, or null.
+   * The sentence about pressing 지금 배치하기 stands until that number moves, which
+   * is the placement it asks for.
+   */
+  const [resumedWith, setResumedWith] = useState<number | null>(null);
   /* Per card, because four of these stand on one page and every one of them
      draws a box called 기준일. */
   const boxId = useId();
@@ -151,6 +175,14 @@ export default function TimetableCard({
   const rations = shape === "rationed";
   const changed = JSON.stringify(values) !== JSON.stringify(valuesOf(stored));
   const refused = Object.values(problems).some((says) => says !== undefined);
+
+  const placing = stopped === null;
+  const switching = switchPosting || refreshing;
+  const switchLabel: DictKey = switching
+    ? "betaTimetableSwitching"
+    : placing
+      ? "betaTimetableHalt"
+      : "betaTimetableResume";
 
   /**
    * The date and the weekday it falls on, because the weekday is the fact being
@@ -278,6 +310,26 @@ export default function TimetableCard({
     setValues((previous) => ({ ...previous, [key]: value }));
   }
 
+  /**
+   * Its own request, carrying the state wanted and none of the boxes, so stopping
+   * a run saves nothing half typed. The boxes are left alone too: the refresh
+   * brings back new props and this card's own state stands.
+   */
+  async function setPlacing(wanted: boolean) {
+    setSwitchFailure(null);
+    setResumedWith(null);
+    setSwitchPosting(true);
+    const command: TimetablePlacement = { timetable: timetable.key, placing: wanted };
+    const result = await postBeta<TimetablePlacement>("/api/beta/slot-timetables/placement", command);
+    setSwitchPosting(false);
+    if (!result.ok) {
+      setSwitchFailure(result.failure);
+      return;
+    }
+    if (wanted) setResumedWith(placed.length);
+    startRefresh(() => router.refresh());
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFailure(null);
@@ -321,6 +373,34 @@ export default function TimetableCard({
     // see: the half-hour grid and a number box that threw away what was typed.
     <form className="product-tile-light timetable-card" onSubmit={submit} noValidate>
       <h2 className="tagline">{t(timetable.labelKey)}</h2>
+
+      {/* Always in the DOM, so a press on the button below is heard as the state
+          it changed. */}
+      <div role="status" aria-live="polite">
+        <p className="meta">{t(placing ? "betaTimetablePlacingState" : "betaTimetableHaltedState")}</p>
+        {placing ? null : <p className="meta">{t("betaTimetableHaltedNote")}</p>}
+        {placing && resumedWith === placed.length ? (
+          <p className="notice">{t("betaTimetableResumed")}</p>
+        ) : null}
+      </div>
+      <div className="record-actions">
+        {/* The run's name leads the accessible name, as it does on the diskette
+            below, because four of these stand on the page. `aria-disabled` and
+            not `disabled` for SaveButton's reason: the press is where a keyboard
+            reader's focus is. */}
+        <button
+          type="button"
+          className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
+          aria-disabled={switching || undefined}
+          aria-label={`${t(timetable.labelKey)} · ${t(switchLabel)}`}
+          onClick={() => {
+            if (!switching) void setPlacing(!placing);
+          }}
+        >
+          {t(switchLabel)}
+        </button>
+      </div>
+      {switchFailure ? <p className="notice notice-error">{t(switchFailure.key)}</p> : null}
 
       <div className={FIELD_PACK}>
         <label className={boxFor("anchorDate").className}>
@@ -432,132 +512,138 @@ export default function TimetableCard({
         ) : null}
       </div>
 
-      {/* WHAT THE BOXES ABOVE PRODUCE. Always in the DOM, so a reader who cannot
-          see the screen is told the dates changed rather than having them
-          appear silently beside a box they just typed in. */}
-      <div role="status" aria-live="polite">
-        <p className="meta">
-          {coming === null
-            ? t("betaTimetableNextDatesUnknown")
-            : /* `FACT_SEPARATOR` and not `factRun`: the second fact is six
-                 dated occurrences joined on a comma, measured at four lines in
-                 a 224px box at 320, which is the one thing `unbroken` must not
-                 be given. */
-              `${t("betaTimetableNextDates")}${FACT_SEPARATOR}${coming.map(dated).join(", ")}`}
-        </p>
+      {stopped === null ? (
+        <>
+          {/* WHAT THE BOXES ABOVE PRODUCE. Always in the DOM, so a reader who cannot
+              see the screen is told the dates changed rather than having them
+              appear silently beside a box they just typed in. */}
+          <div role="status" aria-live="polite">
+            <p className="meta">
+              {coming === null
+                ? t("betaTimetableNextDatesUnknown")
+                : /* `FACT_SEPARATOR` and not `factRun`: the second fact is six
+                     dated occurrences joined on a comma, measured at four lines in
+                     a 224px box at 320, which is the one thing `unbroken` must not
+                     be given. */
+                  `${t("betaTimetableNextDates")}${FACT_SEPARATOR}${coming.map(dated).join(", ")}`}
+            </p>
 
-        {/* AND WHAT THEY LEAVE BEHIND, WHICH IS TWO DIFFERENT STATES AND
-            THEREFORE TWO NUMBERS.
+            {/* AND WHAT THEY LEAVE BEHIND, WHICH IS TWO DIFFERENT STATES AND
+                THEREFORE TWO NUMBERS.
 
-            An occurrence's identity is its run and its date, so the two halves
-            of a schedule behave nothing alike on a save. Moving the cadence
-            moves dates: a day the new one does not name becomes a row nobody is
-            coming to run. Moving the 가용시간, the current or the loading count
-            moves no date at all, so every occurrence keeps its row and the
-            placer's insert for it is refused as a duplicate, and the slots go on
-            holding the figures the old schedule placed.
+                An occurrence's identity is its run and its date, so the two halves
+                of a schedule behave nothing alike on a save. Moving the cadence
+                moves dates: a day the new one does not name becomes a row nobody is
+                coming to run. Moving the 가용시간, the current or the loading count
+                moves no date at all, so every occurrence keeps its row and the
+                placer's insert for it is refused as a duplicate, and the slots go on
+                holding the figures the old schedule placed.
 
-            The page used to ask only the first question and therefore answered
-            `이미 열린 슬롯은 전부 이 일정에 그대로 있습니다.` while seven placed
-            slots held a start time this schedule had stopped naming. That
-            particular case cannot happen now, because unit 148 removed the start
-            time from both sides of the comparison, and the second number is kept
-            for the three fields that remain. The two cannot be one number because
-            the instrument differs: an orphan is closed or deferred, and closing
-            one of the second kind would spend its date for good on a day the lab
-            is still running.
+                The page used to ask only the first question and therefore answered
+                `이미 열린 슬롯은 전부 이 일정에 그대로 있습니다.` while seven placed
+                slots held a start time this schedule had stopped naming. That
+                particular case cannot happen now, because unit 148 removed the start
+                time from both sides of the comparison, and the second number is kept
+                for the three fields that remain. The two cannot be one number because
+                the instrument differs: an orphan is closed or deferred, and closing
+                one of the second kind would spend its date for good on a day the lab
+                is still running.
 
-            LABEL THEN NUMBER ON BOTH HALVES OF EACH LINE, joined on this
-            surface's middle dot. It read `· 1그중 예약이 걸린 것` and
-            `· 1of those with a reservation`: the count ran straight into the
-            label with no separator, and the second half put the number first
-            where the first half puts it last. */}
-        {consequence === "work" ? (
-          <>
-            <p className="notice">{strandedLine}</p>
-            {/* DIRECTLY UNDER ITS OWN NUMBER, WHICH IS THE WHOLE POINT OF WHERE
-                IT SITS. Measured at 1440 with three orphans and four stale
-                slots on one card: drawn after both numbers, this sentence sat
-                112px below the number it is about and 68px below the number it
-                contradicts, with nothing but `p.meta` on either of them to say
-                which. Misreading it is not a cosmetic cost. It sends an
-                operator to close four slots whose dates the lab is still
-                running, and 0025's index spends each of those dates for good.
-
-                THE PAIR STAYS ADJACENT WHENEVER ONE OF THEM IS ZERO, because
-                there is then no advice to come between them, and that is the
-                case the pairing was argued for: `이 일정에 없는 열린 슬롯 · 0`
-                beside `이 일정과 값이 다른 깔린 슬롯 · 7`. The sentence
-                separates them only in the state where the two numbers mean two
-                different jobs, which is the state it exists to disambiguate. */}
-            {stranded !== null && stranded.count > 0 ? (
+                LABEL THEN NUMBER ON BOTH HALVES OF EACH LINE, joined on this
+                surface's middle dot. It read `· 1그중 예약이 걸린 것` and
+                `· 1of those with a reservation`: the count ran straight into the
+                label with no separator, and the second half put the number first
+                where the first half puts it last. */}
+            {consequence === "work" ? (
               <>
-                <p className="meta">{t("betaTimetableStrandedAdvice")}</p>
-                {stranded.withBookings === 0 ? null : (
-                  <p className="notice notice-error">{t("betaTimetableStrandedWarning")}</p>
-                )}
+                <p className="notice">{strandedLine}</p>
+                {/* DIRECTLY UNDER ITS OWN NUMBER, WHICH IS THE WHOLE POINT OF WHERE
+                    IT SITS. Measured at 1440 with three orphans and four stale
+                    slots on one card: drawn after both numbers, this sentence sat
+                    112px below the number it is about and 68px below the number it
+                    contradicts, with nothing but `p.meta` on either of them to say
+                    which. Misreading it is not a cosmetic cost. It sends an
+                    operator to close four slots whose dates the lab is still
+                    running, and 0025's index spends each of those dates for good.
+
+                    THE PAIR STAYS ADJACENT WHENEVER ONE OF THEM IS ZERO, because
+                    there is then no advice to come between them, and that is the
+                    case the pairing was argued for: `이 일정에 없는 열린 슬롯 · 0`
+                    beside `이 일정과 값이 다른 깔린 슬롯 · 7`. The sentence
+                    separates them only in the state where the two numbers mean two
+                    different jobs, which is the state it exists to disambiguate. */}
+                {stranded !== null && stranded.count > 0 ? (
+                  <>
+                    <p className="meta">{t("betaTimetableStrandedAdvice")}</p>
+                    {stranded.withBookings === 0 ? null : (
+                      <p className="notice notice-error">{t("betaTimetableStrandedWarning")}</p>
+                    )}
+                  </>
+                ) : null}
+                <p className="notice">{staleLine}</p>
               </>
             ) : null}
-            <p className="notice">{staleLine}</p>
-          </>
-        ) : null}
-        {consequence === "settled" ? <p className="meta">{t("betaTimetableStrandedNone")}</p> : null}
-        {/* Only once the cadence reads, so this and the dates line above are
-            never two `fill in the boxes` sentences at the same time. */}
-        {consequence === "partly" ? (
-          <p className="meta">{t("betaTimetableImpactUnknown")}</p>
-        ) : null}
-      </div>
+            {consequence === "settled" ? <p className="meta">{t("betaTimetableStrandedNone")}</p> : null}
+            {/* Only once the cadence reads, so this and the dates line above are
+                never two `fill in the boxes` sentences at the same time. */}
+            {consequence === "partly" ? (
+              <p className="meta">{t("betaTimetableImpactUnknown")}</p>
+            ) : null}
+          </div>
 
-      {/* THE SECOND NUMBER'S RUN OF LINES, OUTSIDE THE LIVE REGION ABOVE.
-          The region announces its whole subtree on every change, so a run that
-          can be seven links long would be read out again on each keystroke,
-          which is a region nobody can type in front of. The two counts and the
-          orphan advice stay inside it, because each of those is one sentence
-          that changes only when the state it names changes, so a reader is
-          still told that this moved; this is the detail they
-          then navigate into, and it is mostly non-empty on arrival anyway,
-          because a save in some earlier session is what left these slots
-          holding the old figures. */}
-      {stale === null || stale.length === 0 ? null : (
-        <>
-          {/* ONE LINE PER SLOT AND NOT A COUNT, which is the whole of what
-              makes this actionable. The lab's decision is that the save changes
-              none of them, so every one of these is a slot somebody has to go
-              and edit, and a count alone had the operator reading the month for
-              a day it would not name.
+          {/* THE SECOND NUMBER'S RUN OF LINES, OUTSIDE THE LIVE REGION ABOVE.
+              The region announces its whole subtree on every change, so a run that
+              can be seven links long would be read out again on each keystroke,
+              which is a region nobody can type in front of. The two counts and the
+              orphan advice stay inside it, because each of those is one sentence
+              that changes only when the state it names changes, so a reader is
+              still told that this moved; this is the detail they
+              then navigate into, and it is mostly non-empty on arrival anyway,
+              because a save in some earlier session is what left these slots
+              holding the old figures. */}
+          {stale === null || stale.length === 0 ? null : (
+            <>
+              {/* ONE LINE PER SLOT AND NOT A COUNT, which is the whole of what
+                  makes this actionable. The lab's decision is that the save changes
+                  none of them, so every one of these is a slot somebody has to go
+                  and edit, and a count alone had the operator reading the month for
+                  a day it would not name.
 
-              THE WHOLE LINE IS THE LINK, which is the argument this surface
-              already makes wherever a name is a way somewhere: the row holds no
-              other control for a press to swallow, and what the press does is go to the thing the
-              line names, so a separate 고치기 beside it would be a second thing
-              to aim at for one destination. The word is still at the end of the
-              line, so the line says it is a way somewhere rather than relying on
-              the underline alone, and the date at the front is what keeps each
-              row's accessible name its own. D118 is why that matters: controls
-              answering to one name are unreachable to anything that finds a
-              control by name. */}
-          <ul className="timetable-stale-list">
-            {stale.map((row) => (
-              <li key={row.slotId}>
-                <Link className="text-link" href={slotDetailHref(row.slotId)}>
-                  {[
-                    dated(row.placedForDate),
-                    ...row.drift.map(driftLine),
-                    ...(row.bookings === 0
-                      ? []
-                      : [`${t("betaTimetableStaleBooked")}${FACT_SEPARATOR}${row.bookings}`]),
-                    t("betaTimetableStaleFix"),
-                  ].join(FACT_SEPARATOR)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="meta">{t("betaTimetableStaleAdvice")}</p>
-          {staleBooked === 0 ? null : (
-            <p className="notice notice-error">{t("betaTimetableStaleWarning")}</p>
+                  THE WHOLE LINE IS THE LINK, which is the argument this surface
+                  already makes wherever a name is a way somewhere: the row holds no
+                  other control for a press to swallow, and what the press does is go to the thing the
+                  line names, so a separate 고치기 beside it would be a second thing
+                  to aim at for one destination. The word is still at the end of the
+                  line, so the line says it is a way somewhere rather than relying on
+                  the underline alone, and the date at the front is what keeps each
+                  row's accessible name its own. D118 is why that matters: controls
+                  answering to one name are unreachable to anything that finds a
+                  control by name. */}
+              <ul className="timetable-stale-list">
+                {stale.map((row) => (
+                  <li key={row.slotId}>
+                    <Link className="text-link" href={slotDetailHref(row.slotId)}>
+                      {[
+                        dated(row.placedForDate),
+                        ...row.drift.map(driftLine),
+                        ...(row.bookings === 0
+                          ? []
+                          : [`${t("betaTimetableStaleBooked")}${FACT_SEPARATOR}${row.bookings}`]),
+                        t("betaTimetableStaleFix"),
+                      ].join(FACT_SEPARATOR)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="meta">{t("betaTimetableStaleAdvice")}</p>
+              {staleBooked === 0 ? null : (
+                <p className="notice notice-error">{t("betaTimetableStaleWarning")}</p>
+              )}
+            </>
           )}
         </>
+      ) : (
+        <StandingSlots run={t(timetable.labelKey)} slots={stopped.open} />
       )}
 
       {/* The refusal said once for the card as well as once per box, because a

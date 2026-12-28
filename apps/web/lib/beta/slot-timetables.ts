@@ -487,7 +487,7 @@ export interface StrandedOccurrences {
 }
 
 /**
- * THE OCCURRENCES A CADENCE WOULD STRAND, which is the question a 공정 관리자
+ * THE OCCURRENCES A CADENCE WOULD STRAND, which is the question an admin
  * cannot answer by looking at the form.
  *
  * Changing a run's schedule changes which dates the placer offers next and

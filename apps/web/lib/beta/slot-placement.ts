@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { defaultInChargeFor, listEquipmentOwners } from "./equipment-owners";
 import type { UserId } from "./ids";
 import { addDaysToLabDate } from "./lab-time";
-import { resolveTimetables } from "./slot-timetable-schedules";
+import { readHaltedTimetables, resolveTimetables } from "./slot-timetable-schedules";
 import {
   PLACEMENT_HORIZON_WEEKS,
   SLOT_TIMETABLE_KEYS,
@@ -62,6 +62,12 @@ export interface PlacementRun {
   readonly through: string;
   /** Every occurrence offered, by timetable and then by date. Count the outcomes rather than reading a second field. */
   readonly records: readonly PlacementRecord[];
+  /**
+   * The runs the lab has stopped, which were offered nothing and so are in no
+   * record above. Named, because a run missing from the records without a word
+   * reads as a run with no date in the horizon.
+   */
+  readonly halted: readonly SlotTimetableKey[];
 }
 
 /** The last date a run started on `from` reaches. One figure, shared by the command and its tests. */
@@ -70,7 +76,7 @@ export function placementHorizon(from: string): string {
 }
 
 /**
- * IT READS NOTHING TO DECIDE WHAT TO WRITE, which is the whole of the
+ * IT READS NO SLOT TO DECIDE WHAT TO WRITE, which is the whole of the
  * idempotence. Every occurrence in the horizon is offered to the database and
  * 0025's unique index on (placed_by_timetable, placed_for_date) keeps the ones
  * that are new.
@@ -97,6 +103,10 @@ export function placementHorizon(from: string): string {
  * IGNORE swallows a CHECK failure as well as a uniqueness one, so a registry row
  * naming a beam current the column refuses would place nothing and report
  * nothing wrong. Targeting the index leaves every other refusal to throw.
+ *
+ * A STOPPED RUN IS SKIPPED WHOLE, HERE, because this is the one statement the
+ * button and the shell command share. What it laid before the stop stays, open or
+ * closed, and starting it again offers the same dates its schedule always named.
  *
  * ONE TRANSACTION, so a crash halfway places nothing and the next run places
  * everything. Partial placement would also be correct, since every row is
@@ -149,9 +159,14 @@ export function placeTimetableSlots(
      DO NOTHING`,
   );
 
-  return db.transaction((): PlacementRun => {
+  const lay = db.transaction((): PlacementRun => {
+    // INSIDE THE LOCK, unlike the schedules above. A schedule read a moment early
+    // converges on the next run; a stop pressed a moment after an early read
+    // would have its slots laid anyway, and nothing takes a laid slot back.
+    const halted = readHaltedTimetables(db);
     const records: PlacementRecord[] = [];
     for (const key of SLOT_TIMETABLE_KEYS) {
+      if (halted.has(key)) continue;
       const timetable = timetables[key];
       const inChargeUserId = defaultInChargeFor(owners, timetable.stepType);
       for (const onDate of occurrencesBetween(timetable, from, through)) {
@@ -176,6 +191,7 @@ export function placeTimetableSlots(
         });
       }
     }
-    return { from, through, records };
-  })();
+    return { from, through, records, halted: [...halted] };
+  });
+  return lay.immediate();
 }

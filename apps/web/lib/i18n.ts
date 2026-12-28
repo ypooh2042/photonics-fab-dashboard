@@ -918,6 +918,13 @@ export const dictionary = {
   },
   betaSlotsIntroLink: { ko: "의뢰 시 유의사항", en: "commissioning notices" },
   betaSlotsIntroAfter: { ko: "을 참고해 주세요.", en: " before you do." },
+  // For the people who open slots and the site admin, and only while a standing
+  // run is stopped. The names go between the two halves.
+  betaSlotsHaltedBefore: { ko: "지금 ", en: "Placement is stopped for " },
+  betaSlotsHaltedAfter: {
+    ko: " 공정은 정기 배치가 중단되어 담당자가 슬롯을 직접 열어야 합니다.",
+    en: ", so a process manager has to open those slots by hand.",
+  },
   betaSlotsEmpty: { ko: "열려 있는 공정 슬롯이 없습니다.", en: "No process slots are open." },
 
   // D59. The label over the run of months that hold something. The grid shows
@@ -3341,16 +3348,21 @@ export const dictionary = {
     ko: "공정 관리자가 이 예약을 뒤 런으로 옮겼습니다. 예상 노광 시간과 의뢰 내용은 그대로이고 날짜만 바뀌었습니다.",
     en: "The process manager moved this booking to a later run. The minutes it reserved and the request itself are unchanged; only the day is.",
   },
-  // BOTH REMEDIES ARE ONES THE OPERATOR CAN ACTUALLY TAKE, which neither of
-  // these said at first. Each told them to open a slot, and a hand-opened slot
-  // is never a deferral target: laterOccurrencesOf reads only rows a timetable
-  // placed, so opening a window by hand cannot make either press succeed.
+  // NEITHER SENDS THE OPERATOR TO OPEN A SLOT, which both did at first. A
+  // hand-opened slot is never a deferral target: laterOccurrencesOf reads only
+  // rows a timetable placed, so opening a window by hand cannot make either
+  // press succeed.
+  //
+  // THE FIRST ONE IS NOT THEIRS TO FIX since 2026-12-28, when placing became the
+  // site admin's alone, so it names who can. It asks rather than promises,
+  // because the admin may have stopped the run and there may be no later one
+  // coming at all.
   //
   // One noun for an occurrence, which is 런, the owner's own word. These two
   // carried 회차 beside the 런 and 슬롯 everywhere else on the surface.
   betaErrDeferralNoNextRun: {
-    ko: "이 런 뒤에 아직 배치된 런이 없습니다. 정기 배치를 더 멀리 돌린 뒤에 다시 미루세요.",
-    en: "No later run of this timetable has been placed yet. Place the standing schedule further ahead, then try again.",
+    ko: "이 런 뒤에 배치된 런이 없어 미룰 곳이 없습니다. 정기 배치는 사이트 관리자가 하니, 뒤 런을 더 배치할 수 있는지 사이트 관리자에게 문의하세요.",
+    en: "No later run of this timetable has been placed, so there is nowhere to move this to. The site admin places the standing runs; ask them whether a later one can be placed.",
   },
   // `의뢰받은 순서대로 ... 넣을 자리가 없습니다` AND NOT `자리가 없습니다`, which
   // claimed more than is true. The runs are filled in the order the lab was
@@ -4134,11 +4146,41 @@ export const dictionary = {
   betaTimetablePlaceNow: { ko: "지금 배치하기", en: "Place slots now" },
   betaTimetablePlacing: { ko: "배치 중", en: "Placing" },
   betaTimetablePlaceHint: {
-    ko: "저장한 일정대로 앞으로 12주의 슬롯을 지금 깝니다. 이미 있는 날짜는 건드리지 않으니 두 번 눌러도 안전합니다.",
-    en: "Lays the next twelve weeks of slots from the saved schedules. It touches no date that already has one, so pressing twice is safe.",
+    ko: "저장한 일정대로 앞으로 12주의 슬롯을 지금 깝니다. 중단한 run은 건너뜁니다. 이미 있는 날짜는 건드리지 않으니 두 번 눌러도 안전합니다.",
+    en: "Lays the next twelve weeks of slots from the saved schedules, skipping any stopped run. It touches no date that already has one, so pressing twice is safe.",
   },
   betaTimetablePlacedCount: { ko: "새로 깐 슬롯", en: "Newly placed" },
   betaTimetableAlreadyCount: { ko: "이미 있던 슬롯", en: "Already there" },
+  // In front of the names of the runs a placement skipped.
+  betaTimetableHaltedRuns: { ko: "중단됨", en: "Stopped" },
+
+  // STOPPING ONE RUN. 전자빔 공정의 정기 run 배치를 중단하면 규칙대로 배치하는게
+  // 아니라 담당자가 알아서 열도록 해야하는거지. The word is 중단 everywhere, never
+  // 닫기: closing is what happens to one slot, and this closes none.
+  betaTimetablePlacingState: { ko: "정기 배치 중", en: "Placed on schedule" },
+  betaTimetableHaltedState: { ko: "정기 배치 중단됨", en: "Placement stopped" },
+  betaTimetableHalt: { ko: "정기 배치 중단", en: "Stop placement" },
+  betaTimetableResume: { ko: "정기 배치 다시 시작", en: "Resume placement" },
+  betaTimetableSwitching: { ko: "바꾸는 중", en: "Changing" },
+  betaTimetableHaltedNote: {
+    ko: "이 run은 배치되지 않고, 담당자가 공정 슬롯 페이지에서 슬롯을 직접 엽니다. 아래 일정은 그대로 남아 있다가 다시 시작하면 쓰입니다.",
+    en: "This run is not placed. Its process manager opens the slots by hand on the process slots page. The schedule below is kept, and is used again once placement resumes.",
+  },
+  // What was laid before the stop. It stays open and goes on taking reservations,
+  // which is the half a person stopping a run would not expect.
+  betaTimetableStanding: { ko: "아직 열려 있는 정기 슬롯", en: "Placed slots still open" },
+  betaTimetableStandingNote: {
+    ko: "중단하기 전에 깔린 슬롯입니다. 그대로 열려 있고 예약도 계속 받습니다.",
+    en: "These were placed before the stop. They stay open and still take reservations.",
+  },
+  betaTimetableStandingNone: {
+    ko: "앞으로 열려 있는 정기 슬롯은 없습니다.",
+    en: "No placed slot is still open ahead.",
+  },
+  betaTimetableResumed: {
+    ko: "다시 시작했습니다. 지금 배치하기를 눌러야 달력에 슬롯이 올라갑니다.",
+    en: "Resumed. Press Place slots now to put its slots on the calendar.",
+  },
 
   // The long process descriptions on /steps/<type>. One contiguous block,
   // appended, so a parallel unit's additions merge beside it rather than through

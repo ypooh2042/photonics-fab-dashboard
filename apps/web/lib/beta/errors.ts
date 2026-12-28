@@ -79,7 +79,8 @@ export type AccountErrorCode =
   // Two codes and not one, because the person reading each has a different thing
   // to do. deferral_no_next_run means there is no later occurrence of this run
   // at all: the placer lays twelve weeks ahead and somebody may defer from the
-  // far edge of that, so the remedy is `npm run slots:place` or an opened slot.
+  // far edge of that, or the site admin has stopped the run. Either way the
+  // person reading it cannot place one, so the remedy is asking that admin.
   // deferral_next_run_full means the occurrences exist and have no room for
   // every commitment, and the remedy is a higher loading count on one of them or
   // another window.

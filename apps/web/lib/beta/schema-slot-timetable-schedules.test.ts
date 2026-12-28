@@ -253,3 +253,51 @@ describe("what the step type decides about a run's columns", () => {
     expect(() => set("ebeam_window", "ebeam_loading_count", 0)).toThrow(/CHECK constraint failed/);
   });
 });
+
+/** 0077: whether the placer lays a run at all, beside the schedule it keeps while it does not. */
+describe("the placement switch", () => {
+  const switches = (db: MigratedDb["db"]) =>
+    db
+      .prepare("SELECT timetable_key AS key, placement_enabled AS placing FROM slot_timetable_schedules")
+      .all() as { key: string; placing: number }[];
+
+  it("starts every run as placing, and takes nothing but the two states", () => {
+    expect(switches(fixture.db).map((row) => row.placing)).toEqual(SLOT_TIMETABLE_KEYS.map(() => 1));
+    for (const value of [0, 1]) {
+      expect(() => set("ebeam_window", "placement_enabled", value), String(value)).not.toThrow();
+    }
+    for (const value of [2, -1, 0.5, "중단"]) {
+      expect(() => set("ebeam_window", "placement_enabled", value), String(value)).toThrow(
+        /CHECK constraint failed/,
+      );
+    }
+    expect(() => set("ebeam_window", "placement_enabled", null)).toThrow(/NOT NULL constraint failed/);
+  });
+
+  it("arrives on a table somebody has edited and leaves every schedule as it was", async () => {
+    const partial = await createDbAtVersion(76);
+    try {
+      partial.db
+        .prepare(
+          `UPDATE slot_timetable_schedules
+              SET anchor_date = '2026-11-25', every_weeks = 3, duration_minutes = 90, ebeam_loading_count = NULL
+            WHERE timetable_key = 'ebeam_window'`,
+        )
+        .run();
+      const read = () =>
+        partial.db
+          .prepare(
+            `SELECT timetable_key, anchor_date, every_weeks, duration_minutes, beam_current_na, ebeam_loading_count
+               FROM slot_timetable_schedules ORDER BY timetable_key`,
+          )
+          .all();
+      const before = read();
+      await partial.applyRest(77);
+
+      expect(read()).toEqual(before);
+      expect(switches(partial.db).map((row) => row.placing)).toEqual(SLOT_TIMETABLE_KEYS.map(() => 1));
+    } finally {
+      partial.close();
+    }
+  });
+});

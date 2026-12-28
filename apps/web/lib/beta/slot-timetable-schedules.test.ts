@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTimetableSchedules, resolveTimetables } from "./slot-timetable-schedules";
+import {
+  readHaltedTimetables,
+  readTimetableSchedules,
+  resolveTimetables,
+  writeTimetablePlacement,
+  writeTimetableSchedule,
+} from "./slot-timetable-schedules";
 import {
   DEFAULT_SLOT_TIMETABLE_SCHEDULES,
   SLOT_TIMETABLE_KEYS,
@@ -135,5 +141,51 @@ describe("a database that cannot answer", () => {
     expect(readTimetableSchedules(fixture.db).chip_dicing).toEqual({
       ...DEFAULT_SLOT_TIMETABLE_SCHEDULES.chip_dicing,
     });
+  });
+});
+
+describe("which runs are stopped", () => {
+  it("is none of them until somebody stops one, and then only that one", () => {
+    expect([...readHaltedTimetables(fixture.db)]).toEqual([]);
+    writeTimetablePlacement(fixture.db, "ebeam_window", false);
+    expect([...readHaltedTimetables(fixture.db)]).toEqual(["ebeam_window"]);
+    writeTimetablePlacement(fixture.db, "ebeam_window", true);
+    expect([...readHaltedTimetables(fixture.db)]).toEqual([]);
+  });
+
+  /** Asked and not caught, for the reason the schedule read gives: a busy file is not a run that places. */
+  it("is none of them on a database without the column, or without the table", async () => {
+    for (const version of [39, 76]) {
+      const partial = await createDbAtVersion(version);
+      try {
+        expect([...readHaltedTimetables(partial.db)], String(version)).toEqual([]);
+        expect(Object.keys(readTimetableSchedules(partial.db)), String(version)).toHaveLength(
+          SLOT_TIMETABLE_KEYS.length,
+        );
+      } finally {
+        partial.close();
+      }
+    }
+  });
+
+  it("counts a run with no row as placing, and can still stop it", () => {
+    fixture.db.prepare("DELETE FROM slot_timetable_schedules WHERE timetable_key = 'chip_dicing'").run();
+    expect(readHaltedTimetables(fixture.db).has("chip_dicing")).toBe(false);
+
+    writeTimetablePlacement(fixture.db, "chip_dicing", false);
+    expect(readHaltedTimetables(fixture.db).has("chip_dicing")).toBe(true);
+    expect(readTimetableSchedules(fixture.db).chip_dicing).toEqual({
+      ...DEFAULT_SLOT_TIMETABLE_SCHEDULES.chip_dicing,
+    });
+  });
+
+  it("keeps the switch and the schedule out of each other's writes", () => {
+    const moved = { ...DEFAULT_SLOT_TIMETABLE_SCHEDULES.ebeam_window, anchorDate: "2026-11-25", everyWeeks: 3 };
+    writeTimetableSchedule(fixture.db, "ebeam_window", moved);
+    writeTimetablePlacement(fixture.db, "ebeam_window", false);
+    expect(readTimetableSchedules(fixture.db).ebeam_window).toEqual(moved);
+
+    writeTimetableSchedule(fixture.db, "ebeam_window", { ...moved, everyWeeks: 1 });
+    expect(readHaltedTimetables(fixture.db).has("ebeam_window")).toBe(true);
   });
 });

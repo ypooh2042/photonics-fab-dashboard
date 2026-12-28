@@ -11,9 +11,9 @@ import { runTimetableCommand, timetableCommandSchema } from "@/lib/beta/slot-tim
  * on the run, so a dicing run's arm has no time of day in it at all, and a path
  * segment would put the discriminant out of reach of the schema that needs it.
  *
- * `auth: "active"` rather than "operator", exactly as the slots route has it:
- * runTimetableCommand narrows to OperatorCaller and writeTimetableSchedule is
- * reached only through it, so the grant check is a type the compiler holds up
+ * `auth: "active"` rather than "admin", exactly as the slots route has it:
+ * runTimetableCommand narrows to AdminCaller and writeTimetableSchedule is
+ * reached only through it, so the office check is a type the compiler holds up
  * rather than a line somebody has to remember here.
  *
  * No GET. The form is a server-component read, matching every other read on

@@ -364,6 +364,90 @@ describe("following the schedule the lab has stored", () => {
  * `장비 담당자` on a placed slot, which the owner asked to be filled in without
  * anybody choosing: `자동으로 담당자는 Oxide 증착 담당자를 지정하면 됨.`
  */
+/**
+ * 그 정기 run 배치를 공정마다 할지 말지 정할 수 있도록 해줘. The statement is the
+ * one place both the button and the shell command pass, so a stop is held here.
+ */
+describe("a run the lab has stopped", () => {
+  const OTHERS = ["cvd_oxide_lp", "cvd_oxide_pe", "chip_dicing"] as const;
+
+  function setPlacing(key: string, placing: boolean) {
+    fixture.db
+      .prepare("UPDATE slot_timetable_schedules SET placement_enabled = ? WHERE timetable_key = ?")
+      .run(placing ? 1 : 0, key);
+  }
+
+  function placedDates(key: string): string[] {
+    return (
+      fixture.db
+        .prepare("SELECT placed_for_date AS d FROM slots WHERE placed_by_timetable = ? ORDER BY d")
+        .all(key) as { d: string }[]
+    ).map((row) => row.d);
+  }
+
+  it("is left out by name while the other three land on the dates they always had", async () => {
+    const untouched = await createMigratedDb();
+    const usual = placeTimetableSlots(untouched.db, TODAY, SHORT_HORIZON);
+    untouched.close();
+
+    setPlacing("ebeam_window", false);
+    const result = run();
+
+    expect(result.halted).toEqual(["ebeam_window"]);
+    expect(placedDates("ebeam_window")).toEqual([]);
+    expect(datesOf(result, "ebeam_window")).toEqual([]);
+    for (const key of OTHERS) {
+      expect(placedDates(key), key).toEqual(datesOf(usual, key));
+      expect(placedDates(key).length, key).toBeGreaterThan(0);
+    }
+  });
+
+  it("names nobody when nothing is stopped", () => {
+    expect(run().halted).toEqual([]);
+  });
+
+  it("leaves what it had already laid exactly as it was, open and closed alike", () => {
+    run();
+    fixture.db
+      .prepare(
+        `UPDATE slots SET closed_at = '2026-11-20 03:00:00'
+          WHERE id = (SELECT MIN(id) FROM slots WHERE placed_by_timetable = 'ebeam_window')`,
+      )
+      .run();
+    const before = placedRows();
+    setPlacing("ebeam_window", false);
+    run();
+    expect(placedRows()).toEqual(before);
+  });
+
+  it("goes back to the same days once it is started again", async () => {
+    const untouched = await createMigratedDb();
+    const usual = datesOf(placeTimetableSlots(untouched.db, TODAY, SHORT_HORIZON), "ebeam_window");
+    untouched.close();
+
+    setPlacing("ebeam_window", false);
+    run();
+    setPlacing("ebeam_window", true);
+    const result = run();
+    expect(result.halted).toEqual([]);
+    expect(placedDates("ebeam_window")).toEqual(usual);
+    expect(usual.length).toBeGreaterThan(0);
+  });
+
+  it("places all four on a database from before the switch", async () => {
+    const partial = await createDbAtVersion(76);
+    try {
+      const result = placeTimetableSlots(partial.db, TODAY, SHORT_HORIZON);
+      expect(result.halted).toEqual([]);
+      for (const key of [...OTHERS, "ebeam_window"]) {
+        expect(datesOf(result, key).length, key).toBeGreaterThan(0);
+      }
+    } finally {
+      partial.close();
+    }
+  });
+});
+
 describe("who a placed slot names", () => {
   it("names the one person the lab holds for that machine", () => {
     const admin = insertPerson("admin_one", false);

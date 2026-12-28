@@ -7,6 +7,8 @@ import { listOpenSlots, listInChargeCandidates } from "@/lib/beta/slots";
 import { askedSlotDay } from "@/lib/beta/slot-calendar";
 import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import { labToday } from "@/lib/beta/lab-time";
+import { haltedRunsFor } from "@/lib/beta/slot-timetable-commands";
+import { SLOT_TIMETABLE_SHAPES } from "@/lib/beta/slot-timetables";
 import { frameClass } from "@/lib/beta/page-frame";
 import FeatureGuide from "../guide/FeatureGuide";
 import GuideButton from "../guide/GuideButton";
@@ -67,6 +69,7 @@ export default async function BetaSlotsPage({
   const openDate = askedSlotDay(asked.day);
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
+  const halted = haltedRunsFor(me);
 
   return (
     <FeatureGuide feature="slots" readerId={me.userId}>
@@ -104,16 +107,28 @@ export default async function BetaSlotsPage({
             paragraph rather than on a line of its own, which D50 is the reason
             for: the sentence is already the page's one signpost, and a second
             `.meta` line would be another line the calendar does not get on the
-            page the owner had three headings taken off. Only for a grant
-            holder, because the page it leads to answers notFound for everybody
-            else and the save there needs the grant. */}
+            page the owner had three headings taken off. Only for the site
+            admin, because the page it leads to answers notFound for everybody
+            else, a grant holder included.
+
+            A STOPPED RUN IS SAID HERE FOR THE SAME REASON, and it is said
+            because the grant holder who has to open those slots by hand cannot
+            see the page that stopped it. haltedRunsFor decides who reads it. */}
         <p className="meta slot-guide">
           {t("betaSlotsIntroBefore")}
           <Link className="text-link" href="/slots/notices">
             {t("betaSlotsIntroLink")}
           </Link>
           {t("betaSlotsIntroAfter")}
-          {me.isSlotOperator ? (
+          {halted.length === 0 ? null : (
+            <>
+              {" "}
+              {t("betaSlotsHaltedBefore")}
+              {halted.map((key) => t(SLOT_TIMETABLE_SHAPES[key].labelKey)).join(", ")}
+              {t("betaSlotsHaltedAfter")}
+            </>
+          )}
+          {me.office === "admin" ? (
             <>
               {FACT_SEPARATOR}
               <Link className="text-link" href="/slots/timetables">

@@ -13,7 +13,7 @@ import type { SlotCadence, SlotTimetableSchedule } from "./slot-timetables";
  *
  * Three parties read these rules. 0040's CHECKs refuse a row that breaks one,
  * the request schema in slot-timetable-commands.ts refuses a post that breaks
- * one, and the form a 공정 관리자 types into has to say which box broke one
+ * one, and the form an admin types into has to say which box broke one
  * before the post is made at all. The first two were here from the start. The
  * third is what this module exists for, and the reason it is a module is that
  * the third party is a browser.

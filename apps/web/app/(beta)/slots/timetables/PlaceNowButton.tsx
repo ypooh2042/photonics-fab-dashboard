@@ -7,13 +7,14 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import type { PlacementSummary } from "@/lib/beta/slot-timetable-commands";
+import { SLOT_TIMETABLE_SHAPES } from "@/lib/beta/slot-timetables";
 
 /**
  * RUNS THE PLACER, AND SAYS WHAT IT DID.
  *
  * MEASURED: NOTHING ELSE RUNS IT. The generator is in no crontab, no systemd
  * timer and no route; `npm run slots:place` is a command somebody types into a
- * shell. So a 공정 관리자 could change a run's schedule here, press 저장, open
+ * shell. So an admin could change a run's schedule here, press 저장, open
  * the month and find nothing different, with nothing on either page saying that
  * the calendar is filled by a command nobody had run.
  *
@@ -34,6 +35,9 @@ import type { PlacementSummary } from "@/lib/beta/slot-timetable-commands";
  * distinguish from the first press's. The placer's idempotence is why the button
  * needs no question in front of it: every occurrence in the horizon is offered
  * to the database and 0025's unique index keeps the new ones.
+ *
+ * AND WHICH RUNS IT SKIPPED, by name, because the figures alone are the same for a
+ * stopped run as for one with nothing new to lay.
  */
 export default function PlaceNowButton() {
   const { t } = useLanguage();
@@ -100,6 +104,13 @@ export default function PlaceNowButton() {
             {[
               `${t("betaTimetablePlacedCount")}${FACT_SEPARATOR}${summary.placed}`,
               `${t("betaTimetableAlreadyCount")}${FACT_SEPARATOR}${summary.already}`,
+              ...(summary.halted.length === 0
+                ? []
+                : [
+                    `${t("betaTimetableHaltedRuns")}${FACT_SEPARATOR}${summary.halted
+                      .map((key) => t(SLOT_TIMETABLE_SHAPES[key].labelKey))
+                      .join(", ")}`,
+                  ]),
               `${summary.from} → ${summary.through}`,
             ].join(FACT_SEPARATOR)}
           </p>

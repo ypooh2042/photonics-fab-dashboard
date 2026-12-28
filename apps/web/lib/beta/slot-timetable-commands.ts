@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { recordTimetableAudit } from "./audit";
+import { recordTimetableAudit, recordTimetablePlacementAudit } from "./audit";
+import { slotContentsFor } from "./bookings";
 import { labToday } from "./lab-time";
-import { asOperatorCaller, type ActiveCaller } from "./session";
+import { asAdminCaller, type ActiveCaller } from "./session";
 import { placeTimetableSlots, placementHorizon } from "./slot-placement";
-import { listPlacedOccurrences } from "./slots";
+import { listOpenSlots, listPlacedOccurrences } from "./slots";
 import {
   anchorDateField,
   beamCurrentField,
@@ -13,8 +14,10 @@ import {
   loadingCountField,
 } from "./slot-timetable-fields";
 import {
+  readHaltedTimetables,
   readTimetableSchedules,
   resolveTimetables,
+  writeTimetablePlacement,
   writeTimetableSchedule,
 } from "./slot-timetable-schedules";
 import { slotSchedule } from "./slot-step-types";
@@ -28,7 +31,8 @@ import {
 } from "./slot-timetables";
 
 /**
- * WHAT A 공정 관리자 MAY CHANGE ABOUT WHEN THE LAB'S STANDING RUNS GO OUT.
+ * WHAT THE SITE ADMIN MAY CHANGE ABOUT THE LAB'S STANDING RUNS: when each goes
+ * out, whether it is placed at all, and placing them now.
  *
  * `슬롯 규약(주기·시간·요일)을 관리자가 고칠 수 있게.`
  *
@@ -38,12 +42,11 @@ import {
  * shape are here, exactly as naming a 담당자 is split between
  * equipment-owners.ts and admin-commands.ts.
  *
- * THE GRANT AND NOT THE OFFICE. `auth: "operator"` is what openSlot and
- * editSlot already declare, and this is the same act one level up: a timetable
- * is the template every future placed slot is cut from, so restating it is
- * restating what the lab will run. An admin who wants it hands themselves the
- * grant, which is session.ts's stated way in and is what that file says the
- * grant is for.
+ * THE OFFICE AND NOT THE GRANT, on all three commands. The owner, 2026-12-28: 그
+ * 정기 run 일정 고치기는 사이트 관리자 전용 권한으로 넣어주고. It was the grant until
+ * then, on the argument that a timetable is openSlot one level up. The two stay
+ * independent: an admin without the grant does all of this and still opens no
+ * slot by hand, and a grant holder opens slots by hand and does none of this.
  *
  * NOTHING HERE MOVES A SLOT, AND THAT IS THE DECISION THIS UNIT TURNS ON.
  * Editing a schedule changes which dates slot-placement.ts offers from its next
@@ -158,14 +161,14 @@ function scheduleOf(command: TimetableCommand): SlotTimetableSchedule {
  * back from the write is one fewer thing that can disagree.
  */
 export function runTimetableCommand(caller: ActiveCaller, command: TimetableCommand): SlotTimetable {
-  const operator = asOperatorCaller(caller);
+  const admin = asAdminCaller(caller);
   const db = getDb();
   const schedule = scheduleOf(command);
 
   const apply = db.transaction(() => {
     const before = readTimetableSchedules(db)[command.timetable];
     writeTimetableSchedule(db, command.timetable, schedule);
-    recordTimetableAudit(db, { kind: "user", userId: operator.userId }, {
+    recordTimetableAudit(db, { kind: "user", userId: admin.userId }, {
       timetable: command.timetable,
       before,
       after: schedule,
@@ -176,13 +179,75 @@ export function runTimetableCommand(caller: ActiveCaller, command: TimetableComm
   return resolveTimetables(db)[command.timetable];
 }
 
-/** What one press of 지금 배치하기 did, as the two numbers the CLI's last line already prints. */
+/**
+ * One run stopped or started.
+ *
+ * THE STATE WANTED AND NOT A TOGGLE, so a second press, or a press on a page left
+ * open since somebody else's, lands on what its button said rather than on the
+ * opposite.
+ *
+ * ITS OWN COMMAND AND NOT A FIELD OF THE SCHEDULE'S. Folded together, stopping a
+ * run would save whatever its boxes half hold, and saving a schedule from an old
+ * page would start a run somebody had stopped.
+ */
+export const timetablePlacementSchema = z.object({
+  timetable: z.enum(SLOT_TIMETABLE_KEYS),
+  placing: z.boolean(),
+});
+
+export type TimetablePlacement = z.infer<typeof timetablePlacementSchema>;
+
+/**
+ * Sets whether one run is placed. It touches no slot in either direction: what
+ * was laid stays, and a restarted run reaches the calendar with the next
+ * placement.
+ *
+ * The trail records a change and not a press, so the state already standing
+ * writes nothing. `before` is read inside the write's own transaction, which is
+ * what makes two presses at once one row.
+ */
+export function setTimetablePlacement(
+  caller: ActiveCaller,
+  { timetable, placing }: TimetablePlacement,
+): TimetablePlacement {
+  const admin = asAdminCaller(caller);
+  const db = getDb();
+
+  const apply = db.transaction(() => {
+    const before = !readHaltedTimetables(db).has(timetable);
+    if (before === placing) return;
+    writeTimetablePlacement(db, timetable, placing);
+    recordTimetablePlacementAudit(db, { kind: "user", userId: admin.userId }, {
+      timetable,
+      before,
+      after: placing,
+    });
+  });
+  apply.immediate();
+
+  return { timetable, placing };
+}
+
+/**
+ * The stopped runs, for a reader who has to open those slots by hand or who
+ * stopped them. A grant holder cannot see the page that stops one, so the month
+ * is where they find out. A designer is told nothing: what they can book is the
+ * slots on the month, however those got there.
+ */
+export function haltedRunsFor(caller: ActiveCaller): readonly SlotTimetableKey[] {
+  if (!caller.isSlotOperator && caller.office !== "admin") return [];
+  return [...readHaltedTimetables(getDb())];
+}
+
+/** What one press of 지금 배치하기 did, as the numbers and names the CLI already prints. */
 export interface PlacementSummary {
   readonly from: string;
   readonly through: string;
   readonly placed: number;
   /** Occurrences that were already on the calendar. The ordinary outcome, and not a failure; slot-placement.ts says why. */
   readonly already: number;
+  /** The runs it skipped because the lab has stopped them. */
+  readonly halted: readonly SlotTimetableKey[];
 }
 
 /**
@@ -190,8 +255,8 @@ export interface PlacementSummary {
  *
  * MEASURED: NOTHING ELSE RUNS THE PLACER. It is in no crontab in
  * deploy/cron/fab-dashboard-crontab.txt, in no systemd timer, and in no route.
- * `npm run slots:place` is a command a person types into a shell. So a 공정
- * 관리자 who moved a run and then looked at the month saw nothing change, and
+ * `npm run slots:place` is a command a person types into a shell. So an
+ * admin who moved a run and then looked at the month saw nothing change, and
  * had no way from this surface to find out why.
  *
  * A BUTTON IS NOT THE THING scripts/place-slots.ts ARGUES AGAINST, and the
@@ -225,16 +290,29 @@ export interface PlacementSummary {
  * as already there and writes nothing.
  */
 export function runPlacementNow(caller: ActiveCaller): PlacementSummary {
-  // The grant, checked the way runTimetableCommand checks it. Nothing below
+  // The office, checked the way runTimetableCommand checks it. Nothing below
   // needs to know who they are: the placer names each slot's 담당자 off the
   // roster and never whoever ran it, which equipment-owners.ts argues for and
   // the CLI depends on.
-  asOperatorCaller(caller);
+  asAdminCaller(caller);
 
   const from = labToday();
   const run = placeTimetableSlots(getDb(), from, placementHorizon(from));
   const placed = run.records.filter((record) => record.outcome === "placed").length;
-  return { from: run.from, through: run.through, placed, already: run.records.length - placed };
+  return {
+    from: run.from,
+    through: run.through,
+    placed,
+    already: run.records.length - placed,
+    halted: run.halted,
+  };
+}
+
+/** One slot a stopped run still has on the calendar, on the day it is on now. */
+export interface StandingSlot {
+  readonly slotId: number;
+  readonly onDate: string;
+  readonly bookings: number;
 }
 
 /**
@@ -251,6 +329,17 @@ export interface TimetableBoardRun {
   readonly timetable: SlotTimetable;
   /** Open, still-ahead occurrences of this run. listPlacedOccurrences argues both cuts. */
   readonly placed: readonly PlacedOccurrence[];
+  /**
+   * Null while the run is placing. Once the lab has stopped it, what it still has
+   * open and ahead, soonest first. One field, so no run is placing and listing
+   * what a stop left behind.
+   *
+   * NOT `placed` READ AGAIN. That is cut and named by the day the timetable spoke
+   * of, which is right for comparing it with a schedule. Whoever deals with these
+   * goes to the slot on the day it is on, and an operator may have moved it past
+   * a day `placed` has already dropped.
+   */
+  readonly stopped: { readonly open: readonly StandingSlot[] } | null;
 }
 
 export interface TimetableBoard {
@@ -265,14 +354,32 @@ export interface TimetableBoard {
  * It takes an ActiveCaller and not an OperatorCaller, which is the one place
  * this file is deliberately looser than the write above it. Nothing here is
  * private: a placed slot is on the month every signed-in designer reads, and the
- * schedule is the lab's procedure. What the grant gates is the save, and the
+ * schedule is the lab's procedure. What the office gates is the save, and the
  * page is what declines to draw a form for somebody who cannot press it.
  */
 export function readTimetableBoard(caller: ActiveCaller): TimetableBoard {
-  const timetables = resolveTimetables(getDb());
+  const db = getDb();
+  const timetables = resolveTimetables(db);
   const placed = listPlacedOccurrences(caller);
+  const halted = readHaltedTimetables(db);
+
+  const leftOpen = listOpenSlots(caller).filter((slot) => slot.placedBy !== null && halted.has(slot.placedBy));
+  const contents = slotContentsFor(caller, leftOpen);
+  const standingOf = (key: SlotTimetableKey): readonly StandingSlot[] =>
+    leftOpen
+      .filter((slot) => slot.placedBy === key)
+      .map((slot) => ({
+        slotId: slot.id,
+        onDate: slot.schedule.onDate,
+        bookings: contents.get(slot.id)?.holdings.length ?? 0,
+      }));
+
   return {
     today: labToday(),
-    runs: SLOT_TIMETABLE_KEYS.map((key) => ({ timetable: timetables[key], placed: placed[key] })),
+    runs: SLOT_TIMETABLE_KEYS.map((key) => ({
+      timetable: timetables[key],
+      placed: placed[key],
+      stopped: halted.has(key) ? { open: standingOf(key) } : null,
+    })),
   };
 }

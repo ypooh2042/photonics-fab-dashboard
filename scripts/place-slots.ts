@@ -30,6 +30,10 @@ import { placeTimetableSlots, placementHorizon } from "../apps/web/lib/beta/slot
  * occurrence is offered to the database and 0025's unique index keeps the new
  * ones, so a second run reports every date as `already` and writes nothing.
  *
+ * A RUN THE SITE ADMIN HAS STOPPED IS PRINTED AND NOT PLACED, one `halted` line
+ * each. It is not an error and changes no exit status: the 담당자 opens those slots
+ * by hand, and the line is so nobody reads the missing dates as a fault.
+ *
  * It takes --db the way scripts/migrate.ts does, and for the sharper reason
  * stated there: the default is the live database, so a run that means to touch a
  * copy has to say so. There is no --dry-run, because `--db <a copy>` is one and
@@ -72,8 +76,12 @@ function main(argv: readonly string[]): number {
         `${record.outcome === "placed" ? "place  " : "already"} ${record.onDate}  ${record.timetable}  ${owner}\n`,
       );
     }
+    for (const timetable of run.halted) {
+      process.stdout.write(`halted  ${timetable}  중단됨, 담당자가 직접 엶\n`);
+    }
     const placed = run.records.filter((record) => record.outcome === "placed").length;
-    process.stdout.write(`ok      ${placed} placed, ${run.records.length - placed} already there\n`);
+    const halted = run.halted.length === 0 ? "" : `, ${run.halted.length} halted`;
+    process.stdout.write(`ok      ${placed} placed, ${run.records.length - placed} already there${halted}\n`);
     return 0;
   } finally {
     db.close();

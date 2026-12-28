@@ -131,6 +131,44 @@ export function readTimetableSchedules(
 }
 
 /**
+ * Whether this database has 0077's switch, asked for hasScheduleTable's reason.
+ * One question covers a copy from before the table as well, which has no columns.
+ */
+function hasPlacementSwitch(db: Database.Database): boolean {
+  return (
+    db
+      .prepare("SELECT 1 FROM pragma_table_info('slot_timetable_schedules') WHERE name = 'placement_enabled'")
+      .get() !== undefined
+  );
+}
+
+/**
+ * The standing runs the lab has stopped placing.
+ *
+ * `전자빔 공정의 정기 run 배치를 중단하면 규칙대로 배치하는게 아니라 담당자가 알아서
+ * 열도록 해야하는거지.`
+ *
+ * THE STOPPED ONES AND NOT A FLAG PER RUN, so every way of having no answer reads
+ * as placing: a database from before 0077, one from before 0040, and a run whose
+ * row is gone. A stop is something somebody pressed, and only the row says so.
+ *
+ * APART FROM THE SCHEDULE and not a sixth field of it. A stopped run still has a
+ * schedule, and everything that compares two schedules would otherwise find a
+ * switch in the comparison.
+ */
+export function readHaltedTimetables(db: Database.Database): ReadonlySet<SlotTimetableKey> {
+  if (!hasPlacementSwitch(db)) return new Set();
+  const stopped = new Set(
+    (
+      db.prepare("SELECT timetable_key FROM slot_timetable_schedules WHERE placement_enabled = 0").all() as {
+        timetable_key: string;
+      }[]
+    ).map((row) => row.timetable_key),
+  );
+  return new Set(SLOT_TIMETABLE_KEYS.filter((key) => stopped.has(key)));
+}
+
+/**
  * The lab's four standing runs, each with what it is and when it goes out.
  *
  * THE ONE FUNCTION ANYTHING THAT PLACES OR PREVIEWS SLOTS SHOULD CALL. Reading
@@ -164,6 +202,9 @@ export function resolveTimetables(
  * rather than against what the operator is looking at. slots.ts's editSlot
  * makes the same call in the same words.
  *
+ * IT DOES NOT NAME THE SWITCH BELOW, so a save cannot start a stopped run. A page
+ * left open since before the stop posts a schedule and nothing else.
+ *
  * It writes no occurrence. Changing a schedule changes what slot-placement.ts
  * offers from its next run onward and moves nothing already on the calendar;
  * slot-timetable-commands.ts argues that where the decision belongs.
@@ -191,5 +232,35 @@ export function writeTimetableSchedule(
     schedule.durationMinutes,
     schedule.beamCurrentNa,
     schedule.ebeamLoadingCount,
+  );
+}
+
+/**
+ * Sets whether the placer lays one run, and leaves its schedule as it is.
+ *
+ * The insert arm is the schedule write's own answer to a missing row: it stores
+ * the default the read was already handing back, with the switch beside it.
+ */
+export function writeTimetablePlacement(
+  db: Database.Database,
+  key: SlotTimetableKey,
+  placing: boolean,
+): void {
+  const fallback = DEFAULT_SLOT_TIMETABLE_SCHEDULES[key];
+  db.prepare(
+    `INSERT INTO slot_timetable_schedules
+         (timetable_key, anchor_date, every_weeks, duration_minutes,
+          beam_current_na, ebeam_loading_count, placement_enabled)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (timetable_key) DO UPDATE
+        SET placement_enabled = excluded.placement_enabled`,
+  ).run(
+    key,
+    fallback.anchorDate,
+    fallback.everyWeeks,
+    fallback.durationMinutes,
+    fallback.beamCurrentNa,
+    fallback.ebeamLoadingCount,
+    placing ? 1 : 0,
   );
 }

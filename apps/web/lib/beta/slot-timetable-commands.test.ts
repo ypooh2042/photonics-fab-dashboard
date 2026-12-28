@@ -12,7 +12,7 @@ import {
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
- * A 공정 관리자 rescheduling a standing run, against a real migrated database,
+ * The site admin rescheduling a standing run, against a real migrated database,
  * because what the command is for is a row and because 0040's CHECKs are the
  * backstop every refusal here is paired with.
  */
@@ -22,6 +22,9 @@ type Modules = {
   runTimetableCommand: typeof import("./slot-timetable-commands").runTimetableCommand;
   runPlacementNow: typeof import("./slot-timetable-commands").runPlacementNow;
   readTimetableBoard: typeof import("./slot-timetable-commands").readTimetableBoard;
+  timetablePlacementSchema: typeof import("./slot-timetable-commands").timetablePlacementSchema;
+  setTimetablePlacement: typeof import("./slot-timetable-commands").setTimetablePlacement;
+  haltedRunsFor: typeof import("./slot-timetable-commands").haltedRunsFor;
   readTimetableSchedules: typeof import("./slot-timetable-schedules").readTimetableSchedules;
   placeTimetableSlots: typeof import("./slot-placement").placeTimetableSlots;
   placementHorizon: typeof import("./slot-placement").placementHorizon;
@@ -51,6 +54,15 @@ function insertPerson(username: string, isSlotOperator: boolean): ActiveCaller {
     office: "none",
     isSlotOperator,
   } as unknown as ActiveCaller;
+}
+
+/**
+ * The site admin, WITHOUT the grant, which is the reader every command below has
+ * to work for: the office and the grant are independent, so an admin who held
+ * both would prove nothing about which one was read.
+ */
+function insertAdmin(username: string): ActiveCaller {
+  return { ...insertPerson(username, false), office: "admin" } as unknown as ActiveCaller;
 }
 
 function parse(input: unknown) {
@@ -114,6 +126,9 @@ beforeEach(async () => {
     runTimetableCommand: commands.runTimetableCommand,
     runPlacementNow: commands.runPlacementNow,
     readTimetableBoard: commands.readTimetableBoard,
+    timetablePlacementSchema: commands.timetablePlacementSchema,
+    setTimetablePlacement: commands.setTimetablePlacement,
+    haltedRunsFor: commands.haltedRunsFor,
     readTimetableSchedules: schedules.readTimetableSchedules,
     placeTimetableSlots: placement.placeTimetableSlots,
     placementHorizon: placement.placementHorizon,
@@ -220,8 +235,8 @@ describe("what the request may say", () => {
 
 describe("storing a new schedule", () => {
   it("stores every field a window run states and answers with the run as it stands", () => {
-    const operator = insertPerson("manager_one", true);
-    const stored = send(operator, WINDOW);
+    const admin = insertAdmin("admin_one");
+    const stored = send(admin, WINDOW);
 
     expect(stored).toEqual({
       ...SLOT_TIMETABLE_SHAPES.ebeam_window,
@@ -241,8 +256,8 @@ describe("storing a new schedule", () => {
   });
 
   it("changes the one run it was asked about and leaves the other three alone", () => {
-    const operator = insertPerson("manager_one", true);
-    send(operator, DICING);
+    const admin = insertAdmin("admin_one");
+    send(admin, DICING);
 
     const schedules = mod.readTimetableSchedules(fixture.db);
     expect(schedules.chip_dicing).toEqual({
@@ -256,10 +271,10 @@ describe("storing a new schedule", () => {
   });
 
   it("converges rather than failing quietly when the row is not there", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     fixture.db.prepare("DELETE FROM slot_timetable_schedules WHERE timetable_key = 'chip_dicing'").run();
 
-    send(operator, DICING);
+    send(admin, DICING);
 
     expect(mod.readTimetableSchedules(fixture.db).chip_dicing.anchorDate).toBe("2026-11-19");
     expect(
@@ -270,9 +285,9 @@ describe("storing a new schedule", () => {
   });
 
   it("stores the same thing twice over, which is one row and two trail entries", () => {
-    const operator = insertPerson("manager_one", true);
-    send(operator, DICING);
-    send(operator, DICING);
+    const admin = insertAdmin("admin_one");
+    send(admin, DICING);
+    send(admin, DICING);
 
     expect(
       fixture.db.prepare("SELECT count(*) n FROM slot_timetable_schedules").get(),
@@ -281,28 +296,132 @@ describe("storing a new schedule", () => {
   });
 });
 
-describe("who may reschedule a run", () => {
-  it("takes the grant holder", () => {
-    const operator = insertPerson("manager_one", true);
-    expect(() => send(operator, DICING)).not.toThrow();
+/**
+ * 정기 run 일정 고치기는 사이트 관리자 전용 권한으로 넣어주고. The office and not the
+ * grant, on every command here: each case below sends all three as one person.
+ */
+describe("who may change the standing runs", () => {
+  const HALT = { timetable: "chip_dicing", placing: false } as const;
+
+  it("takes the site admin, who holds no grant", () => {
+    const admin = insertAdmin("admin_one");
+    expect(admin.isSlotOperator).toBe(false);
+    expect(() => send(admin, DICING)).not.toThrow();
+    expect(() => mod.setTimetablePlacement(admin, HALT)).not.toThrow();
+    expect(() => mod.runPlacementNow(admin)).not.toThrow();
   });
 
-  /**
-   * The capability and not the office, which is what openSlot and editSlot
-   * already declare. An admin who wants it hands themselves the grant, which
-   * session.ts states is the way in.
-   */
-  it("refuses a designer, and an admin who never took the grant", () => {
-    const designer = insertPerson("designer_one", false);
-    expect(() => send(designer, DICING)).toThrow(/forbidden/);
-
-    const admin = { ...insertPerson("admin_one", false), office: "admin" } as unknown as ActiveCaller;
-    expect(() => send(admin, DICING)).toThrow(/forbidden/);
-
+  it("refuses the grant on its own, and a designer, and changes nothing", () => {
+    for (const caller of [insertPerson("manager_one", true), insertPerson("designer_one", false)]) {
+      expect(() => send(caller, DICING), caller.username).toThrow(/forbidden/);
+      expect(() => mod.setTimetablePlacement(caller, HALT), caller.username).toThrow(/forbidden/);
+      expect(() => mod.runPlacementNow(caller), caller.username).toThrow(/forbidden/);
+    }
     expect(mod.readTimetableSchedules(fixture.db).chip_dicing).toEqual({
       ...DEFAULT_SLOT_TIMETABLE_SCHEDULES.chip_dicing,
     });
-    expect(auditRows()).toEqual([]);
+    expect(fixture.db.prepare("SELECT count(*) AS n FROM audit_log").get()).toEqual({ n: 0 });
+    expect(fixture.db.prepare("SELECT count(*) AS n FROM slots").get()).toEqual({ n: 0 });
+    expect(
+      fixture.db.prepare("SELECT count(*) AS n FROM slot_timetable_schedules WHERE placement_enabled = 0").get(),
+    ).toEqual({ n: 0 });
+  });
+});
+
+describe("stopping a run and starting it again", () => {
+  const halt = (admin: ActiveCaller, placing: boolean) =>
+    mod.setTimetablePlacement(admin, { timetable: "ebeam_window", placing });
+  const halted = () =>
+    (
+      fixture.db
+        .prepare("SELECT timetable_key AS k FROM slot_timetable_schedules WHERE placement_enabled = 0")
+        .all() as { k: string }[]
+    ).map((row) => row.k);
+  const switchRows = () =>
+    fixture.db
+      .prepare(
+        `SELECT actor, entity_type, entity_id, before_json, after_json
+           FROM audit_log WHERE action = 'slot_timetable.placement_set' ORDER BY id`,
+      )
+      .all() as { actor: string; entity_type: string; entity_id: null; before_json: string; after_json: string }[];
+
+  it("takes the state asked for and nothing looser", () => {
+    const takes = (input: unknown) => mod.timetablePlacementSchema.safeParse(input).success;
+    expect(takes({ timetable: "ebeam_window", placing: false })).toBe(true);
+    for (const input of [
+      { timetable: "ebeam_window" },
+      { timetable: "ebeam_window", placing: 0 },
+      { timetable: "ebeam_window", placing: "false" },
+      { timetable: "cvd_oxide_hp", placing: false },
+      { placing: false },
+    ]) {
+      expect(takes(input), JSON.stringify(input)).toBe(false);
+    }
+  });
+
+  it("records the change once, however many times the same state is sent", () => {
+    const admin = insertAdmin("admin_one");
+    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false });
+    expect(halt(admin, false)).toEqual({ timetable: "ebeam_window", placing: false });
+    expect(halted()).toEqual(["ebeam_window"]);
+
+    const rows = switchRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor: `user:${admin.userId}`,
+      entity_type: "slot_timetable_schedules",
+      entity_id: null,
+    });
+    expect(JSON.parse(rows[0].before_json)).toEqual({ timetable: "ebeam_window", placing: true });
+    expect(JSON.parse(rows[0].after_json)).toEqual({ timetable: "ebeam_window", placing: false });
+
+    halt(admin, true);
+    halt(admin, true);
+    expect(switchRows()).toHaveLength(2);
+    expect(halted()).toEqual([]);
+  });
+
+  it("records nothing when a run that is placing is asked to place", () => {
+    halt(insertAdmin("admin_one"), true);
+    expect(switchRows()).toEqual([]);
+  });
+
+  /** A second window left open on the old page posts a schedule with no word about the switch. */
+  it("stays stopped through a schedule save, and the save is what a restart places by", () => {
+    const admin = insertAdmin("admin_one");
+    halt(admin, false);
+    send(admin, WINDOW);
+    expect(halted()).toEqual(["ebeam_window"]);
+
+    const stopped = mod.runPlacementNow(admin);
+    expect(stopped.halted).toEqual(["ebeam_window"]);
+    const dates = () =>
+      (
+        fixture.db
+          .prepare("SELECT placed_for_date AS d FROM slots WHERE placed_by_timetable = 'ebeam_window' ORDER BY d")
+          .all() as { d: string }[]
+      ).map((row) => row.d);
+    expect(dates()).toEqual([]);
+
+    halt(admin, true);
+    const resumed = mod.runPlacementNow(admin);
+    expect(resumed.halted).toEqual([]);
+    expect(dates().slice(0, 2)).toEqual(["2026-11-25", "2026-12-16"]);
+    expect(resumed.placed).toBe(dates().length);
+    expect(resumed.already).toBe(stopped.placed);
+  });
+
+  it("tells the people who open slots which runs are stopped, and nobody else", () => {
+    const admin = insertAdmin("admin_one");
+    const manager = insertPerson("manager_one", true);
+    const designer = insertPerson("designer_one", false);
+    expect(mod.haltedRunsFor(manager)).toEqual([]);
+
+    halt(admin, false);
+    mod.setTimetablePlacement(admin, { timetable: "cvd_oxide_lp", placing: false });
+    expect(mod.haltedRunsFor(manager)).toEqual(["cvd_oxide_lp", "ebeam_window"]);
+    expect(mod.haltedRunsFor(admin)).toEqual(["cvd_oxide_lp", "ebeam_window"]);
+    expect(mod.haltedRunsFor(designer)).toEqual([]);
   });
 });
 
@@ -312,7 +431,7 @@ describe("who may reschedule a run", () => {
  *
  * Measured on this machine: the generator is in no crontab, no systemd timer and
  * no route, so `npm run slots:place` typed into a shell was the only thing that
- * ever laid a slot. An operator who moved a run and opened the month saw nothing
+ * ever laid a slot. Somebody who moved a run and opened the month saw nothing
  * different and had nothing anywhere saying why.
  */
 describe("laying the slots the standing runs call for, now", () => {
@@ -326,8 +445,8 @@ describe("laying the slots the standing runs call for, now", () => {
   }
 
   it("lays the horizon from the lab's today and reports what it did", () => {
-    const operator = insertPerson("manager_one", true);
-    const summary = mod.runPlacementNow(operator);
+    const admin = insertAdmin("admin_one");
+    const summary = mod.runPlacementNow(admin);
 
     expect(summary.from).toBe(TODAY);
     expect(summary.through).toBe(mod.placementHorizon(TODAY));
@@ -342,11 +461,11 @@ describe("laying the slots the standing runs call for, now", () => {
    * keeps the new ones, so a second press writes nothing and says so.
    */
   it("writes nothing on a second press, and says every date was already there", () => {
-    const operator = insertPerson("manager_one", true);
-    const first = mod.runPlacementNow(operator);
+    const admin = insertAdmin("admin_one");
+    const first = mod.runPlacementNow(admin);
     const after = placedRows();
 
-    const second = mod.runPlacementNow(operator);
+    const second = mod.runPlacementNow(admin);
     expect(second.placed).toBe(0);
     expect(second.already).toBe(first.placed);
     expect(placedRows()).toEqual(after);
@@ -354,10 +473,10 @@ describe("laying the slots the standing runs call for, now", () => {
 
   /** A save and then a press, which is the pair this page exists to make possible. */
   it("lays the dates a rescheduled run names rather than the ones it used to", () => {
-    const operator = insertPerson("manager_one", true);
-    mod.runPlacementNow(operator);
-    send(operator, { timetable: "chip_dicing", anchorDate: "2026-11-19", everyWeeks: 2 });
-    mod.runPlacementNow(operator);
+    const admin = insertAdmin("admin_one");
+    mod.runPlacementNow(admin);
+    send(admin, { timetable: "chip_dicing", anchorDate: "2026-11-19", everyWeeks: 2 });
+    mod.runPlacementNow(admin);
 
     const dicing = placedRows()
       .filter((row) => row.placed_by_timetable === "chip_dicing")
@@ -374,16 +493,6 @@ describe("laying the slots the standing runs call for, now", () => {
     expect(dicing).toContain("2026-12-04");
   });
 
-  it("refuses a designer, and an admin who never took the grant, and lays nothing", () => {
-    const designer = insertPerson("designer_one", false);
-    expect(() => mod.runPlacementNow(designer)).toThrow(/forbidden/);
-
-    const admin = { ...insertPerson("admin_one", false), office: "admin" } as unknown as ActiveCaller;
-    expect(() => mod.runPlacementNow(admin)).toThrow(/forbidden/);
-
-    expect(placedRows()).toEqual([]);
-  });
-
   /**
    * NO AUDIT ROW, which is deliberate and is the one asymmetry with the save.
    * A placement is the standing runs going out as already decided, every value
@@ -393,8 +502,8 @@ describe("laying the slots the standing runs call for, now", () => {
    * was filled by hand whenever a person pressed the button.
    */
   it("leaves no trail of its own, exactly as the shell command leaves none", () => {
-    const operator = insertPerson("manager_one", true);
-    mod.runPlacementNow(operator);
+    const admin = insertAdmin("admin_one");
+    mod.runPlacementNow(admin);
     expect(
       fixture.db.prepare("SELECT count(*) AS n FROM audit_log").get() as { n: number },
     ).toEqual({ n: 0 });
@@ -407,13 +516,13 @@ describe("the trail a reschedule leaves", () => {
    * this row is the only record of what a run used to go out on.
    */
   it("records who changed which run, with the whole schedule on both sides", () => {
-    const operator = insertPerson("manager_one", true);
-    send(operator, DICING);
+    const admin = insertAdmin("admin_one");
+    send(admin, DICING);
 
     const rows = auditRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      actor: `user:${operator.userId}`,
+      actor: `user:${admin.userId}`,
       entity_type: "slot_timetable_schedules",
       entity_id: null,
     });
@@ -448,8 +557,8 @@ describe("the trail a reschedule leaves", () => {
    * explained.
    */
   it("leaves entity_id null because the column is an integer and a run is a word", () => {
-    const operator = insertPerson("manager_one", true);
-    send(operator, DICING);
+    const admin = insertAdmin("admin_one");
+    send(admin, DICING);
 
     const column = (
       fixture.db.pragma("table_info(audit_log)") as { name: string; type: string }[]
@@ -461,9 +570,9 @@ describe("the trail a reschedule leaves", () => {
 
   /** Read inside the write's transaction, so a second press cannot record the first press's state as its own. */
   it("records each press against what was stored just before it", () => {
-    const operator = insertPerson("manager_one", true);
-    send(operator, DICING);
-    send(operator, { ...DICING, everyWeeks: 4 });
+    const admin = insertAdmin("admin_one");
+    send(admin, DICING);
+    send(admin, { ...DICING, everyWeeks: 4 });
 
     const rows = auditRows();
     expect(JSON.parse(rows[1].before_json).schedule.everyWeeks).toBe(1);
@@ -504,10 +613,10 @@ describe("the board the form is drawn from", () => {
   }
 
   it("carries each run with its stored schedule and the occurrences it has placed", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     mod.placeTimetableSlots(fixture.db, TODAY, "2026-12-31");
 
-    const board = mod.readTimetableBoard(operator);
+    const board = mod.readTimetableBoard(admin);
     expect(board.today).toBe(TODAY);
     expect(board.runs.map((run) => run.timetable.key)).toEqual([...SLOT_TIMETABLE_KEYS]);
 
@@ -522,14 +631,14 @@ describe("the board the form is drawn from", () => {
   });
 
   it("counts the reservations on each occurrence, which is the number that matters", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     const designer = insertPerson("designer_one", false);
     mod.placeTimetableSlots(fixture.db, TODAY, "2026-12-31");
     bookInto(designer, "chip_dicing", "2026-12-04");
     bookInto(designer, "chip_dicing", "2026-12-04");
 
     const dicing = mod
-      .readTimetableBoard(operator)
+      .readTimetableBoard(admin)
       .runs.find((run) => run.timetable.key === "chip_dicing");
     expect(dicing?.placed.map(({ placedForDate, bookings }) => ({ placedForDate, bookings }))).toEqual([
       { placedForDate: "2026-11-20", bookings: 0 },
@@ -549,9 +658,9 @@ describe("the board the form is drawn from", () => {
    * `10:00` would report every window as disagreeing.
    */
   it("carries each placed slot's own id and the four values a reschedule cannot move", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     mod.placeTimetableSlots(fixture.db, TODAY, "2026-12-31");
-    const board = mod.readTimetableBoard(operator);
+    const board = mod.readTimetableBoard(admin);
 
     const dicing = board.runs.find((run) => run.timetable.key === "chip_dicing");
     expect(dicing?.placed[0].values).toEqual({
@@ -583,11 +692,11 @@ describe("the board the form is drawn from", () => {
    * left holding the old figure. The form used to say nothing about it.
    */
   it("reports every placed slot as stale after a save that moved only the allowance", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     mod.placeTimetableSlots(fixture.db, TODAY, "2026-12-31");
 
     const stored = DEFAULT_SLOT_TIMETABLE_SCHEDULES.ebeam_window;
-    send(operator, {
+    send(admin, {
       timetable: "ebeam_window",
       anchorDate: stored.anchorDate,
       everyWeeks: stored.everyWeeks,
@@ -599,7 +708,7 @@ describe("the board the form is drawn from", () => {
     expect(second.records.every((record) => record.outcome === "already")).toBe(true);
 
     const ebeam = mod
-      .readTimetableBoard(operator)
+      .readTimetableBoard(admin)
       .runs.find((run) => run.timetable.key === "ebeam_window");
     const schedule = ebeam?.timetable as SlotTimetable;
     const placed = ebeam?.placed ?? [];
@@ -620,7 +729,7 @@ describe("the board the form is drawn from", () => {
    * for exactly the state a reschedule leaves behind.
    */
   it("leaves out an occurrence somebody has already closed", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     mod.placeTimetableSlots(fixture.db, TODAY, "2026-12-31");
     fixture.db
       .prepare(
@@ -630,7 +739,7 @@ describe("the board the form is drawn from", () => {
       .run();
 
     const dicing = mod
-      .readTimetableBoard(operator)
+      .readTimetableBoard(admin)
       .runs.find((run) => run.timetable.key === "chip_dicing");
     expect(dicing?.placed.map((occurrence) => occurrence.placedForDate)).toEqual([
       "2026-11-20",
@@ -640,11 +749,11 @@ describe("the board the form is drawn from", () => {
 
   /** A day that has happened cannot be stranded by anything. */
   it("leaves out an occurrence whose day has gone", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     mod.placeTimetableSlots(fixture.db, "2026-10-01", "2026-12-31");
 
     const dicing = mod
-      .readTimetableBoard(operator)
+      .readTimetableBoard(admin)
       .runs.find((run) => run.timetable.key === "chip_dicing");
     expect(
       dicing?.placed.every((occurrence) => occurrence.placedForDate >= TODAY),
@@ -654,14 +763,48 @@ describe("the board the form is drawn from", () => {
 
   /** A slot a person opened carries no timetable, so it belongs to no run and is in nobody's count. */
   it("leaves out a slot a person opened by hand", () => {
-    const operator = insertPerson("manager_one", true);
+    const admin = insertAdmin("admin_one");
     fixture.db
       .prepare(
         `INSERT INTO slots (opened_by, step_type, on_date) VALUES (?, 'dicing', '2026-12-04')`,
       )
-      .run(operator.userId);
+      .run(admin.userId);
 
-    const board = mod.readTimetableBoard(operator);
+    const board = mod.readTimetableBoard(admin);
     expect(board.runs.every((run) => run.placed.length === 0)).toBe(true);
+  });
+
+  /**
+   * What a stopped run's card lists, which is a different cut from `placed`: the
+   * day the slot is on now, because somebody has to go to it, and not the day
+   * the run named it by.
+   */
+  it("lists a stopped run's open slots by the day each one is on, with its reservations", () => {
+    const admin = insertAdmin("admin_one");
+    const designer = insertPerson("designer_one", false);
+    mod.placeTimetableSlots(fixture.db, "2026-11-20", "2026-12-18");
+    bookInto(designer, "chip_dicing", "2026-12-04");
+    bookInto(designer, "chip_dicing", "2026-12-04");
+    const idOf = (date: string) =>
+      (
+        fixture.db
+          .prepare("SELECT id FROM slots WHERE placed_by_timetable = 'chip_dicing' AND placed_for_date = ?")
+          .get(date) as { id: number }
+      ).id;
+    // One was closed, and one was named for a day now past and moved ahead.
+    fixture.db.prepare("UPDATE slots SET closed_at = '2026-11-20 03:00:00' WHERE id = ?").run(idOf("2026-12-18"));
+    fixture.db
+      .prepare("UPDATE slots SET placed_for_date = '2026-11-06', on_date = '2026-12-07' WHERE id = ?")
+      .run(idOf("2026-11-20"));
+    const run = () =>
+      mod.readTimetableBoard(admin).runs.find((entry) => entry.timetable.key === "chip_dicing");
+
+    expect(run()?.stopped).toBeNull();
+
+    mod.setTimetablePlacement(admin, { timetable: "chip_dicing", placing: false });
+    expect(run()?.stopped?.open).toEqual([
+      { slotId: idOf("2026-12-04"), onDate: "2026-12-04", bookings: 2 },
+      { slotId: idOf("2026-11-06"), onDate: "2026-12-07", bookings: 0 },
+    ]);
   });
 });

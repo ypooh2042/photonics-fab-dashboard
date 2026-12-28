@@ -116,7 +116,7 @@ export function recordNoticeAudit(
 }
 
 /**
- * Unit 150: a 공정 관리자 changing when one of the lab's standing runs goes out.
+ * Unit 150: the site admin changing when one of the lab's standing runs goes out.
  *
  * ITS OWN FUNCTION FOR recordNoticeAudit'S REASON, which is the same reason
  * again. Every shape in AccountAuditEvent is a thing done to a person, and
@@ -166,6 +166,33 @@ export function recordTimetableAudit(
     actorString(actor),
     JSON.stringify({ timetable: event.timetable, schedule: event.before }),
     JSON.stringify({ timetable: event.timetable, schedule: event.after }),
+  );
+}
+
+/**
+ * The site admin stopping or starting one standing run's placement. The row above
+ * in every respect but its action, so a trail filtered on reschedules does not
+ * fill with switches. The payload is the state and not the schedule, which a stop
+ * leaves alone.
+ */
+export interface TimetablePlacementAuditEvent {
+  readonly timetable: string;
+  readonly before: boolean;
+  readonly after: boolean;
+}
+
+export function recordTimetablePlacementAudit(
+  db: Database.Database,
+  actor: AuditActor,
+  event: TimetablePlacementAuditEvent,
+): void {
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, 'slot_timetable.placement_set', 'slot_timetable_schedules', NULL, ?, ?)`,
+  ).run(
+    actorString(actor),
+    JSON.stringify({ timetable: event.timetable, placing: event.before }),
+    JSON.stringify({ timetable: event.timetable, placing: event.after }),
   );
 }
 

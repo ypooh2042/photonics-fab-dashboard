@@ -28,8 +28,9 @@ import TimetableCard from "./TimetableCard";
  * by one or two people, a few times a year, and the month is read by every
  * designer every week.
  *
- * NOT FOUND AND NOT A REFUSAL FOR A DESIGNER. The grant is what the save needs,
- * and a page that drew the boxes and then refused the press would be offering a
+ * NOT FOUND AND NOT A REFUSAL FOR ANYBODY BUT THE SITE ADMIN. 그 정기 run 일정
+ * 고치기는 사이트 관리자 전용 권한으로 넣어주고. The office is what every press here
+ * needs, whether or not its holder also has the grant, and a page that drew the boxes and then refused the press would be offering a
  * control the route will not accept, which this surface's own rule forbids. A
  * read-only view of the cadences was the alternative and earns nothing: a
  * designer's question is which Friday to book into, and the month answers it
@@ -37,7 +38,7 @@ import TimetableCard from "./TimetableCard";
  */
 export default async function BetaSlotTimetablesPage() {
   const me = await requireActive("/slots/timetables");
-  if (!me.isSlotOperator) notFound();
+  if (me.office !== "admin") notFound();
 
   const board = readTimetableBoard(me);
   const lang = await getServerLang();
@@ -69,7 +70,7 @@ export default async function BetaSlotTimetablesPage() {
           the next run was a shell command nobody had been told to type.
           PlaceNowButton.tsx says why a pressed button is not the page read
           scripts/place-slots.ts argues against. Every reader of this page holds
-          the grant already, because the page answers notFound without it. */}
+          the office already, because the page answers notFound without it. */}
       <div className="timetable-placement">
         <PlaceNowButton />
         <p className="meta">{t("betaTimetablePlaceHint")}</p>
@@ -80,6 +81,7 @@ export default async function BetaSlotTimetablesPage() {
           key={run.timetable.key}
           timetable={run.timetable}
           placed={run.placed}
+          stopped={run.stopped}
           today={board.today}
         />
       ))}
