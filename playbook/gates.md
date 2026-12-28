@@ -11,6 +11,7 @@
 | 같은 오류인데 죽는 페이지가 늘 같다 | 그 페이지가 미리 그리는 중에 요청 전용 API를 부른다 | 자기 diff를 본다 |
 | `next build`가 최신 Next를 내려받고 static export에서 죽는다 | `npx next build`를 썼다 | 게이트에 적힌 경로로 부른다 |
 | `.next/types/validator.ts`의 `TS2307` 하나 | 낡은 생성물 | 무시한다 |
+| 새 워크트리에서 tsc만 `link-preview.png`의 `TS2307` 하나로 빨갛다 | 그림의 타입을 알려 주는 `next-env.d.ts`는 git 밖이고 첫 빌드가 만든다 | `scripts/gates.sh build`를 한 번 돌린 뒤 tsc를 다시 돌린다 |
 | 어제까지 초록이던 테스트가 아무도 안 건드렸는데 빨갛다 | 테스트에 적힌 미래 날짜가 지났다 | 아래 "날짜 폭탄" |
 | `control-fab start --build`가 `serve/node_modules/.bin/next: No such file`로 죽는다 | 워크트리 루트에 캐시만 든 `node_modules`가 있다 | 그 폴더 안을 보고 `.vite`뿐이면 지운 뒤 `scripts/setup-worktree.sh` |
 | prettier 뒤에 diff가 수백 줄이다 | 여러 파일에 prettier를 돌렸다 | 되돌리고 손으로 고친다 |
