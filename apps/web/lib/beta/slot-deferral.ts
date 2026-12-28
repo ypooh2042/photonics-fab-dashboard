@@ -1,6 +1,7 @@
 import { seatFit, withSeat, type SeatAsk, type SeatCensus } from "./loading-seats";
 import type { BookingId } from "./bookings";
-import type { SlotId } from "./slots";
+import { namesItsRun } from "./slot-timetables";
+import type { Slot, SlotId } from "./slots";
 
 /**
  * WHERE EVERY COMMITMENT IN A BROKEN RUN GOES, DECIDED WITHOUT A DATABASE.
@@ -20,16 +21,80 @@ import type { SlotId } from "./slots";
  * one is written down where it is made.
  */
 
+/** What this file reads off a slot. */
+export type DeferralSlot = Pick<Slot, "id" | "stepType" | "placedBy" | "placedForDate" | "schedule">;
+
+const sameRun = (a: DeferralSlot, b: DeferralSlot): boolean =>
+  a.placedBy !== null && a.placedBy === b.placedBy;
+
+/** A placed slot is ordered by which occurrence it is, and a hand-opened one has only its day. */
+const turnKey = (slot: DeferralSlot): string => slot.placedForDate ?? slot.schedule.onDate;
+
+/**
+ * Whether `to` is somewhere work in `from` may go, by the day and the machine.
+ *
+ * TWO OCCURRENCES OF ONE RUN COMPARE BY `placed_for_date`, the identity 0025
+ * argues for, which does not move when an operator shifts a slot's own day. A
+ * hand-opened slot has no such identity, so with one on either side the days
+ * themselves compare. The same day is not later.
+ *
+ * TWO DIFFERENT RUNS OF ONE STEP TYPE ARE TWO MACHINES, LP and PE oxide, so a
+ * placed oxide slot never offers the other furnace's. A hand-opened oxide slot
+ * records no furnace, so it is offered and the operator decides.
+ */
+function isLater(from: DeferralSlot, to: DeferralSlot): boolean {
+  if (sameRun(from, to)) return turnKey(to) > turnKey(from);
+  const otherMachine =
+    namesItsRun(from.stepType) && from.placedBy !== null && to.placedBy !== null;
+  return !otherMachine && to.schedule.onDate > from.schedule.onDate;
+}
+
+/**
+ * The slots this one's work may be moved into, soonest first and then the order
+ * they were opened in. The caller hands it the open slots of one step type from
+ * today on.
+ */
+export function laterSlots<T extends DeferralSlot>(from: DeferralSlot, open: readonly T[]): readonly T[] {
+  return open
+    .filter((to) => isLater(from, to))
+    .sort((a, b) => (turnKey(a) === turnKey(b) ? a.id - b.id : turnKey(a) < turnKey(b) ? -1 : 1));
+}
+
+/**
+ * The slots filled in turn when the operator picks none, or null where they have
+ * to pick.
+ *
+ * ONLY WHERE THE MACHINE IS CERTAIN. The lab has one column and one saw, so every
+ * later slot of those is that machine. An oxide slot is certain only within its
+ * own run, so where that run has nothing ahead, or the work sits in a
+ * hand-opened slot, choosing for the operator could put an LP request on a PE
+ * day without anybody saying so.
+ */
+export function inTurnOf<T extends DeferralSlot>(
+  from: DeferralSlot,
+  later: readonly T[],
+): { readonly over: "machine" | "run"; readonly slots: readonly T[] } | null {
+  if (!namesItsRun(from.stepType)) return { over: "machine", slots: later };
+  const slots = later.filter((to) => sameRun(from, to));
+  return slots.length === 0 ? null : { over: "run", slots };
+}
+
 /** One booking as the plan needs it. */
 export interface DeferrableBooking {
   readonly bookingId: BookingId;
   /** What it took from the run it is leaving. Null for a date slot's booking, which took nothing. */
   readonly reservedMinutes: number | null;
+  /**
+   * What it would take in the slots that run at another current or under other
+   * layout rules, null where that slot cannot price it. A slot not in here takes
+   * `reservedMinutes`.
+   */
+  readonly repriced?: ReadonlyMap<SlotId, number | null>;
   /** Null for a standalone step, which asks for no kind of exposure and so wants no particular seat. */
   readonly seat: SeatAsk | null;
 }
 
-/** One later occurrence of the same standing run, with what it still has to give. */
+/** One later slot, with what it still has to give. */
 export interface DeferralTarget {
   readonly slotId: SlotId;
   /** Minutes left, or null for a run that rations none. */
@@ -41,11 +106,13 @@ export interface DeferralTarget {
 export interface DeferralMove {
   readonly bookingId: BookingId;
   readonly toSlotId: SlotId;
+  /** What it holds there, which is what it was measured against. */
+  readonly reservedMinutes: number | null;
 }
 
 export interface DeferralPlan {
   readonly moves: readonly DeferralMove[];
-  /** The bookings no remaining occurrence has room for. A plan holding any of these is not applied. */
+  /** The bookings no target has room for. A plan holding any of these is not applied. */
   readonly stranded: readonly BookingId[];
 }
 
@@ -54,6 +121,12 @@ interface Room {
   readonly slotId: SlotId;
   readonly minutesLeft: number | null;
   readonly seats: SeatCensus | null;
+}
+
+/** What this booking takes from this slot, or `unpriceable`, which is not the null of a slot that rations nothing. */
+function minutesIn(slotId: SlotId, booking: DeferrableBooking): number | null | "unpriceable" {
+  const repriced = booking.repriced?.get(slotId);
+  return repriced === undefined ? booking.reservedMinutes : (repriced ?? "unpriceable");
 }
 
 /**
@@ -67,13 +140,13 @@ interface Room {
  *
  * A booking with no `seat` takes none, and a booking with no
  * `reservedMinutes` took no minutes from the run it is leaving, so neither is
- * measured against a ceiling it was never under.
+ * measured against a ceiling it was never under. One nobody can price for this
+ * slot does not go in, because there is no figure to set aside for it.
  */
 function fits(room: Room, booking: DeferrableBooking): boolean {
-  const withinMinutes =
-    room.minutesLeft === null ||
-    booking.reservedMinutes === null ||
-    booking.reservedMinutes <= room.minutesLeft;
+  const minutes = minutesIn(room.slotId, booking);
+  if (minutes === "unpriceable") return false;
+  const withinMinutes = room.minutesLeft === null || minutes === null || minutes <= room.minutesLeft;
   const hasSeat =
     room.seats === null ||
     booking.seat === null ||
@@ -88,13 +161,11 @@ function fits(room: Room, booking: DeferrableBooking): boolean {
  * own about what a loading is and the refusal and the plan cannot come to
  * disagree about it.
  */
-function seated(room: Room, booking: DeferrableBooking): Room {
+function seated(room: Room, booking: DeferrableBooking, minutes: number | null): Room {
   return {
     slotId: room.slotId,
     minutesLeft:
-      room.minutesLeft === null || booking.reservedMinutes === null
-        ? room.minutesLeft
-        : room.minutesLeft - booking.reservedMinutes,
+      room.minutesLeft === null || minutes === null ? room.minutesLeft : room.minutesLeft - minutes,
     seats:
       room.seats === null || booking.seat === null
         ? room.seats
@@ -134,7 +205,7 @@ function seated(room: Room, booking: DeferrableBooking): Room {
  * It is left this way because the order is the owner's rule rather than this
  * module's choice -- `의뢰받은 시간순에 따라` -- and a pass that repacked to fit
  * more would be deciding that fairness is a tie-break. What this module owes
- * instead is not to overclaim, so `deferral_next_run_full` says the runs cannot
+ * instead is not to overclaim, so `deferral_next_run_full` says the slots cannot
  * hold it *in the order asked* rather than that there is no room.
  *
  * AN OXIDE OR DICING RUN TAKES EVERYTHING IN ONE GO as a consequence rather than
@@ -160,12 +231,13 @@ export function planDeferral(
 
   for (const booking of bookings) {
     const index = room.findIndex((occurrence) => fits(occurrence, booking));
-    if (index === -1) {
+    const minutes = index === -1 ? "unpriceable" : minutesIn(room[index].slotId, booking);
+    if (minutes === "unpriceable") {
       stranded.push(booking.bookingId);
       continue;
     }
-    moves.push({ bookingId: booking.bookingId, toSlotId: room[index].slotId });
-    room[index] = seated(room[index], booking);
+    moves.push({ bookingId: booking.bookingId, toSlotId: room[index].slotId, reservedMinutes: minutes });
+    room[index] = seated(room[index], booking, minutes);
   }
 
   return { moves, stranded };

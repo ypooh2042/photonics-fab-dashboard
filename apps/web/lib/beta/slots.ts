@@ -7,6 +7,7 @@ import { AccountError } from "./errors";
 import { userIdSchema, type UserId } from "./ids";
 import { labDateSchema, labToday } from "./lab-time";
 import type { PersonNames } from "./person-name";
+import { laterSlots } from "./slot-deferral";
 import { REQUIREMENT_SET_NAMES, type RequirementSetName } from "./slot-requirements";
 import { isHalfHourMultiple, type SlotSchedule } from "./slot-schedule";
 import {
@@ -123,17 +124,17 @@ export interface Slot {
   readonly canEdit: boolean;
   readonly canClose: boolean;
   /**
-   * Whether this reader may move this slot's commitments to the next occurrence
-   * of its own standing run.
+   * Whether this reader may move this slot's commitments to a later slot.
    *
-   * A PLACED SLOT ONLY, because `다음번 런` is a fact a timetable has and a
-   * hand-opened slot does not: there is no later occurrence of a window one
-   * person opened once, so the gesture has nowhere to move the work to.
+   * A PLACED SLOT IS ANY GRANT HOLDER'S AND A HAND-OPENED ONE IS ITS OWN
+   * PEOPLE'S. A placed slot is nobody's promise, so every grant holder speaks for
+   * it. A hand-opened one is the opener's, and the 담당자 is whoever has to run
+   * it, so those two may move its work and another grant holder may not.
    *
    * THE GRANT, AND NOT THE ADMIN'S WIDER CLOSE REACH. Closing exists for the
    * admin because a suspended operator's windows need withdrawing, and a
-   * deferral is not that: it commits other designers' work to a run of the lab's
-   * that nobody has yet stood at, which is the thing the grant gates.
+   * deferral is not that: it commits other designers' work to a day that nobody
+   * has yet stood at, which is the thing the grant gates.
    *
    * OPEN OR CLOSED, DELIBERATELY, which is the one way this differs from canEdit
    * and canClose above. `장비에 문제가 생겼을 경우` the operator closes the broken
@@ -348,7 +349,8 @@ function slotFrom(row: SlotRow, caller: ActiveCaller): Slot {
     canClose:
       (mine || caller.office === "admin" || (placed && caller.isSlotOperator)) &&
       row.closed_at === null,
-    canDefer: placed && caller.isSlotOperator,
+    canDefer:
+      caller.isSlotOperator && (placed || mine || row.in_charge_user_id === caller.userId),
     stepType,
     schedule: scheduleFrom(row, stepType),
     beamCurrentNa: row.beam_current_na === null ? null : beamCurrentSchema.parse(row.beam_current_na),
@@ -443,7 +445,7 @@ export function asSlotRunner(
  * ordering cards by a figure nobody could read, and two 180-minute windows on one
  * Monday looked arbitrary either way. The id is at least the order the lab opened
  * them in, it is stable across reads, and it is the same tiebreak
- * `laterOccurrencesOf` and slot-naming.ts's own ladder already fall back to.
+ * `laterSlots` and slot-naming.ts's own ladder already fall back to.
  */
 function soonestFirst(left: Slot, right: Slot): number {
   const a = left.schedule.onDate;
@@ -472,7 +474,7 @@ function soonestFirst(left: Slot, right: Slot): number {
  *
  * ONE FRAGMENT BECAUSE TWO READERS ASK IT, which is SELECT_SLOTS' own argument.
  * listOpenSlots below asks it of every slot a designer may pick, and
- * laterOccurrencesOf asks it of a run the lab is about to move work into, and
+ * laterSlotsOf asks it of a slot the lab is about to move work into, and
  * those two have to agree: a second copy of this clause is a place for one of
  * them to start offering a day the other has stopped drawing. It carries one
  * bound parameter now rather than two, so every caller binds the lab's today as
@@ -955,107 +957,62 @@ function readSlotToEdit(db: Database.Database, operator: OperatorCaller, id: Slo
 }
 
 /**
- * Every later occurrence of this slot's own standing run that is still open,
- * soonest first.
+ * The slots this slot's work may be moved into, in the order it fills them.
  *
- * KEYED ON placed_for_date, which is the identity 0025 argues for and which does
- * not move when an operator shifts a slot's own day. Ordering on `on_date`
- * instead would read a moved occurrence as being wherever it was moved to, so a
- * run shifted a day earlier would stop being the next one along.
+ * `예약을 담당자가 직접 연 슬롯으로 미루는건... 당연히 되어야지.` Placed or opened by
+ * hand alike. Which of them are later, and later than what, is `laterSlots`' to
+ * say; this reads the ones the lab still offers.
  *
- * OPEN ONLY. Moving work into a run the lab has withdrawn would be a promise
+ * OPEN ONLY. Moving work into a slot the lab has withdrawn would be a promise
  * nobody is keeping, and the operator who closed it is usually the same person
  * deferring into the one after.
  *
- * AND STILL A RUN, WHICH IS A DIFFERENT QUESTION FROM THE ORDERING ABOVE. The
- * `placed_for_date` clause answers which occurrence is next along; STILL_A_RUN
- * answers whether that occurrence is a run at all. Open does not imply ahead:
- * nothing closes a slot when its day passes, so a Tuesday a month gone and a
- * Tuesday a fortnight gone are both open and the second is later than the first.
- * Without this cut a deferral would put a designer's booking on a day that has
- * already happened, which listOpenSlots has stopped offering and their own
- * booked panel still draws. An additional cut and not a replacement: the
- * identity ordering is what makes the next run next.
+ * AND STILL A RUN, WHICH OPEN DOES NOT IMPLY. Nothing closes a slot when its day
+ * passes, so without this cut a deferral would put a designer's booking on a day
+ * that has already happened, which listOpenSlots has stopped offering and their
+ * own booked panel still draws. It is that listing's own cut, so today's slot is
+ * a target however late in the day the deferral happens.
  *
- * It is the surface's own cut rather than a third version of it, so today's run
- * is still a target however late in the day the deferral happens. Somebody is
- * standing at that machine today, and an operator moving a fortnight-old run's
- * work is sending it exactly there. This used to be argued as "a window that
- * began an hour ago is still a target", measuring the occurrence against its own
- * end instant, and that was the reasoning the production defect came out of: a
- * day the lab was running read as finished because a number nobody chose had
- * gone past. The day is the cut now, on both sides.
- *
- * THE SAME TIMETABLE, so the step type and therefore whether the day rations
- * cannot differ from the source's. That is what lets the trigger on bookings
- * stay silent on the way through: a booking that holds minutes moves into
- * another rationed day, and one that holds none moves into another unrationed
- * one.
- *
- * Empty for a slot no timetable placed, because `다음번 런` is a fact a
- * timetable has: there is no later occurrence of a day one person opened once.
- * The caller refuses that slot outright; this answers honestly rather than
- * relying on it.
+ * THE SAME STEP TYPE, so whether the day rations cannot differ from the source's
+ * and the trigger on bookings stays silent on the way through.
  */
-export function laterOccurrencesOf(
+export function laterSlotsOf(
   db: Database.Database,
   caller: ActiveCaller,
   slot: Slot,
 ): readonly Slot[] {
-  if (slot.placedBy === null || slot.placedForDate === null) return [];
   const rows = db
     .prepare(
       `${SELECT_SLOTS}
-        WHERE s.placed_by_timetable = ?
-          AND s.placed_for_date > ?
+        WHERE s.step_type = ?
           AND s.closed_at IS NULL
-          AND ${STILL_A_RUN}
-        ORDER BY s.placed_for_date, s.id`,
+          AND ${STILL_A_RUN}`,
     )
-    .all(slot.placedBy, slot.placedForDate, labToday()) as SlotRow[];
-  return rows.map((row) => slotFrom(row, caller));
+    .all(slot.stepType, labToday()) as SlotRow[];
+  return laterSlots(
+    slot,
+    rows.map((row) => slotFrom(row, caller)),
+  );
 }
 
 /**
- * The slot whose commitments this operator may move, which is any the lab's
- * timetable placed.
+ * The slot whose commitments this operator may move.
  *
  * OPEN OR CLOSED, which is the one way this differs from readSlotToEdit and is
  * the common case rather than a corner: `장비에 문제가 생겼을 경우` the operator
  * closes the broken window and then moves the work out of it, in that order.
  *
- * Any placed slot and not only their own, for readSlotToEdit's reason: a placed
- * slot is nobody's promise, so there is no opener to ask and every grant holder
- * speaks for the lab's own standing run.
+ * `canDefer` IS THE RULE AND THIS ASKS IT, so the button and the command cannot
+ * come apart.
  *
- * THE TWO REFUSALS DIFFER BECAUSE ONLY ONE OF THEM COULD TELL A CALLER
- * SOMETHING. Their own hand-opened slot answers invalid_input: there is nothing
- * to leak in telling somebody about their own slot, and the code is the
- * informative answer, meaning this slot has no standing run to move work into.
- * The control is not offered on one, so reaching this with one is a caller that
- * is not the form, which is this file's stated convention for exactly that: the
- * code is the answer and the sentence the page shows names no field.
- *
- * Anybody else's hand-opened slot and an id with no row answer not_found
- * identically, which is readSlotToEdit's rule above and is what the caller
- * clause is here for. Read without one, those two came apart, so a grant holder
- * posting arbitrary ids could tell a slot somebody else had opened from one that
- * does not exist; a closed hand-opened slot is otherwise private to its opener,
- * which listClosedSlotsFor is what enforces.
- *
- * The OR cannot widen a placed slot by accident, for readSlotToEdit's reason:
- * 0025 pairs the two columns, so a slot with an opener carries no timetable and
- * one with a timetable carries no opener.
+ * SOMEBODY ELSE'S SLOT AND NO SLOT ANSWER ALIKE, which is readSlotToEdit's rule.
+ * Told apart, a grant holder posting arbitrary ids could learn that a slot exists
+ * which is private to its opener once closed; listClosedSlotsFor enforces that.
  */
 export function readSlotToDefer(db: Database.Database, operator: OperatorCaller, id: SlotId): Slot {
-  const row = db
-    .prepare(
-      `${SELECT_SLOTS} WHERE s.id = ? AND (s.placed_by_timetable IS NOT NULL OR s.opened_by = ?)`,
-    )
-    .get(id, operator.userId) as SlotRow | undefined;
-  if (!row) throw new AccountError("not_found");
-  const slot = slotFrom(row, operator);
-  if (slot.placedBy === null) throw new AccountError("invalid_input", { slotId: id });
+  const row = db.prepare(`${SELECT_SLOTS} WHERE s.id = ?`).get(id) as SlotRow | undefined;
+  const slot = row === undefined ? null : slotFrom(row, operator);
+  if (slot === null || !slot.canDefer) throw new AccountError("not_found");
   return slot;
 }
 

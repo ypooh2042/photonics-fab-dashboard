@@ -5,7 +5,12 @@ import BookingWarningBox from "../../../BookingWarningBox";
 import HeldDeferral from "./HeldDeferral";
 import { getServerLang } from "@/lib/i18n-server";
 import { countPhrase, translate, type DictKey, type Lang } from "@/lib/i18n";
-import { bookingIdSchema, heldFlowFor, type HeldFlow } from "@/lib/beta/bookings";
+import {
+  bookingIdSchema,
+  deferDestinationsOf,
+  heldFlowFor,
+  type HeldFlow,
+} from "@/lib/beta/bookings";
 import { FACT_SEPARATOR, factRun, withUnit } from "@/lib/beta/fact-run";
 import { listedIdOf } from "@/lib/beta/choice";
 import { EXPOSURE_KIND_RULES, exposureKindOf } from "@/lib/beta/exposure-alignment";
@@ -20,7 +25,7 @@ import { stepLocks } from "@/lib/beta/step-locks";
 import { frameClass } from "@/lib/beta/page-frame";
 import { displayNameFor } from "@/lib/beta/person-name";
 import { RECORD, RECORD_LIST, RECORD_NAME } from "@/lib/beta/record-shape";
-import { requireActive } from "@/lib/beta/session";
+import { asOperatorCaller, requireActive } from "@/lib/beta/session";
 import { slotHeadingKey } from "@/lib/beta/slot-naming";
 import {
   STEP_REGISTRY,
@@ -200,8 +205,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
               said and which cannot name a placed slot: both oxide timetables
               place a `cvd` slot, so an operator reading a Friday was told `CVD`
               here and `LP Oxide` on the slots page about the same row. Two
-              independent readers of wave 14 found it. The sharper half is the
-              deferral below, which only a placed slot offers at all. */}
+              independent readers of wave 14 found it. */}
           <dt>{t("betaHeldSlot")}</dt>
           <dd>
             {t(slotHeadingKey(held.slot))}
@@ -256,8 +260,8 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
             The same warning hue and the same box as the designer reads, for the
             same reason: nothing here has been refused. What the operator does
             about it is theirs, and this box offers nothing to do about it: the
-            one control on this page moves the whole run and is no answer to a
-            pattern that overruns a write field. */}
+            one control on this page moves this commitment to another day and
+            is no answer to a pattern that overruns a write field. */}
         {held.warnings.map((warning) => (
           <BookingWarningBox key={warning.kind} warning={warning} t={t}>
             {warning.kind === "requirements_unmet" && held.reservedMinutes !== null
@@ -302,10 +306,9 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
           to it.
 
           `canDefer` STRAIGHT OFF THE SLOT, so this surface decides nothing. The
-          rule is placed-and-grant-holding, lib/beta/slots.ts owns it, and the
-          route enforces it again. This page's own gate is a different and wider
-          question, the 담당자 or the opener, which reads neither the grant nor
-          whether a timetable placed the slot. */}
+          rule is lib/beta/slots.ts's and the route enforces it again. This
+          page's own gate is a different question, the 담당자 or the opener,
+          which does not read the grant. */}
       {held.slot.canDefer ? (
         <section data-held-section className={`product-tile-light ${frameClass("tool")}`}>
           <h2 className="tagline">{t("betaHeldDeferHeading")}</h2>
@@ -318,6 +321,7 @@ export default async function BetaHeldFlowPage({ params }: { params: Promise<{ i
             slotId={held.slot.id}
             bookingId={parsed.data}
             subject={`${t(slotHeadingKey(held.slot))} · ${held.slot.schedule.onDate}`}
+            destinations={deferDestinationsOf(asOperatorCaller(me), held.slot.id)}
           />
         </section>
       ) : null}

@@ -424,7 +424,11 @@ export default function BookingPanel({
             any of the three the hues name. `.notice-done` next to it in
             design-system.css is for the other case, an answer to a press. */}
         {booking.slotClosed ? <p className="notice">{t("betaBookClosedButHeld")}</p> : null}
-        {booking.deferredFrom === null ? null : <p className="notice">{t("betaBookDeferredNote")}</p>}
+        {booking.deferredFrom === null ? null : (
+          <p className="notice">
+            {t(booking.reservedMinutes === null ? "betaBookDeferredNoteDay" : "betaBookDeferredNote")}
+          </p>
+        )}
         {/* WHAT THE RESERVATION NO LONGER COVERS, WHERE THE DESIGNER WHO MOVED
             IT WILL SEE IT. This panel used to say `예약하면 이 스텝의 값은
             고정됩니다`, which was a true description of a form nobody could

@@ -81,6 +81,11 @@ export interface PickRow {
   readonly census: Pick<SeatCensus, "loadings"> | null;
 }
 
+/** A row of the slots a deferral may move work into. */
+export interface DeferralPickRow extends PickRow {
+  readonly openedByHand: boolean;
+}
+
 /**
  * Who to ask about this window, or that nobody is named.
  *
@@ -306,4 +311,26 @@ export function chosenSlotLabel<T extends PickRow>(
   return (namesItsRun(slot.slotStepType) ? facts : [unbroken(t(slot.stepTypeKey)), ...facts]).join(
     FACT_SEPARATOR,
   );
+}
+
+/**
+ * The slots a deferral offers, named the way the booking picker names them.
+ *
+ * AND WHICH OF THEM A PERSON OPENED, WHICH A DESIGNER'S PICKER NEVER SAYS. The
+ * operator moving work has to know: a hand-opened oxide slot records no furnace,
+ * so it reads `CVD` where a placed one reads its run, and it may run at another
+ * current than the run it stands among. Last, because it is about the row and not
+ * what separates it from its neighbours.
+ */
+export function nameDeferralSlots(
+  slots: readonly DeferralPickRow[],
+  t: (key: DictKey) => string,
+  lang: Lang,
+): readonly { readonly id: number; readonly name: string }[] {
+  return nameSlotsOfPick(slots, t, lang).map(({ slot, name }) => ({
+    id: slot.id,
+    name: slot.openedByHand
+      ? `${name}${FACT_SEPARATOR}${unbroken(t("betaSlotsDeferOpenedByHand"))}`
+      : name,
+  }));
 }

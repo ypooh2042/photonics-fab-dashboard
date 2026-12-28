@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ExposureKind } from "./exposure-alignment";
 import { seatCensus } from "./loading-seats";
 import {
+  inTurnOf,
+  laterSlots,
   planDeferral,
   type DeferrableBooking,
+  type DeferralSlot,
   type DeferralTarget,
 } from "./slot-deferral";
 
@@ -222,5 +225,62 @@ describe("what the plan does to what it was given", () => {
     planDeferral(bookings, targets);
 
     expect(JSON.stringify({ bookings, targets })).toBe(before);
+  });
+});
+
+describe("a booking whose minutes differ by the slot", () => {
+  it("is measured against each slot by that slot's own figure, and the move carries it", () => {
+    nextId = 0;
+    const slow = { ...booking({ minutes: 10 }), repriced: new Map([[7 as never, 40], [8 as never, 25]]) };
+    const plan = planDeferral([slow, booking({ minutes: 10 })], [target(7, { minutes: 30 }), target(8, { minutes: 30 })]);
+    expect(plan.moves).toEqual([
+      { bookingId: 1, toSlotId: 8, reservedMinutes: 25 },
+      { bookingId: 2, toSlotId: 7, reservedMinutes: 10 },
+    ]);
+  });
+
+  it("does not go into a slot nobody can price it for, even one that rations no minutes", () => {
+    nextId = 0;
+    const unpriced = { ...booking(), repriced: new Map([[7 as never, null]]) };
+    expect(landings([unpriced], [target(7), target(8)])).toEqual({ moves: [[1, 8]], stranded: [] });
+  });
+});
+
+/** Which slots lie behind one, and in what order. The dates are compared to each other and never to a clock. */
+describe("the slots behind this one", () => {
+  type Run = "ebeam_window" | "cvd_oxide_lp" | "cvd_oxide_pe" | null;
+  const slot = (id: number, onDate: string, placedBy: Run, placedForDate = onDate): DeferralSlot =>
+    ({
+      id,
+      stepType: placedBy === "ebeam_window" ? "ebeam_litho" : "cvd",
+      placedBy,
+      placedForDate: placedBy === null ? null : placedForDate,
+      schedule: { onDate },
+    }) as unknown as DeferralSlot;
+  const ids = (from: DeferralSlot, open: readonly DeferralSlot[]) => laterSlots(from, open).map((one) => one.id);
+
+  it("keeps two occurrences of one run in their own order when a day was moved", () => {
+    const from = slot(1, "2030-01-08", "ebeam_window");
+    const movedEarlier = slot(2, "2030-01-07", "ebeam_window", "2030-01-22");
+    expect(ids(from, [movedEarlier])).toEqual([2]);
+    expect(ids(movedEarlier, [from])).toEqual([]);
+  });
+
+  it("orders by the occurrence for a placed slot, the day for a hand-opened one, then the id", () => {
+    const from = slot(1, "2030-01-01", "cvd_oxide_lp");
+    const placed = slot(5, "2030-01-20", "cvd_oxide_lp", "2030-01-10");
+    const byHand = [slot(9, "2030-01-15", null), slot(4, "2030-01-10", null), slot(3, "2030-01-10", null)];
+    expect(ids(from, [...byHand, placed])).toEqual([3, 4, 5, 9]);
+  });
+
+  it("names the turn only where the machine is certain", () => {
+    const lp = slot(1, "2030-01-01", "cvd_oxide_lp");
+    const byHand = slot(2, "2030-01-05", null);
+    const nextLp = slot(3, "2030-01-15", "cvd_oxide_lp");
+    expect(inTurnOf(lp, [byHand, nextLp])).toEqual({ over: "run", slots: [nextLp] });
+    expect(inTurnOf(lp, [byHand])).toBeNull();
+    expect(inTurnOf(byHand, [nextLp])).toBeNull();
+    const ebeam = slot(6, "2030-01-01", "ebeam_window");
+    expect(inTurnOf(ebeam, [slot(7, "2030-01-09", "ebeam_window")])?.over).toBe("machine");
   });
 });

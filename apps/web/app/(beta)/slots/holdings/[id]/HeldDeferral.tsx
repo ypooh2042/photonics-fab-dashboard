@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { DeferDestinations } from "@/lib/beta/bookings";
 import SlotDeferButton from "../../SlotDeferButton";
 
 /**
@@ -26,12 +27,14 @@ export default function HeldDeferral({
   slotId,
   bookingId,
   subject,
+  destinations,
 }: {
   readonly slotId: number;
   /** The commitment this page is about, which is the one the press moves. */
   readonly bookingId: number;
   /** The run this moves, which is the same pair of values the 공정 슬롯 row above states. */
   readonly subject: string;
+  readonly destinations: DeferDestinations;
 }) {
   const [armed, setArmed] = useState(false);
   return (
@@ -39,6 +42,7 @@ export default function HeldDeferral({
       slotId={slotId}
       subject={subject}
       scope={{ kind: "one", bookingId }}
+      destinations={destinations}
       armed={armed}
       onArm={() => setArmed(true)}
       onDisarm={() => setArmed(false)}

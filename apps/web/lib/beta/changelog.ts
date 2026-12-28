@@ -48,6 +48,12 @@ export const RELEASES: readonly Release[] = [
         en: "Standing runs: placement can be stopped and resumed for each run. Stopping also closes that run's coming slots nobody has reserved and keeps the reserved ones; the closed dates do not come back on a resume. A stopped run's process manager opens its slots by hand, and the process slots page tells them which runs those are.",
       },
       {
+        kind: "added",
+        date: "2026-12-28",
+        ko: "다음 런으로 미루기: 담당자가 직접 연 슬롯으로도 미룰 수 있고, 직접 연 슬롯의 의뢰도 미룰 수 있습니다. 옮길 슬롯을 고르거나 뒤 슬롯에 차례로 넣으며, 빔 전류나 레이아웃 규약이 다른 슬롯으로 옮기면 예상 노광 시간을 그 슬롯에 맞춰 다시 계산합니다.",
+        en: "Postpone to the next run: commitments can now move into a slot a process manager opened by hand, and out of one. Choose the slot to move to or fill the later slots in turn; a slot with another beam current or other layout rules gets its estimated exposure time calculated again.",
+      },
+      {
         kind: "changed",
         date: "2026-12-28",
         ko: "정기 run 일정: 일정 고치기와 지금 배치하기는 이제 사이트 관리자만 할 수 있습니다. 공정 담당자가 슬롯을 직접 열고 닫는 일은 그대로입니다.",

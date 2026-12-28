@@ -4,25 +4,33 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
-import type { DeferChoice } from "@/lib/beta/bookings";
+import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
-import { pickedInOrder, toggledAll, toggledPick } from "@/lib/beta/defer-pick";
+import {
+  firstTarget,
+  pickedInOrder,
+  standingTarget,
+  toggledAll,
+  toggledPick,
+  type DeferTarget,
+} from "@/lib/beta/defer-pick";
 import { FACT_SEPARATOR, NBSP } from "@/lib/beta/fact-run";
 import DeferPickDialog from "./DeferPickDialog";
+import DeferTargetField from "./DeferTargetField";
 
 /**
  * WHAT THE PRESS MOVES, which the page decides.
  *
  * The slot's page offers every flow the slot holds and the operator ticks the
  * ones to move, `미룰 공정 플로우를 선택하게`. A holding's page is about one
- * commitment, so it moves that one and asks nothing more than the warning.
+ * commitment, so it moves that one. Both ask which slot it goes to.
  */
 export type DeferScope =
   | { readonly kind: "choose"; readonly choices: readonly DeferChoice[] }
   | { readonly kind: "one"; readonly bookingId: number };
 
 /**
- * MOVES WHAT THIS RUN IS HOLDING, OR THE PART OF IT CHOSEN, INTO THE RUNS AHEAD.
+ * MOVES WHAT THIS SLOT IS HOLDING, OR THE PART OF IT CHOSEN, TO A LATER SLOT.
  *
  * `장비에 문제가 생겼을 경우, 슬롯에 의뢰한 공정들을 다음으로 미뤄야 하는 경우가
  * 발생할 수 있음.`
@@ -36,7 +44,7 @@ export type DeferScope =
  *
  * ARMED, IN SlotControls' SHAPE, because it is the same weight of question: it
  * changes other people's bookings and nothing is deleted. The move is reversible
- * by deferring the next run too, so there is no name to type back, exactly as
+ * by deferring the slot it landed in, so there is no name to type back, exactly as
  * closing has none.
  *
  * A WORDED BUTTON AND NOT A GLYPH. The can and the pen are the owner's own
@@ -48,6 +56,7 @@ export default function SlotDeferButton({
   slotId,
   subject,
   scope,
+  destinations,
   armed,
   onArm,
   onDisarm,
@@ -56,6 +65,8 @@ export default function SlotDeferButton({
   /** The card's own heading and when it runs, so this control's name is the name of the run it moves. */
   subject: string;
   scope: DeferScope;
+  /** The slots this one's work may go to, and whether they can be filled in turn. */
+  destinations: DeferDestinations;
   /**
    * Whether this question is the one the card has open, which the card decides
    * and this component no longer holds.
@@ -89,6 +100,8 @@ export default function SlotDeferButton({
   /** What the move did, kept so the outcome can be read after the refresh. */
   const [moved, setMoved] = useState<{ movedCount: number; targetCount: number } | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const [chosenTarget, setChosenTarget] = useState<DeferTarget>(() => firstTarget(destinations));
+  const target = destinations.slots.length === 0 ? null : standingTarget(destinations, chosenTarget);
   // Kept mounted across every phase below, which is what makes this focus call
   // land. SlotControls says why it has to: a reader who arms the question and
   // then cancels loses focus to the document and starts tabbing from the top of
@@ -107,13 +120,13 @@ export default function SlotDeferButton({
   async function defer() {
     const bookingIds =
       scope.kind === "one" ? [scope.bookingId] : pickedInOrder(scope.choices, picked);
-    if (!armed || bookingIds.length === 0) return;
+    if (!armed || target === null || bookingIds.length === 0) return;
     setMoving(true);
     setFailure(null);
 
     const result = await postBeta<{ deferral: { movedCount: number; targetCount: number } | null }>(
       "/api/beta/bookings",
-      { type: "defer", slotId, bookingIds },
+      { type: "defer", slotId, bookingIds, ...(target === "in-turn" ? {} : { toSlotId: target }) },
     );
 
     setMoving(false);
@@ -184,6 +197,7 @@ export default function SlotDeferButton({
             setFailure(null);
             setMoved(null);
             setPicked(new Set());
+            setChosenTarget(firstTarget(destinations));
             onArm();
           }}
         >
@@ -199,7 +213,7 @@ export default function SlotDeferButton({
            work had moved again.
 
            AND THE TWO FIGURES, WHICH D112 IS THE MEASUREMENT OF. The sentence
-           alone read the same whether three commissions went to one run or to
+           alone read the same whether three commissions went to one slot or to
            three, so an operator could not tell a tidy move from a scattered one
            from the only thing the page said to them. The counts were already on
            the wire and already in this component's state. They are a facts line
@@ -226,7 +240,7 @@ export default function SlotDeferButton({
                   `NBSP` binds each name to its own figure and leaves the name's
                   own space breakable, which is u189's reading and which
                   `factRun` here would undo: `unbroken` rewrites every space it
-                  is given, and the English run reads `Runs they went to 3`.
+                  is given, and the English run reads `Slots they went to 3`.
                   Only the separator was hand-spelled, and only it moves. */}
               {`${t("betaSlotsDeferredCommissions")}${NBSP}${moved.movedCount}`}
               {FACT_SEPARATOR}
@@ -242,10 +256,13 @@ export default function SlotDeferButton({
           subject={subject}
           choices={scope.choices}
           picked={picked}
+          destinations={destinations}
+          target={target}
           busy={busy}
           failure={failure}
           onToggle={(bookingId) => setPicked(toggledPick(picked, bookingId))}
           onToggleAll={() => setPicked(toggledAll(scope.choices, picked))}
+          onTarget={setChosenTarget}
           onConfirm={() => void defer()}
           // The element has already closed and handed focus back to the arm,
           // so this only lets go of the question.
@@ -256,12 +273,18 @@ export default function SlotDeferButton({
         />
       ) : !armed ? null : (
         <>
-          <p className="notice notice-warn">{t("betaSlotsDeferWarning")}</p>
+          <DeferTargetField
+            destinations={destinations}
+            target={target}
+            busy={busy}
+            onTarget={setChosenTarget}
+          />
           <div className="record-actions record-confirm">
             <button
               type="button"
               className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
               disabled={busy}
+              aria-disabled={target === null || undefined}
               aria-label={`${subject} · ${t(busy ? "betaSlotsDeferring" : "betaSlotsDeferConfirm")}`}
               onClick={() => void defer()}
             >

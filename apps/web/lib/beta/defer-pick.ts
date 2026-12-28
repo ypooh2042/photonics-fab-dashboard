@@ -32,3 +32,27 @@ export function toggledAll(rows: readonly Row[], picked: ReadonlySet<number>): R
 export function pickedInOrder(rows: readonly Row[], picked: ReadonlySet<number>): number[] {
   return rows.filter((row) => picked.has(row.bookingId)).map((row) => row.bookingId);
 }
+
+/** Where 옮기기 sends the ticked rows: one slot's id, the slots ahead in turn, or not chosen yet. */
+export type DeferTarget = number | "in-turn" | null;
+
+/** What the select offers, structurally, so this file reads no view type. */
+interface Offered {
+  readonly inTurn: "machine" | "run" | null;
+  readonly slots: readonly { readonly id: number }[];
+}
+
+export function firstTarget(offered: Offered): DeferTarget {
+  return offered.inTurn === null ? null : "in-turn";
+}
+
+/**
+ * The choice as it stands against what is offered now.
+ *
+ * A PICKED SLOT THAT IS NO LONGER OFFERED GOES BACK TO NOT CHOSEN and never to
+ * 차례로 넣기, which would send the work somewhere the operator did not say.
+ */
+export function standingTarget(offered: Offered, chosen: DeferTarget): DeferTarget {
+  if (chosen === "in-turn") return firstTarget(offered);
+  return offered.slots.some((slot) => slot.id === chosen) ? chosen : null;
+}

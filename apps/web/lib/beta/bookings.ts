@@ -23,6 +23,7 @@ import { seatCensus, seatFit, type SeatCensus } from "./loading-seats";
 import {
   SELECT_PLACEABLE,
   commissionIdSchema,
+  exposurePlansOf,
   flowStepIdSchema,
   placeableStepFrom,
   readChipFlowAsRunner,
@@ -50,14 +51,14 @@ import {
 } from "./slot-fit";
 import { requirementSet, type SlotRequirementSet } from "./slot-requirements";
 import { slotHeadingKey } from "./slot-naming";
-import type { PickRow } from "./slot-pick-naming";
+import type { DeferralPickRow, PickRow } from "./slot-pick-naming";
 import { SLOT_STEP_FLOW_TYPE } from "./slot-coverage";
 import type { RationedDay } from "./slot-schedule";
 import { slotIntake } from "./slot-step-types";
-import { planDeferral, type DeferrableBooking } from "./slot-deferral";
+import { inTurnOf, planDeferral, type DeferrableBooking } from "./slot-deferral";
 import {
   asSlotRunner,
-  laterOccurrencesOf,
+  laterSlotsOf,
   listOpenSlots,
   readBookableSlot,
   readSlotToDefer,
@@ -1526,12 +1527,12 @@ export interface DeferChoice {
 }
 
 /**
- * WHAT A 공정 운영 권한 HOLDER MAY CHOOSE TO MOVE OUT OF A PLACED SLOT, in the
- * order the lab was asked.
+ * WHAT A 공정 운영 권한 HOLDER MAY CHOOSE TO MOVE OUT OF A SLOT, in the order the
+ * lab was asked.
  *
  * NOT `slotContentsFor`'s READABLE TIER, BECAUSE THE TWO ARE DIFFERENT PEOPLE.
- * That tier is `asSlotRunner`, the 담당자 or the opener, and `canDefer` is the
- * grant on a placed slot. A placed e-beam window names no 담당자 at all, so the
+ * That tier is `asSlotRunner`, the 담당자 or the opener, and `canDefer` admits any
+ * grant holder to a placed slot. A placed e-beam window names no 담당자 at all, so the
  * operator who is offered the button would be handed the listed tier, which
  * has no ids to choose with. Widening that tier would hand every grant holder
  * the flows; this hands them the handle and the two fields #81 already
@@ -1551,19 +1552,82 @@ export function deferChoicesOf(operator: OperatorCaller, slotId: SlotId): readon
   }));
 }
 
+/** Where a slot's work may be moved, which is what the deferral's one select offers. */
+export interface DeferDestinations {
+  /**
+   * What filling them in turn runs over: every later slot of the machine, or this
+   * run's own later slots. Null where the operator has to pick one, and where
+   * `slots` is empty there is nothing to pick either.
+   */
+  readonly inTurn: "machine" | "run" | null;
+  readonly slots: readonly DeferralPickRow[];
+}
+
+/** `readSlotToDefer` is the gate and `laterSlotsOf` the list, which are the command's own two. */
+export function deferDestinationsOf(operator: OperatorCaller, slotId: SlotId): DeferDestinations {
+  const db = getDb();
+  const slot = readSlotToDefer(db, operator, slotId);
+  const later = laterSlotsOf(db, operator, slot);
+  return {
+    inTurn: inTurnOf(slot, later)?.over ?? null,
+    slots: later.map((to) => ({ ...pickRowOf(to), openedByHand: to.placedBy === null })),
+  };
+}
+
+/**
+ * What this booking would hold in each of these slots, null where one cannot
+ * price it.
+ *
+ * `의뢰별로 미룰 때 어느 슬롯으로 미룰지, 그 슬롯의 전류를 기준으로 시간을 계산해서
+ * 생각해야함.` `priceExposure` is the figure a designer is quoted when they book
+ * that slot themselves.
+ *
+ * OFF THE BOOKING AND NOT THROUGH `readSubject`, whose gate is the chip's owner.
+ * The person deferring is an operator, and `readSlotToDefer` has admitted them.
+ */
+function repricedIn(
+  db: Database.Database,
+  bookingId: BookingId,
+  slots: readonly Slot[],
+): ReadonlyMap<SlotId, number | null> {
+  const row = db
+    .prepare(
+      `${SELECT_PLACEABLE}
+         JOIN bookings b ON b.flow_step_id = s.id OR b.commission_id = s.commission_id
+        WHERE b.id = ? AND s.step_type = ?`,
+    )
+    .get(bookingId, COMMISSION_EXPOSURE);
+  const plan = row === undefined ? null : exposurePlansOf([placeableStepFrom(row)])[0];
+  return new Map(
+    slots.map((slot) => {
+      if (plan === null) return [slot.id, null] as const;
+      const price = priceExposure({
+        slot,
+        layers: plan.step.layoutId === null ? null : plan.step.layoutLayers,
+        set: slot.requirementSet === null ? null : requirementSet(slot.requirementSet),
+        step: { stepType: COMMISSION_EXPOSURE, plannedParams: plan.plannedParams },
+      });
+      return [slot.id, price.kind === "priced" ? price.reservation.reservedMinutes : null] as const;
+    }),
+  );
+}
+
 export interface DeferralResult {
   readonly movedCount: number;
-  /** How many later occurrences the work landed in. One for an oxide run, more when an e-beam window spilled. */
+  /** How many slots the work landed in. One for an oxide run, more when an e-beam window spilled. */
   readonly targetCount: number;
 }
 
 /**
- * MOVES THE CHOSEN COMMITMENTS OF THIS SLOT INTO THE RUNS AHEAD OF IT.
+ * MOVES THE CHOSEN COMMITMENTS OF THIS SLOT INTO THE SLOTS AHEAD OF IT.
  *
  * `장비에 문제가 생겼을 경우, 슬롯에 의뢰한 공정들을 다음으로 미뤄야 하는 경우가
  * 발생할 수 있음.` and then `다음 런으로 미루기를 할 때 미룰 공정 플로우를
  * 선택하게 해주라.` The operator names the bookings; the ones they did not name
  * are not read into the plan and not written.
+ *
+ * `toSlotId` IS THE ONE SLOT THE OPERATOR PICKED, and without it the slots ahead
+ * are filled in turn. A page drawn before the field existed sends none.
  *
  * THE ORDER IS THE SLOT'S AND NOT THE PRESS'S. `commitmentsIn`'s ORDER BY is
  * `의뢰받은 시간순에 따라` and stays the one statement of it, so the chosen set
@@ -1580,16 +1644,13 @@ export function deferSlotBookings(
   operator: OperatorCaller,
   slotId: SlotId,
   chosen: readonly BookingId[],
+  toSlotId?: SlotId,
 ): DeferralResult {
   const db = getDb();
   const wanted = new Set<number>(chosen);
   const apply = db.transaction((): DeferralResult => {
     const slot = readSlotToDefer(db, operator, slotId);
-    // booking-guards.ts answers with plain ids, because it may not import this
-    // module's BookingId. Branding them is this file's half of that split.
-    const held: readonly DeferrableBooking[] = commitmentsIn(db, slot.id)
-      .filter((commitment) => wanted.has(commitment.bookingId))
-      .map((commitment) => ({ ...commitment, bookingId: commitment.bookingId as BookingId }));
+    const held = commitmentsIn(db, slot.id).filter((one) => wanted.has(one.bookingId));
 
     // THE IDEMPOTENCE GUARANTEE, AND THIS IS THE WHOLE OF IT. The operation's end
     // state is "none of the chosen bookings is in this slot", so an id that has
@@ -1603,22 +1664,38 @@ export function deferSlotBookings(
     //
     // Returning here rather than after looking for a target is what makes that
     // true. An empty slot at the far edge of the placer's horizon has no later
-    // occurrence, and refusing it deferral_no_next_run would make pressing twice
+    // slot, and refusing it deferral_no_next_run would make pressing twice
     // fail on a slot where there was never anything to move.
     if (held.length === 0) return { movedCount: 0, targetCount: 0 };
 
-    const occurrences = laterOccurrencesOf(db, operator, slot);
-    if (occurrences.length === 0) throw new AccountError("deferral_no_next_run", { slotId });
+    const targets = deferralTargets(slot, laterSlotsOf(db, operator, slot), toSlotId);
+
+    // THE FIGURE FOLLOWS THE SLOT ONLY WHERE THE SLOT IS DIFFERENT. At the same
+    // current under the same layout rules the stored minutes were measured
+    // against exactly this, and they stand even if the designer has edited the
+    // step since: `holdWarnings` tells both people about that and the facility
+    // alone moves a reservation. Another current makes the old figure a claim
+    // about a machine state nobody will set, and the window would quietly
+    // over-commit.
+    const differing = targets.filter(
+      (to) => to.beamCurrentNa !== slot.beamCurrentNa || to.requirementSet !== slot.requirementSet,
+    );
+    // booking-guards.ts answers with plain ids, because it may not import this
+    // module's BookingId. Branding them is this file's half of that split.
+    const asked = held.map((commitment): DeferrableBooking => {
+      const bookingId = commitment.bookingId as BookingId;
+      return differing.length === 0
+        ? { ...commitment, bookingId }
+        : { ...commitment, bookingId, repriced: repricedIn(db, bookingId, differing) };
+    });
 
     const plan = planDeferral(
-      held,
-      occurrences.map((occurrence) => ({
-        slotId: occurrence.id,
+      asked,
+      targets.map((to) => ({
+        slotId: to.id,
         minutesLeft:
-          occurrence.schedule.kind === "rationed"
-            ? remainingMinutes(db, occurrence.id, occurrence.schedule)
-            : null,
-        seats: seatCensusOf(db, occurrence),
+          to.schedule.kind === "rationed" ? remainingMinutes(db, to.id, to.schedule) : null,
+        seats: seatCensusOf(db, to),
       })),
     );
 
@@ -1628,46 +1705,27 @@ export function deferSlotBookings(
     // way to tell which designers were told their day had changed and which
     // were not.
     if (plan.stranded.length > 0) {
-      throw new AccountError("deferral_next_run_full", {
-        slotId,
-        stranded: plan.stranded.length,
-      });
+      throw new AccountError(
+        toSlotId === undefined ? "deferral_next_run_full" : "deferral_target_full",
+        { slotId, stranded: plan.stranded.length },
+      );
     }
 
-    // The reserved minutes and the commission are untouched: it is the same
-    // request on a later day, and the target is an occurrence of the same
-    // timetable, so the figure was measured against a day of the same 가용시간
-    // at the same current.
+    // THE LAYOUT RULES ARE NOT RE-RUN AS A GATE. The lab moved its own work and
+    // the request did not change, and a broken rule has never refused a booking.
+    // `heldWarnings` judges a booking by the slot it is in on every read, so the
+    // person who has to run the new slot sees what its rules say.
     //
-    // THE GATE IS NOT RE-RUN ON THE MOVED BOOKINGS, which is the one decision
-    // here that gives something up. The lab moved its own run and the request did
-    // not change, and re-judging a designer's layout against a slot they never
-    // chose would refuse work the facility has already accepted.
-    //
-    // ONE THING IS GUARANTEED AND THE OTHERS ARE NOT, and this comment claimed
-    // all of them until a second reader checked. 0025's CHECK pins a placed
-    // slot's step type to its timetable, so the step type and therefore the
-    // schedule shape genuinely cannot differ from the source's: measured, an
-    // UPDATE repointing a placed slot's step type is refused by the constraint.
-    // The beam current and the requirement set are not pinned to anything. A
-    // 공정 관리자 may edit either on any placed slot, assertSlotEditKeepsBookings
-    // guards neither, and priceStep read the SOURCE window's current when it
-    // froze these minutes. So a booking can land in an occurrence running a
-    // different current with minutes priced for the old one, and the window
-    // quietly over-commits. That is pre-existing in kind, because editing a
-    // current under a live booking already does it; what is new here is that a
-    // deferral reaches a window the designer never saw.
-
-    //
-    // The trigger bookings_hold_matches_slot_update fires on this UPDATE. Same
-    // timetable means same schedule kind, so the pairing it checks cannot break
+    // The trigger bookings_hold_matches_slot_update fires on this UPDATE. One
+    // step type means one schedule kind, so the pairing it checks cannot break
     // on the way through, and it stays the backstop rather than the rule.
     const move = db.prepare(
       `UPDATE bookings
-          SET slot_id = ?, deferred_from_slot_id = ?, deferred_at = datetime('now')
+          SET slot_id = ?, reserved_minutes = ?,
+              deferred_from_slot_id = ?, deferred_at = datetime('now')
         WHERE id = ?`,
     );
-    for (const { bookingId, toSlotId } of plan.moves) move.run(toSlotId, slotId, bookingId);
+    for (const made of plan.moves) move.run(made.toSlotId, made.reservedMinutes, slotId, made.bookingId);
 
     return {
       movedCount: plan.moves.length,
@@ -1676,6 +1734,25 @@ export function deferSlotBookings(
   });
 
   return apply.immediate();
+}
+
+/**
+ * The slots one press fills, or the reason there are none.
+ *
+ * NOWHERE TO GO AND HAVING TO CHOOSE ARE TWO REFUSALS, because the operator does
+ * a different thing about each: opens a later slot, or picks one that is there. A
+ * picked slot that has since closed, or whose day has passed, is a third.
+ */
+function deferralTargets(slot: Slot, later: readonly Slot[], picked: SlotId | undefined): readonly Slot[] {
+  if (picked !== undefined) {
+    const target = later.find((to) => to.id === picked);
+    if (target === undefined) throw new AccountError("deferral_target_gone", { toSlotId: picked });
+    return [target];
+  }
+  if (later.length === 0) throw new AccountError("deferral_no_next_run", { slotId: slot.id });
+  const inTurn = inTurnOf(slot, later);
+  if (inTurn === null) throw new AccountError("deferral_choose_slot", { slotId: slot.id });
+  return inTurn.slots;
 }
 
 /** Far above what any run holds, so it bounds a request and never a real choice. */
@@ -1716,6 +1793,7 @@ export const bookingCommandSchema = z.discriminatedUnion("type", [
       .min(1)
       .max(DEFER_CHOICE_MAX)
       .transform((ids) => [...new Set(ids)]),
+    toSlotId: slotIdSchema.optional(),
   }),
 ]);
 
@@ -1761,7 +1839,12 @@ export function runBookingCommand(
       return {
         booking: null,
         preflight: null,
-        deferral: deferSlotBookings(asOperatorCaller(caller), command.slotId, command.bookingIds),
+        deferral: deferSlotBookings(
+          asOperatorCaller(caller),
+          command.slotId,
+          command.bookingIds,
+          command.toSlotId,
+        ),
       };
   }
 }

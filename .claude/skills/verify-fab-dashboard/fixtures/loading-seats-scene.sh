@@ -17,9 +17,8 @@
 # without it, the same body prices at 37.48 mm2 and 363 minutes instead of
 # 1.480 mm2 and 17, and every seat case comes back `over_capacity` instead.
 #
-# THE DEFERRAL HALF NEEDS PLACED SLOTS, because `다음번 런` is a fact only a
-# timetable has. A hand-opened window is one person's single session and has no
-# next occurrence at all, so this runs the placer. `--db` every time, for the
+# THE DEFERRAL HALF WANTS PLACED SLOTS, because filling one run's own later
+# occurrences is half of what it does, so this runs the placer. `--db` every time, for the
 # reason scripts/place-slots.ts gives: its default is the live database.
 #
 # Re-runnable, and it has to be: `control-fab start` rebuilds the verification

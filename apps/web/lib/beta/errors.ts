@@ -76,16 +76,18 @@ export type AccountErrorCode =
   // Unit 85, moving a broken run's commitments to the next one. Appended as one
   // block so a parallel unit's codes merge beside these rather than through them.
   //
-  // Two codes and not one, because the person reading each has a different thing
-  // to do. deferral_no_next_run means there is no later occurrence of this run
-  // at all: the placer lays twelve weeks ahead and somebody may defer from the
-  // far edge of that, or the site admin has stopped the run. Either way the
-  // person reading it cannot place one, so the remedy is asking that admin.
-  // deferral_next_run_full means the occurrences exist and have no room for
-  // every commitment, and the remedy is a higher loading count on one of them or
-  // another window.
+  // One code each, because the person reading each has a different thing to do.
+  // deferral_no_next_run means nothing of this process is open on a later day, and
+  // the remedy is opening one. deferral_choose_slot means there are later slots
+  // and which machine they run is not certain, so the operator picks.
+  // deferral_next_run_full and deferral_target_full mean the slots ahead, or the
+  // one picked, cannot hold every commitment. deferral_target_gone means the one
+  // picked closed or its day passed while the question was open.
   | "deferral_no_next_run"
   | "deferral_next_run_full"
+  | "deferral_choose_slot"
+  | "deferral_target_gone"
+  | "deferral_target_full"
   // Unit 96, changing the layout a chip is drawn from. Appended as one block so
   // a parallel unit's codes merge beside these rather than through them.
   //
@@ -221,6 +223,9 @@ export const STATUS_FOR: Readonly<Record<AccountErrorCode, number>> = {
   equipment_owner_taken: 409,
   deferral_no_next_run: 409,
   deferral_next_run_full: 409,
+  deferral_choose_slot: 409,
+  deferral_target_gone: 409,
+  deferral_target_full: 409,
   chip_layout_booked: 409,
   flow_not_finished: 409,
   conversion_refused: 400,
@@ -287,6 +292,9 @@ export const ACCOUNT_ERROR_KEYS: Readonly<Record<AccountErrorCode, DictKey>> = {
   equipment_owner_taken: "betaErrEquipmentOwnerTaken",
   deferral_no_next_run: "betaErrDeferralNoNextRun",
   deferral_next_run_full: "betaErrDeferralNextRunFull",
+  deferral_choose_slot: "betaErrDeferralChooseSlot",
+  deferral_target_gone: "betaErrDeferralTargetGone",
+  deferral_target_full: "betaErrDeferralTargetFull",
   chip_layout_booked: "betaErrChipLayoutBooked",
   flow_not_finished: "betaErrFlowNotFinished",
   conversion_refused: "betaErrConversionRefused",

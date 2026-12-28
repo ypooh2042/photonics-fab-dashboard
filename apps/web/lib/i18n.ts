@@ -2395,8 +2395,8 @@ export const dictionary = {
   // 가능하게 해야함.` It says who can do what about it, because the two remedies
   // belong to two different people and neither of them is this page.
   betaBookWarnHoldOutgrown: {
-    ko: "예약한 뒤에 조건이 바뀌어서, 예약 당시 계산한 노광 시간이 지금 조건에는 모자랍니다. 예약 시간은 그대로이고, 옮기는 것은 공정 관리자만 할 수 있습니다.",
-    en: "The values changed after this was booked, so the exposure priced at the time no longer covers it. The reservation stands as it is, and only the facility can move it.",
+    ko: "예약한 뒤에 조건이 바뀌어서, 바뀌기 전에 계산한 노광 시간이 지금 조건에는 모자랍니다. 예약 시간은 그대로이고, 옮기는 것은 공정 관리자만 할 수 있습니다.",
+    en: "The values changed after this was booked, so the exposure priced before the change no longer covers it. The reservation stands as it is, and only the facility can move it.",
   },
   // The same fact with no estimate to compare, which is an exposure that has
   // stopped saying what it writes. It names both boxes, because the two ways in
@@ -2466,8 +2466,8 @@ export const dictionary = {
   // does not: the window is held, the minutes were priced once, and a changed
   // recipe is re-priced for the reader rather than for the reservation.
   betaBookEditableHold: {
-    ko: "값은 계속 고칠 수 있습니다. 위의 예상 노광 시간은 예약 당시 조건으로 계산한 값이라, 조건을 바꾸면 다시 계산해 아래에 알려줍니다.",
-    en: "The values stay yours to change. The estimated exposure above was priced from the values at the moment you booked, so a change is re-priced and reported below.",
+    ko: "값은 계속 고칠 수 있습니다. 위의 예상 노광 시간은 예약하거나 옮길 때의 조건으로 계산한 값이라, 조건을 바꾸면 다시 계산해 아래에 알려줍니다.",
+    en: "The values stay yours to change. The estimated exposure above was priced from the values when it was booked or moved, so a change is re-priced and reported below.",
   },
   /**
    * The same promise on a slot that priced nothing, which is every 날짜 슬롯.
@@ -3288,39 +3288,57 @@ export const dictionary = {
   betaSlotsDefer: { ko: "다음 런으로 미루기", en: "Postpone to the next run" },
   // IT SAYS WHAT THE GESTURE DOES TO OTHER PEOPLE'S WORK rather than asking for
   // a name typed back. Nothing is deleted and the move is reversible by
-  // deferring the next run too, so this is the close question's weight and not
-  // the chip's: a box saying what will happen, and no confirmation phrase.
+  // deferring the slot it landed in, so this is the close question's weight and
+  // not the chip's: a box saying what will happen, and no confirmation phrase.
   //
-  // It names the order and the spill, because those are the two things an
+  // ONE SENTENCE PER CHOICE IN THE SELECT ABOVE IT, because each does something
+  // different: filling every later slot in turn, going to this run's own next
+  // slot, going to the one picked, and nothing yet.
+  //
+  // The first names the order and the spill, because those are the two things an
   // operator cannot see from the card: which designer goes first and what
-  // happens when the next run fills.
+  // happens when the next slot fills. The order it says is the order the lab is
+  // worked through, which is what `의뢰받은 시간순에 따라` asks for; it is
+  // deliberately not a promise that an earlier asker ends up on an earlier day,
+  // which first fit does not give.
   //
   // `자리나 시간이` RATHER THAN `자리가`. A window rations both and either one
-  // can be what spills a commitment onto a later run, so naming only the seats
-  // would make a minutes spill look like something the sentence did not cover.
-  //
-  // `뒤 런에 차례로` rather than `다음 런으로`, because the run a given
-  // commitment lands in is not always the next one. The order it says is the
-  // order the lab is worked through, which is what `의뢰받은 시간순에 따라` asks
-  // for; it is deliberately not a promise that an earlier asker ends up on an
-  // earlier day, which first fit does not give and which this sentence used to
-  // imply.
+  // can be what spills a commitment onto a later slot.
   betaSlotsDeferWarning: {
-    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 런에 차례로 넣습니다. 자리나 시간이 모자라면 그 다음 런으로 넘어갑니다.",
-    en: "This moves the chosen commitments into the runs ahead, taking them in the order they were requested. When a run has no room left, the rest go to the one after it.",
+    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 슬롯에 차례로 넣습니다. 자리나 시간이 모자라면 그 다음 슬롯으로 넘어갑니다.",
+    en: "This moves the chosen commitments into the slots ahead, taking them in the order they were requested. When a slot has no room left, the rest go to the one after it.",
   },
+  // An oxide day rations nothing, so everything goes to the first one.
+  betaSlotsDeferWarningRun: {
+    ko: "고른 의뢰를 모두 같은 정기 run의 바로 다음 슬롯으로 옮깁니다.",
+    en: "This moves all the chosen commitments to the next slot of the same standing run.",
+  },
+  betaSlotsDeferWarningOne: {
+    ko: "고른 의뢰를 모두 이 슬롯으로 옮깁니다. 하나라도 들어가지 못하면 아무것도 옮기지 않습니다.",
+    en: "This moves all the chosen commitments to this slot. If any of them does not fit, none of them moves.",
+  },
+  betaSlotsDeferWarningChoose: {
+    ko: "뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣지 않습니다. 옮길 슬롯을 고르세요.",
+    en: "It is not certain which machine the later slots run on, so they are not filled in turn. Choose the slot to move to.",
+  },
+  betaSlotsDeferReprices: {
+    ko: "빔 전류나 레이아웃 규약이 다른 슬롯에서는 예상 노광 시간을 그 슬롯에 맞춰 다시 계산합니다.",
+    en: "In a slot with another beam current or other layout rules, the estimated exposure time is calculated again for that slot.",
+  },
+  betaSlotsDeferTarget: { ko: "옮길 슬롯", en: "Slot to move to" },
+  betaSlotsDeferTargetChoose: { ko: "슬롯을 고르세요", en: "Choose a slot" },
+  betaSlotsDeferInTurn: { ko: "차례로 넣기", en: "Fill the slots in turn" },
+  betaSlotsDeferOpenedByHand: { ko: "직접 연 슬롯", en: "Opened by hand" },
   betaSlotsDeferConfirm: { ko: "옮기기", en: "Move" },
   // The ellipsis every other in-flight label on this surface carries, from
   // `저장 중...` down.
   betaSlotsDeferring: { ko: "옮기는 중...", en: "Moving..." },
   betaSlotsDeferCancel: { ko: "미루기 취소", en: "Cancel the move" },
-  // `뒤 런` AND NOT `다음 런`, WHICH IS A SENTENCE THAT WAS FALSE. A deferral
-  // spills, so the run a commitment lands in is often not the next one at all.
-  // Measured through the page: three commitments out of one Tuesday went to the
-  // third, the fourth and the second occurrence ahead of it, and this line told
-  // the operator they had gone to `다음 런`. It is the past tense that cannot be
-  // loose, because a claim about what just happened is checkable.
-  betaSlotsDeferredDone: { ko: "뒤 런으로 옮겼습니다.", en: "Moved to the runs ahead." },
+  // `뒤 슬롯` AND NOT `다음 런`, WHICH IS A SENTENCE THAT WAS FALSE. A deferral
+  // spills, so what a commitment lands in is often not the next run at all, and
+  // it may be a slot no run placed. It is the past tense that cannot be loose,
+  // because a claim about what just happened is checkable.
+  betaSlotsDeferredDone: { ko: "뒤 슬롯으로 옮겼습니다.", en: "Moved to later slots." },
   betaSlotsDeferredNone: { ko: "옮길 의뢰가 없었습니다.", en: "There was nothing to move." },
   // The two figures under that sentence, which D112 is the measurement of: it
   // said the same words for three commissions into one run and for three into
@@ -3329,7 +3347,7 @@ export const dictionary = {
   // holds no interpolation and splicing a figure into a sentence needs a
   // different splice per language.
   betaSlotsDeferredCommissions: { ko: "옮긴 의뢰", en: "Commissions moved" },
-  betaSlotsDeferredRuns: { ko: "받은 런", en: "Runs they went to" },
+  betaSlotsDeferredRuns: { ko: "받은 슬롯", en: "Slots they went to" },
   // `옮기기 전 슬롯` AND NOT `옮겨진 런`, which parsed both ways: a reader took
   // it as the run that was moved rather than the run it came out of, and read
   // the pair backwards. It also says 슬롯 like the row directly above it, where
@@ -3338,31 +3356,28 @@ export const dictionary = {
   // NO CAUSE IN IT, deliberately. The operator pressed 미루기 and nothing
   // recorded why, so a sentence naming the equipment would be the page asserting
   // something nobody stored. What it does say is the part a designer has to be
-  // told: their minutes and their request are unchanged.
+  // told: their request is unchanged, and when the minutes above it are not.
+  //
+  // IT USED TO PROMISE THE MINUTES NEVER MOVE. A slot at another current or
+  // under other layout rules prices them again, so the sentence says when.
   //
   // `예상 노광 시간` RATHER THAN `예약한 시간`, because the row two lines above
-  // it on this same card is labelled that and holds the minutes. Said the other
-  // way it read as "the time you booked is unchanged" directly under a day that
-  // had changed, which is the one thing this sentence exists to correct.
+  // it on this same card is labelled that and holds the minutes. A day that
+  // rations none has no such row, so its sentence does not mention one.
   betaBookDeferredNote: {
-    ko: "공정 관리자가 이 예약을 뒤 런으로 옮겼습니다. 예상 노광 시간과 의뢰 내용은 그대로이고 날짜만 바뀌었습니다.",
-    en: "The process manager moved this booking to a later run. The minutes it reserved and the request itself are unchanged; only the day is.",
+    ko: "공정 관리자가 이 예약을 뒤 슬롯으로 옮겼습니다. 의뢰 내용은 그대로입니다. 예상 노광 시간은 새 슬롯의 빔 전류나 레이아웃 규약이 다르면 그 슬롯에 맞춰 다시 계산되고, 같으면 그대로입니다.",
+    en: "The process manager moved this booking to a later slot. The request itself is unchanged. The estimated exposure time is calculated again if the new slot has another beam current or other layout rules, and is unchanged if not.",
   },
-  // NEITHER SENDS THE OPERATOR TO OPEN A SLOT, which both did at first. A
-  // hand-opened slot is never a deferral target: laterOccurrencesOf reads only
-  // rows a timetable placed, so opening a window by hand cannot make either
-  // press succeed.
-  //
-  // THE FIRST ONE IS NOT THEIRS TO FIX since 2026-12-28, when placing became the
-  // site admin's alone, so it names who can. It asks rather than promises,
-  // because the admin may have stopped the run and there may be no later one
-  // coming at all.
-  //
-  // One noun for an occurrence, which is 런, the owner's own word. These two
-  // carried 회차 beside the 런 and 슬롯 everywhere else on the surface.
+  betaBookDeferredNoteDay: {
+    ko: "공정 관리자가 이 예약을 뒤 슬롯으로 옮겼습니다. 의뢰 내용은 그대로이고 날짜만 바뀌었습니다.",
+    en: "The process manager moved this booking to a later slot. The request itself is unchanged; only the day is.",
+  },
+  // OPENING A SLOT IS THE REMEDY, and until 2026-12-28 it could not be: only a
+  // run's own later slots took deferred work. Any later slot does now, whoever
+  // opened it. The page says this before the press as well as after a refusal.
   betaErrDeferralNoNextRun: {
-    ko: "이 런 뒤에 배치된 런이 없어 미룰 곳이 없습니다. 정기 배치는 사이트 관리자가 하니, 뒤 런을 더 배치할 수 있는지 사이트 관리자에게 문의하세요.",
-    en: "No later run of this timetable has been placed, so there is nowhere to move this to. The site admin places the standing runs; ask them whether a later one can be placed.",
+    ko: "뒤 날짜에 옮길 수 있는 슬롯이 없습니다. 같은 공정의 슬롯을 뒤 날짜에 직접 연 뒤에 다시 미루세요.",
+    en: "There is no slot on a later day to move this to. Open a slot of the same process on a later day, then try again.",
   },
   // `의뢰받은 순서대로 ... 넣을 자리가 없습니다` AND NOT `자리가 없습니다`, which
   // claimed more than is true. The runs are filled in the order the lab was
@@ -3371,9 +3386,24 @@ export const dictionary = {
   // the three plain bodies are asked for first and none when the two aligned
   // ones are. So the refusal names the order it tried, rather than telling an
   // operator there is no room when there may be room in some other arrangement.
+  //
+  // The second sentence is the case no loading count fixes: a slot at another
+  // current needs a dose and a layout to price the work by.
   betaErrDeferralNextRunFull: {
-    ko: "뒤에 있는 런에 이 슬롯의 의뢰를 의뢰받은 순서대로 모두 넣을 자리가 없습니다. 뒤 런의 로딩 횟수를 늘린 뒤에 다시 미루세요.",
-    en: "Taking them in the order they were requested, the runs ahead cannot hold everything this slot is holding. Raise the loading count on one of them, then try again.",
+    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 슬롯에 모두 넣을 수 없습니다. 자리나 시간이 모자라거나, 도즈나 레이아웃이 없어 전류가 다른 슬롯의 시간을 계산할 수 없는 의뢰가 있습니다. 뒤 슬롯을 늘리거나 하나 더 연 뒤에 다시 미루세요.",
+    en: "Taking them in the order they were requested, the slots ahead cannot hold everything chosen. Seats or minutes run out, or one has no dose or layout to calculate its time by at another beam current. Extend a later slot or open another one, then try again.",
+  },
+  betaErrDeferralTargetFull: {
+    ko: "고른 의뢰를 이 슬롯에 모두 넣을 수 없어 아무것도 옮기지 않았습니다. 자리나 시간이 모자라거나, 도즈나 레이아웃이 없어 이 슬롯의 시간을 계산할 수 없는 의뢰가 있습니다. 의뢰를 덜 고르거나 다른 슬롯을 고르세요.",
+    en: "This slot cannot hold everything chosen, so nothing was moved. Seats or minutes run out, or one has no dose or layout to calculate its time by here. Choose fewer commitments or another slot.",
+  },
+  betaErrDeferralChooseSlot: {
+    ko: "뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣을 수 없습니다. 페이지를 새로 열고 옮길 슬롯을 고르세요.",
+    en: "It is not certain which machine the later slots run on, so they cannot be filled in turn. Reopen the page and choose the slot to move to.",
+  },
+  betaErrDeferralTargetGone: {
+    ko: "고른 슬롯이 그 사이 닫혔거나 날짜가 지나 아무것도 옮기지 않았습니다. 페이지를 새로 열고 다른 슬롯을 고르세요.",
+    en: "The slot you chose has closed or its day has passed, so nothing was moved. Reopen the page and choose another slot.",
   },
 
   // Unit 87, editing 의뢰 시 유의사항 on the site. One contiguous block,
@@ -3535,8 +3565,8 @@ export const dictionary = {
   // moved everything the slot held, and an operator who learned that reading
   // must not carry it over.
   betaHeldDeferScope: {
-    ko: "이 의뢰만 뒤 런으로 옮깁니다. 같은 슬롯의 다른 의뢰는 그대로 둡니다.",
-    en: "Only this commitment moves to the runs ahead. The slot's other commitments stay where they are.",
+    ko: "이 의뢰만 뒤 슬롯으로 옮깁니다. 같은 슬롯의 다른 의뢰는 그대로 둡니다.",
+    en: "Only this commitment moves to a later slot. The slot's other commitments stay where they are.",
   },
   betaHeldFlowHeading: { ko: "공정 플로우 전체", en: "The whole process flow" },
   betaHeldCommitted: { ko: "이 슬롯에서 진행", en: "run in this slot" },

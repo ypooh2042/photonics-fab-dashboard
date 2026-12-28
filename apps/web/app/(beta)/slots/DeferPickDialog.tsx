@@ -3,14 +3,15 @@
 import { useEffect, useId, useRef } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
-import type { DeferChoice } from "@/lib/beta/bookings";
+import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import type { PostFailure } from "@/lib/beta/client";
-import { allPicked } from "@/lib/beta/defer-pick";
+import { allPicked, type DeferTarget } from "@/lib/beta/defer-pick";
 import { withUnit } from "@/lib/beta/fact-run";
 import { displayNameFor } from "@/lib/beta/person-name";
+import DeferTargetField from "./DeferTargetField";
 
 /**
- * WHERE AN OPERATOR CHOOSES WHICH OF A SLOT'S FLOWS GO TO THE RUNS AHEAD.
+ * WHERE AN OPERATOR CHOOSES WHICH OF A SLOT'S FLOWS MOVE, AND TO WHICH SLOT.
  *
  * `다음 런으로 미루기를 할 때 미룰 공정 플로우를 선택하게 해주라.`
  *
@@ -19,19 +20,22 @@ import { displayNameFor } from "@/lib/beta/person-name";
  * which beside 미루기 취소 would be two exits that look like different things,
  * the shape D164 removed from the slot card.
  *
- * THE TICKS ARE THE CALLER'S. SlotDeferButton owns the move, its failure and
- * the outcome left on the page after the popup closes, and the ticks are what
- * that move sends, so they live beside it and this draws them.
+ * THE TICKS AND THE TARGET ARE THE CALLER'S. SlotDeferButton owns the move, its
+ * failure and the outcome left on the page after the popup closes, and these are
+ * what that move sends, so they live beside it and this draws them.
  */
 export default function DeferPickDialog({
   open,
   subject,
   choices,
   picked,
+  destinations,
+  target,
   busy,
   failure,
   onToggle,
   onToggleAll,
+  onTarget,
   onConfirm,
   onClose,
 }: {
@@ -41,17 +45,20 @@ export default function DeferPickDialog({
   /** What the slot holds, in the order the lab was asked. */
   readonly choices: readonly DeferChoice[];
   readonly picked: ReadonlySet<number>;
+  readonly destinations: DeferDestinations;
+  readonly target: DeferTarget;
   readonly busy: boolean;
   readonly failure: PostFailure | null;
   readonly onToggle: (bookingId: number) => void;
   readonly onToggleAll: () => void;
+  readonly onTarget: (target: DeferTarget) => void;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
 }) {
   const { t, lang } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const ready = choices.some((choice) => picked.has(choice.bookingId));
+  const ready = target !== null && choices.some((choice) => picked.has(choice.bookingId));
 
   // Every way out goes through the element's own `close`, so Escape and 미루기
   // 취소 are one transition, and the element hands focus back to the arm.
@@ -126,11 +133,16 @@ export default function DeferPickDialog({
                   </li>
                 ))}
               </ul>
-              <p className="notice notice-warn">{t("betaSlotsDeferWarning")}</p>
+              <DeferTargetField
+                destinations={destinations}
+                target={target}
+                busy={busy}
+                onTarget={onTarget}
+              />
               <div className="record-actions record-confirm">
                 {/* `aria-disabled` and never `disabled`, so a reader who reached
-                    this before ticking a row keeps their place when it turns
-                    live. */}
+                    this before ticking a row or picking a slot keeps their
+                    place when it turns live. */}
                 <button
                   type="button"
                   className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}

@@ -6,7 +6,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import { RECORD_CONTROLS } from "@/lib/beta/record-shape";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
-import type { DeferChoice } from "@/lib/beta/bookings";
+import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import type { EquipmentOwner } from "@/lib/beta/equipment-owners";
 import DeleteButton from "../DeleteButton";
 import RenameButton from "../RenameButton";
@@ -59,6 +59,7 @@ export default function SlotControls({
   canClose,
   canDefer,
   deferChoices,
+  deferDestinations,
 }: {
   slotId: number;
   /** The card's own heading and when it runs, because the pen and the can carry no text. */
@@ -68,10 +69,12 @@ export default function SlotControls({
   owners: readonly EquipmentOwner[];
   canEdit: boolean;
   canClose: boolean;
-  /** Whether this reader may move the slot's commitments to the next run, which only a placed slot offers. */
+  /** Whether this reader may move the slot's commitments to a later slot. */
   canDefer: boolean;
   /** What the deferral popup offers, read for a reader with `canDefer` and empty otherwise. */
   deferChoices: readonly DeferChoice[];
+  /** Where they may go, on the same terms. */
+  deferDestinations: DeferDestinations;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
@@ -263,6 +266,7 @@ export default function SlotControls({
           slotId={slotId}
           subject={subject}
           scope={{ kind: "choose", choices: deferChoices }}
+          destinations={deferDestinations}
           armed={asking === "defer"}
           onArm={() => setAsking("defer")}
           // Only clears the card's question while it is still this one. A move

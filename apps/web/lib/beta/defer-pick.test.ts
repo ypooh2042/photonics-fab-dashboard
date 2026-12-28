@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { allPicked, pickedInOrder, toggledAll, toggledPick } from "./defer-pick";
+import {
+  allPicked,
+  firstTarget,
+  pickedInOrder,
+  standingTarget,
+  toggledAll,
+  toggledPick,
+} from "./defer-pick";
 
 /**
  * Which rows of the deferral popup are ticked, and what 옮기기 sends from them.
@@ -34,5 +41,21 @@ describe("ticking the deferral popup's rows", () => {
 
   it("does not count an empty list as all ticked", () => {
     expect(allPicked([], new Set())).toBe(false);
+  });
+});
+
+describe("where the ticked rows go", () => {
+  const inTurn = { inTurn: "machine", slots: [{ id: 5 }, { id: 8 }] } as const;
+  const mustPick = { inTurn: null, slots: [{ id: 5 }] } as const;
+
+  it("starts at the slots in turn, and at nothing where the operator has to pick", () => {
+    expect(firstTarget(inTurn)).toBe("in-turn");
+    expect(firstTarget(mustPick)).toBeNull();
+  });
+
+  it("keeps a picked slot while it is offered, and never turns it into the others", () => {
+    expect(standingTarget(inTurn, 8)).toBe(8);
+    expect(standingTarget(inTurn, 99)).toBeNull();
+    expect(standingTarget(mustPick, "in-turn")).toBeNull();
   });
 });

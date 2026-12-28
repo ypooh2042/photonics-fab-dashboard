@@ -6,7 +6,7 @@ import SlotHoldings from "../SlotHoldings";
 import SlotSeats from "../SlotSeats";
 import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey } from "@/lib/i18n";
-import { deferChoicesOf, slotContentsFor } from "@/lib/beta/bookings";
+import { deferChoicesOf, deferDestinationsOf, slotContentsFor } from "@/lib/beta/bookings";
 import { FACT_SEPARATOR, factRun, withUnit } from "@/lib/beta/fact-run";
 import { frameClass } from "@/lib/beta/page-frame";
 import { asOperatorCaller, requireActive } from "@/lib/beta/session";
@@ -67,6 +67,9 @@ export default async function BetaSlotPage({ params }: { params: Promise<{ id: s
   // Its own read and not the readable tier above, which is the 담당자's and
   // not the grant's; deferChoicesOf says why the two differ.
   const deferChoices = slot.canDefer ? deferChoicesOf(asOperatorCaller(me), slot.id) : [];
+  const deferDestinations = slot.canDefer
+    ? deferDestinationsOf(asOperatorCaller(me), slot.id)
+    : { inTurn: null, slots: [] };
 
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
@@ -141,6 +144,7 @@ export default async function BetaSlotPage({ params }: { params: Promise<{ id: s
             canClose={slot.canClose}
             canDefer={slot.canDefer}
             deferChoices={deferChoices}
+            deferDestinations={deferDestinations}
           />
         ) : null}
       </div>

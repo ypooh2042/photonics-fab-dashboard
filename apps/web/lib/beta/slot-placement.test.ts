@@ -22,7 +22,7 @@ import { createDbAtVersion, createMigratedDb, type MigratedDb } from "./testing/
  *
  * THE CLOCK IS FROZEN TO THAT DAY, and that is not tidiness. Every run below
  * hands the placer `TODAY`, but the listing it then reads does not take a date:
- * `listOpenSlots` and `laterOccurrencesOf` in slots.ts call `labToday()`,
+ * `listOpenSlots` and `laterSlotsOf` in slots.ts call `labToday()`,
  * which defaults to `new Date()`.
  * So the file passed until 2026-11-20 ended and then failed eight ways, because
  * a slot the placer had laid on that date was now past and the listing dropped
@@ -1041,8 +1041,8 @@ describe("the horizon the command uses", () => {
 });
 
 /**
- * WHOSE COMMITMENTS MAY BE MOVED TO THE NEXT RUN, which is a question only a
- * placed slot can answer: `다음번 런` is a fact a timetable has.
+ * WHOSE COMMITMENTS MAY BE MOVED TO A LATER SLOT. A placed slot is any grant
+ * holder's to speak for; a hand-opened one is its opener's and its 담당자's.
  */
 describe("the grant to move a slot's commitments", () => {
   it("is offered on a placed slot to a grant holder and to nobody else", () => {
@@ -1054,8 +1054,9 @@ describe("the grant to move a slot's commitments", () => {
     expect(slotOn(designer, "ebeam_window", "2026-11-24").canDefer).toBe(false);
   });
 
-  it("is offered on every placed run and not on a hand-opened slot", () => {
+  it("is offered on every placed run, and on a hand-opened slot to its opener alone", () => {
     const operator = insertPerson("op_one", true);
+    const other = insertPerson("op_two", true);
     run();
     const byHand = mod.openSlot(operator as never, {
       stepType: "cvd",
@@ -1067,10 +1068,11 @@ describe("the grant to move a slot's commitments", () => {
       inChargeUserId: null,
     });
 
-    for (const slot of mod.listOpenSlots(operator)) {
+    expect(byHand.canDefer).toBe(true);
+    expect(mod.listOpenSlots(operator).every((slot) => slot.canDefer)).toBe(true);
+    for (const slot of mod.listOpenSlots(other)) {
       expect(slot.canDefer).toBe(slot.placedBy !== null);
     }
-    expect(byHand.canDefer).toBe(false);
   });
 
   /**

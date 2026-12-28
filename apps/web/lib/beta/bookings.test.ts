@@ -2695,31 +2695,17 @@ describe("moving a broken run's commitments to the next one", () => {
    * holder posting arbitrary ids must not be able to tell one somebody else
    * opened from an id with no row behind it.
    *
-   * Their own is the informative answer, because there is nothing to leak in
-   * telling somebody about their own slot.
+   * Their own hand-opened slot is theirs to move work out of, which
+   * booking-deferral-anywhere.test.ts holds.
    */
-  it("separates their own hand-opened slot from everybody else's and from no slot at all", () => {
+  it("answers somebody else's hand-opened slot and no slot at all alike", () => {
     const operator = insertPerson("op_one");
-    const mine = insertSlot(operator.userId, { ebeam_loading_count: 1 });
     const theirs = insertSlot(insertPerson("op_two").userId, { ebeam_loading_count: 1 });
 
-    expect(() => mod.deferSlotBookings(asOperator(operator), mine as never, heldIn(mine))).toThrow(/invalid_input/);
     expect(() => mod.deferSlotBookings(asOperator(operator), theirs as never, heldIn(theirs))).toThrow(/not_found/);
     expect(() =>
       mod.deferSlotBookings(asOperator(operator), (theirs + 1000) as never, heldIn((theirs + 1000))),
     ).toThrow(/not_found/);
-  });
-
-  it("refuses a slot no timetable placed, because no control offers the gesture on one", () => {
-    const operator = insertPerson("op_one");
-    const byHand = insertSlot(operator.userId, { ebeam_loading_count: 1 });
-    const asked = commissionBy("designer_one", "aligned");
-    mod.bookSubject(asked.designer, asked.body.subject as never, byHand as never);
-
-    expect(() => mod.deferSlotBookings(asOperator(operator), byHand as never, heldIn(byHand))).toThrow(
-      /invalid_input/,
-    );
-    expect(rows().map((row) => row.slot_id)).toEqual([byHand]);
   });
 
   it("refuses a caller without the grant, and the command is where that is narrowed", () => {
