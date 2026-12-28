@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nameEquipmentOwner } from "./equipment-owners";
 import type { UserId } from "./ids";
@@ -432,6 +433,51 @@ describe("a run the lab has stopped", () => {
     expect(result.halted).toEqual([]);
     expect(placedDates("ebeam_window")).toEqual(usual);
     expect(usual.length).toBeGreaterThan(0);
+  });
+
+  /**
+   * A placement that is waiting for the write lock while the admin moves a stopped
+   * run and starts it again. Every state the lab was ever in is either stopped or
+   * on the new days, so a slot on an old day is one nobody allowed, and it stays.
+   *
+   * The edits go through a second connection at the moment the placer asks for the
+   * lock, which is where another process's commits land when it has had to wait.
+   */
+  it("reads the run, its switch and its 담당자 of one moment when it had to wait for the lock", () => {
+    const admin = insertPerson("admin_one", false);
+    const saw = insertPerson("dicing_owner", false);
+    setPlacing("chip_dicing", false);
+
+    const other = new Database(fixture.dbPath);
+    const begin = fixture.db.transaction.bind(fixture.db);
+    const waiting = vi.spyOn(fixture.db, "transaction").mockImplementation(((body: () => unknown) => ({
+      immediate: () => {
+        other
+          .prepare(
+            `UPDATE slot_timetable_schedules SET anchor_date = '2026-11-19', every_weeks = 1
+              WHERE timetable_key = 'chip_dicing'`,
+          )
+          .run();
+        nameEquipmentOwner(other, "dicing", saw.userId, admin.userId);
+        other
+          .prepare("UPDATE slot_timetable_schedules SET placement_enabled = 1 WHERE timetable_key = 'chip_dicing'")
+          .run();
+        return begin(body).immediate();
+      },
+    })) as unknown as typeof fixture.db.transaction);
+    try {
+      run(TODAY, "2026-12-05");
+    } finally {
+      waiting.mockRestore();
+      other.close();
+    }
+
+    expect(placedDates("chip_dicing")).toEqual(["2026-11-26", "2026-12-03"]);
+    expect(
+      fixture.db
+        .prepare("SELECT DISTINCT in_charge_user_id AS id FROM slots WHERE placed_by_timetable = 'chip_dicing'")
+        .all(),
+    ).toEqual([{ id: saw.userId }]);
   });
 
   it("places all four on a database from before the switch", async () => {

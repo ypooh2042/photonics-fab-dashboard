@@ -118,38 +118,6 @@ export function placeTimetableSlots(
   from: string,
   through: string,
 ): PlacementRun {
-  /**
-   * The roster, read once for the whole run.
-   *
-   * `자동으로 담당자는 Oxide 증착 담당자를 지정하면 됨.` defaultInChargeFor is the
-   * same function the operator's form calls, which is what its own comment in
-   * equipment-owners.ts asks of this unit: a placed slot names exactly the
-   * person the form would have filled in. A machine the lab has named nobody for
-   * places a slot with nobody named, which the card says out loud, and a machine
-   * two people are named for places nobody too, because nobody has chosen
-   * between them. Nothing here falls back to whoever ran the command.
-   *
-   * ONE NAME IS ENOUGH EVEN ON A MACHINE SEVERAL PEOPLE MAY BE NAMED FOR, which
-   * is unit 203's correction and is what the e-beam window turns on. Being
-   * allowed several is a rule about what the admin may write; what decides this
-   * column is how many names are written. With one e-beam 담당자 on the roster
-   * every window this places names them, so the per-row read proof that lets a
-   * designer's requested 공정 flow be read off the slot holds from the moment the
-   * slot exists rather than waiting for somebody to fill the box in by hand.
-   */
-  const owners = listEquipmentOwners(db);
-
-  /**
-   * When each run goes out, read once for the whole command.
-   *
-   * Outside the transaction below, like the roster above it, because the runs
-   * are the input to this command rather than something it writes. A schedule
-   * edited while this is halfway through places the rest of the horizon on the
-   * old one and the next run of the command converges, which is the same
-   * property every other part of this file rests on.
-   */
-  const timetables = resolveTimetables(db);
-
   const insert = db.prepare(
     `INSERT INTO slots (step_type, duration_minutes, on_date, beam_current_na,
                         ebeam_loading_count, requirement_set, in_charge_user_id,
@@ -160,10 +128,34 @@ export function placeTimetableSlots(
   );
 
   const lay = db.transaction((): PlacementRun => {
-    // INSIDE THE LOCK, unlike the schedules above. A schedule read a moment early
-    // converges on the next run; a stop pressed a moment after an early read
-    // would have its slots laid anyway, and nothing takes a laid slot back.
+    // EVERYTHING THIS IS DECIDED BY IS READ INSIDE THE LOCK, so it is all of one
+    // moment. A placement can wait here while somebody moves a stopped run and
+    // starts it again; a schedule read before the wait and a switch read after it
+    // would lay days the lab never allowed, and nothing takes a laid slot back.
     const halted = readHaltedTimetables(db);
+    const timetables = resolveTimetables(db);
+
+    /**
+     * The roster, read once for the whole run.
+     *
+     * `자동으로 담당자는 Oxide 증착 담당자를 지정하면 됨.` defaultInChargeFor is the
+     * same function the operator's form calls, which is what its own comment in
+     * equipment-owners.ts asks of this unit: a placed slot names exactly the
+     * person the form would have filled in. A machine the lab has named nobody for
+     * places a slot with nobody named, which the card says out loud, and a machine
+     * two people are named for places nobody too, because nobody has chosen
+     * between them. Nothing here falls back to whoever ran the command.
+     *
+     * ONE NAME IS ENOUGH EVEN ON A MACHINE SEVERAL PEOPLE MAY BE NAMED FOR, which
+     * is unit 203's correction and is what the e-beam window turns on. Being
+     * allowed several is a rule about what the admin may write; what decides this
+     * column is how many names are written. With one e-beam 담당자 on the roster
+     * every window this places names them, so the per-row read proof that lets a
+     * designer's requested 공정 flow be read off the slot holds from the moment the
+     * slot exists rather than waiting for somebody to fill the box in by hand.
+     */
+    const owners = listEquipmentOwners(db);
+
     const records: PlacementRecord[] = [];
     for (const key of SLOT_TIMETABLE_KEYS) {
       if (halted.has(key)) continue;
