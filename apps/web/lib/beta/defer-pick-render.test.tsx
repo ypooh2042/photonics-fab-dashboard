@@ -7,6 +7,7 @@ import DeferPickDialog from "@/app/(beta)/slots/DeferPickDialog";
 import HeldDeferral from "@/app/(beta)/slots/holdings/[id]/HeldDeferral";
 import type { DeferChoice, DeferDestinations } from "./bookings";
 import type { DeferTarget } from "./defer-pick";
+import { addDaysToLabDate, labToday } from "./lab-time";
 
 // Before react-dom loads, for the reason booking-unsaved-render.test.tsx gives.
 await vi.hoisted(async () => {
@@ -23,11 +24,13 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined
  */
 
 const CHOICES = [
-  { bookingId: 4, title: "칩 가", requester: { displayName: "가", displayNameEn: null }, reservedMinutes: 10 },
-  { bookingId: 9, title: "칩 나", requester: { displayName: "나", displayNameEn: null }, reservedMinutes: 25 },
-  { bookingId: 2, title: "칩 다", requester: { displayName: "가", displayNameEn: null }, reservedMinutes: 10 },
+  { bookingId: 4, subject: { kind: "commission", commissionId: 40 }, title: "칩 가", requester: { displayName: "가", displayNameEn: null }, reservedMinutes: 10 },
+  { bookingId: 9, subject: { kind: "commission", commissionId: 90 }, title: "칩 나", requester: { displayName: "나", displayNameEn: null }, reservedMinutes: 25 },
+  { bookingId: 2, subject: { kind: "step", stepId: 20 }, title: "칩 다", requester: { displayName: "가", displayNameEn: null }, reservedMinutes: 10 },
 ] as unknown as readonly DeferChoice[];
 
+const SOON = addDaysToLabDate(labToday(), 9);
+const LATER = addDaysToLabDate(labToday(), 19);
 const slot = (id: number, when: string, openedByHand: boolean, beamCurrentNa: number | null = 5, takes: unknown[] = []) => ({
   id,
   slotStepType: beamCurrentNa === null ? "cvd" : "ebeam_litho",
@@ -43,15 +46,15 @@ const slot = (id: number, when: string, openedByHand: boolean, beamCurrentNa: nu
 const AHEAD = {
   inTurn: "machine",
   slots: [
-    slot(21, "2030-01-05", true, 5, [
+    slot(21, SOON, true, 5, [
       { bookingId: 4, minutes: 10 },
       { bookingId: 9, minutes: 61 },
       { bookingId: 2, minutes: "unpriceable" },
     ]),
-    slot(22, "2030-01-15", false, 20),
+    slot(22, LATER, false, 20),
   ],
 } as unknown as DeferDestinations;
-const MUST_PICK = { inTurn: null, slots: [slot(31, "2030-01-05", true, null)] } as unknown as DeferDestinations;
+const MUST_PICK = { inTurn: null, slots: [slot(31, SOON, true, null)] } as unknown as DeferDestinations;
 const NOWHERE: DeferDestinations = { inTurn: "machine", slots: [] };
 
 function documentOf(element: ReactElement): Document {
@@ -68,7 +71,7 @@ function popup(
   return documentOf(
     <DeferPickDialog
       open
-      subject="e-beam 노광 · 2030-01-01"
+      subject={`e-beam 노광 · ${labToday()}`}
       choices={choices}
       picked={new Set(picked)}
       destinations={destinations}
@@ -126,14 +129,14 @@ describe("the slot the flows go to", () => {
   it("offers the slots in turn first, then each later slot and which a person opened", () => {
     expect(options(popup(CHOICES, [9]))).toEqual([
       "차례로 넣기",
-      "2030-01-05 · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯",
-      "2030-01-15 · 담당자 없음 · 20 nA · 120 분 남음",
+      `${SOON} · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯`,
+      `${LATER} · 담당자 없음 · 20 nA · 120 분 남음`,
     ]);
   });
 
   it("asks for a slot where they cannot be filled in turn, and holds 옮기기 until one is picked", () => {
     const doc = popup(CHOICES, [9], MUST_PICK, null);
-    expect(options(doc)).toEqual(["슬롯을 고르세요", "CVD · 2030-01-05 · 담당자 없음 · 직접 연 슬롯"]);
+    expect(options(doc)).toEqual(["슬롯을 고르세요", `CVD · ${SOON} · 담당자 없음 · 직접 연 슬롯`]);
     expect(buttonReading(doc, "옮기기")?.getAttribute("aria-disabled")).toBe("true");
     expect(buttonReading(popup(CHOICES, [9], MUST_PICK, 31), "옮기기")?.hasAttribute("aria-disabled")).toBe(false);
   });
@@ -148,11 +151,11 @@ describe("the slot the flows go to", () => {
   it("says the current once where the name already needed it to be told apart", () => {
     const twins = {
       inTurn: "machine",
-      slots: [slot(41, "2030-01-05", true, 5), slot(42, "2030-01-05", false, 20)],
+      slots: [slot(41, SOON, true, 5), slot(42, SOON, false, 20)],
     } as unknown as DeferDestinations;
     expect(options(popup(CHOICES, [9], twins)).slice(1)).toEqual([
-      "2030-01-05 · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯",
-      "2030-01-05 · 담당자 없음 · 20 nA · 120 분 남음",
+      `${SOON} · 담당자 없음 · 5 nA · 120 분 남음 · 직접 연 슬롯`,
+      `${SOON} · 담당자 없음 · 20 nA · 120 분 남음`,
     ]);
   });
 
@@ -173,6 +176,7 @@ describe("the slot the flows go to", () => {
 
 /** The holding page's own question, pressed, because what it sends is the part markup cannot show. */
 describe("what one commitment's page sends", () => {
+  const HELD = { bookingId: 9, subject: { kind: "commission", commissionId: 90 } } as never;
   let posts: unknown[];
   let host: HTMLElement;
   let unmount: () => void;
@@ -198,7 +202,7 @@ describe("what one commitment's page sends", () => {
     act(() =>
       root.render(
         <LanguageProvider initialLang="ko">
-          <HeldDeferral slotId={3} bookingId={9} reservedMinutes={minutes} subject="칸" destinations={destinations} />
+          <HeldDeferral slotId={3} booking={HELD} reservedMinutes={minutes} subject="칸" destinations={destinations} />
         </LanguageProvider>,
       ),
     );
@@ -220,8 +224,8 @@ describe("what one commitment's page sends", () => {
     await pick("22");
     await press("옮기기");
     expect(posts).toEqual([
-      { type: "defer", slotId: 3, bookingIds: [9] },
-      { type: "defer", slotId: 3, bookingIds: [9], toSlotId: 22 },
+      { type: "defer", slotId: 3, bookings: [HELD] },
+      { type: "defer", slotId: 3, bookings: [HELD], toSlotId: 22 },
     ]);
   });
 
@@ -249,6 +253,6 @@ describe("what one commitment's page sends", () => {
     expect(posts).toEqual([]);
     await pick("31");
     await press("옮기기");
-    expect(posts).toEqual([{ type: "defer", slotId: 3, bookingIds: [9], toSlotId: 31 }]);
+    expect(posts).toEqual([{ type: "defer", slotId: 3, bookings: [HELD], toSlotId: 31 }]);
   });
 });

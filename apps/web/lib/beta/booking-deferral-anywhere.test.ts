@@ -162,12 +162,28 @@ const whereIs = (bookingId: number) =>
 
 const allRows = () => fixture.db.prepare("SELECT * FROM bookings ORDER BY id").all();
 
-function defer(operator: ActiveCaller, slotId: number, bookingIds: readonly number[], toSlotId?: number) {
-  return bookings.runBookingCommand(
+/** These bookings as a popup drawn now would name them. */
+const named = (bookingIds: readonly number[]) =>
+  bookingIds.map((bookingId) => {
+    const row = fixture.db.prepare("SELECT flow_step_id AS stepId, commission_id AS commissionId FROM bookings WHERE id = ?")
+      .get(bookingId) as { stepId: number | null; commissionId: number | null } | undefined;
+    return {
+      bookingId,
+      subject:
+        row !== undefined && row.commissionId !== null
+          ? { kind: "commission", commissionId: row.commissionId }
+          : { kind: "step", stepId: row?.stepId ?? 1 },
+    };
+  });
+
+const send = (operator: ActiveCaller, slotId: number, chosen: readonly unknown[], toSlotId?: number) =>
+  bookings.runBookingCommand(
     operator,
-    bookings.bookingCommandSchema.parse({ type: "defer", slotId, bookingIds, toSlotId }),
+    bookings.bookingCommandSchema.parse({ type: "defer", slotId, bookings: chosen, toSlotId }),
   ).deferral;
-}
+
+const defer = (operator: ActiveCaller, slotId: number, bookingIds: readonly number[], toSlotId?: number) =>
+  send(operator, slotId, named(bookingIds), toSlotId);
 
 /** The refusal's code, and that it moved nothing. */
 function refusal(attempt: () => unknown): string {
@@ -554,6 +570,99 @@ describe("a slot the operator picked", () => {
       { id: byHand, when: day(9), beamCurrentNa: 2, openedByHand: true },
       { id: later, when: day(14), beamCurrentNa: CURRENT_NA, openedByHand: false },
     ]);
+  });
+});
+
+/**
+ * A POPUP LEFT OPEN OVER A CANCELLATION. The newest booking's number goes to the
+ * next booking made, so the number a page read may by now be somebody else's work.
+ */
+describe("a booking number that was handed on", () => {
+  const readChoices = (operator: ActiveCaller, slotId: number) =>
+    bookings.deferChoicesOf(operator as never, slotId as never).map(({ bookingId, subject }) => ({ bookingId, subject }));
+
+  it("does not move the work that has it now", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), operator);
+    ebeamOn(day(9), operator);
+    const first = exposureIn(source, "designer_one");
+    const chosen = readChoices(operator, source);
+    bookings.cancelBooking(first.designer, first.id);
+    const second = exposureIn(source, "designer_two");
+    expect(second.id).toBe(first.id);
+
+    expect(send(operator, source, chosen)).toEqual({ movedCount: 0, targetCount: 0 });
+    expect(whereIs(second.id)).toMatchObject({ slotId: source, cameFrom: null });
+    // And it leaves the rest of what was chosen to move.
+    const kept = exposureIn(source, "designer_three");
+    expect(send(operator, source, [...chosen, ...named([kept.id])])).toEqual({ movedCount: 1, targetCount: 1 });
+    expect(whereIs(second.id).slotId).toBe(source);
+  });
+
+  it("moves the same work booked again into the same slot", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), operator);
+    const target = ebeamOn(day(9), operator);
+    const asked = exposureIn(source, "designer_one");
+    const chosen = readChoices(operator, source);
+    bookings.cancelBooking(asked.designer, asked.id);
+    const again = bookings.bookSubject(asked.designer, asked.subject, source as never);
+
+    expect(send(operator, source, chosen)).toEqual({ movedCount: 1, targetCount: 1 });
+    expect(whereIs(again.id).slotId).toBe(target);
+  });
+});
+
+/** One loading is two windows of two chips, and a chip of unknown thickness shares with nobody. */
+describe("a chip whose thickness nobody has said", () => {
+  /** Accepted into a slot that rations no seats, then left with no thickness. */
+  function unknownIn(slotId: number, count: number): number[] {
+    const asked = Array.from({ length: count }, (_, at) => exposureIn(slotId, `unknown_${at}`));
+    for (const one of asked) {
+      fixture.db.prepare("UPDATE flow_steps SET planned_params = '{}' WHERE chip_id = ? AND step_type = 'chip_prep'").run(one.chipId);
+    }
+    return asked.map((one) => one.id);
+  }
+
+  it.each([["placed", true], ["hand-opened", false]])("goes into a %s slot while a window is free for each", (_name, placed) => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), placed ? null : operator);
+    const target = ebeamOn(day(9), placed ? null : operator, { loadings: 1 });
+    const asked = unknownIn(source, 2);
+
+    expect(defer(operator, source, asked)).toEqual({ movedCount: 2, targetCount: 1 });
+    expect(asked.map((id) => whereIs(id).slotId)).toEqual([target, target]);
+  });
+
+  it("is refused by the slot picked once its windows are gone, and nothing moves", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const target = ebeamOn(day(9), operator, { loadings: 1 });
+    ebeamOn(day(12), operator, { loadings: 4 });
+    const asked = unknownIn(source, 3);
+
+    expect(refusal(() => defer(operator, source, asked, target))).toBe("deferral_target_full");
+  });
+
+  it("goes on to the next slot when they are filled in turn", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const near = ebeamOn(day(9), operator, { loadings: 1 });
+    const next = ebeamOn(day(12), null, { loadings: 1 });
+    const asked = unknownIn(source, 3);
+
+    defer(operator, source, asked);
+    expect(asked.map((id) => whereIs(id).slotId)).toEqual([near, near, next]);
+  });
+
+  it("takes no window from a slot that counts none", () => {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null);
+    const target = ebeamOn(day(9), operator);
+    const asked = unknownIn(source, 3);
+
+    defer(operator, source, asked);
+    expect(asked.map((id) => whereIs(id).slotId)).toEqual([target, target, target]);
   });
 });
 

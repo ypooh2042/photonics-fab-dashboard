@@ -33,8 +33,8 @@ export function toggledAll(rows: readonly Row[], picked: ReadonlySet<number>): R
  * The server re-reads that order anyway; sending it this way keeps the wire
  * from looking like it means something else.
  */
-export function pickedInOrder(rows: readonly Row[], picked: ReadonlySet<number>): number[] {
-  return rows.filter((row) => picked.has(row.bookingId)).map((row) => row.bookingId);
+export function pickedInOrder<T extends Row>(rows: readonly T[], picked: ReadonlySet<number>): readonly T[] {
+  return rows.filter((row) => picked.has(row.bookingId));
 }
 
 /** Where 옮기기 sends the ticked rows: one slot's id, the slots ahead in turn, or not chosen yet. */

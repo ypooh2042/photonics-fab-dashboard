@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExposureKind } from "./exposure-alignment";
+import { addDaysToLabDate, labToday } from "./lab-time";
 import { seatCensus } from "./loading-seats";
 import {
   inTurnOf,
@@ -247,6 +248,7 @@ describe("a booking whose minutes differ by the slot", () => {
 });
 
 /** Which slots lie behind one, and in what order. The dates are compared to each other and never to a clock. */
+const day = (ahead: number) => addDaysToLabDate(labToday(), ahead);
 describe("the slots behind this one", () => {
   type Run = "ebeam_window" | "cvd_oxide_lp" | "cvd_oxide_pe" | null;
   const slot = (id: number, onDate: string, placedBy: Run, placedForDate = onDate): DeferralSlot =>
@@ -260,27 +262,27 @@ describe("the slots behind this one", () => {
   const ids = (from: DeferralSlot, open: readonly DeferralSlot[]) => laterSlots(from, open).map((one) => one.id);
 
   it("keeps two occurrences of one run in their own order when a day was moved", () => {
-    const from = slot(1, "2030-01-08", "ebeam_window");
-    const movedEarlier = slot(2, "2030-01-07", "ebeam_window", "2030-01-22");
+    const from = slot(1, day(7), "ebeam_window");
+    const movedEarlier = slot(2, day(6), "ebeam_window", day(21));
     expect(ids(from, [movedEarlier])).toEqual([2]);
     expect(ids(movedEarlier, [from])).toEqual([]);
   });
 
   it("orders by the occurrence for a placed slot, the day for a hand-opened one, then the id", () => {
-    const from = slot(1, "2030-01-01", "cvd_oxide_lp");
-    const placed = slot(5, "2030-01-20", "cvd_oxide_lp", "2030-01-10");
-    const byHand = [slot(9, "2030-01-15", null), slot(4, "2030-01-10", null), slot(3, "2030-01-10", null)];
+    const from = slot(1, day(0), "cvd_oxide_lp");
+    const placed = slot(5, day(19), "cvd_oxide_lp", day(9));
+    const byHand = [slot(9, day(14), null), slot(4, day(9), null), slot(3, day(9), null)];
     expect(ids(from, [...byHand, placed])).toEqual([3, 4, 5, 9]);
   });
 
   it("names the turn only where the machine is certain", () => {
-    const lp = slot(1, "2030-01-01", "cvd_oxide_lp");
-    const byHand = slot(2, "2030-01-05", null);
-    const nextLp = slot(3, "2030-01-15", "cvd_oxide_lp");
+    const lp = slot(1, day(0), "cvd_oxide_lp");
+    const byHand = slot(2, day(4), null);
+    const nextLp = slot(3, day(14), "cvd_oxide_lp");
     expect(inTurnOf(lp, [byHand, nextLp])).toEqual({ over: "run", slots: [nextLp] });
     expect(inTurnOf(lp, [byHand])).toBeNull();
     expect(inTurnOf(byHand, [nextLp])).toBeNull();
-    const ebeam = slot(6, "2030-01-01", "ebeam_window");
-    expect(inTurnOf(ebeam, [slot(7, "2030-01-09", "ebeam_window")])?.over).toBe("machine");
+    const ebeam = slot(6, day(0), "ebeam_window");
+    expect(inTurnOf(ebeam, [slot(7, day(8), "ebeam_window")])?.over).toBe("machine");
   });
 });

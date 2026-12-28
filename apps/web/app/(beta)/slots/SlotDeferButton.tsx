@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
-import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
+import type { DeferChoice, DeferDestinations, DeferPick } from "@/lib/beta/bookings";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import {
   firstTarget,
@@ -31,7 +31,7 @@ export type DeferScope =
   | { readonly kind: "choose"; readonly choices: readonly DeferChoice[] }
   | {
       readonly kind: "one";
-      readonly bookingId: number;
+      readonly booking: DeferPick;
       /** Null on a date slot, which rations nothing. */
       readonly reservedMinutes: number | null;
     };
@@ -125,15 +125,20 @@ export default function SlotDeferButton({
   }
 
   async function defer() {
-    const bookingIds =
-      scope.kind === "one" ? [scope.bookingId] : pickedInOrder(scope.choices, picked);
-    if (!armed || target === null || bookingIds.length === 0) return;
+    const chosen: readonly DeferPick[] =
+      scope.kind === "one" ? [scope.booking] : pickedInOrder(scope.choices, picked);
+    if (!armed || target === null || chosen.length === 0) return;
     setMoving(true);
     setFailure(null);
 
     const result = await postBeta<{ deferral: { movedCount: number; targetCount: number } | null }>(
       "/api/beta/bookings",
-      { type: "defer", slotId, bookingIds, ...(target === "in-turn" ? {} : { toSlotId: target }) },
+      {
+        type: "defer",
+        slotId,
+        bookings: chosen.map(({ bookingId, subject: about }) => ({ bookingId, subject: about })),
+        ...(target === "in-turn" ? {} : { toSlotId: target }),
+      },
     );
 
     setMoving(false);
@@ -291,7 +296,7 @@ export default function SlotDeferButton({
               {`${t("betaHeldReserved")}${NBSP}`}
               {minutesLine(
                 scope.reservedMinutes,
-                minutesThere(destinations, target, scope.bookingId),
+                minutesThere(destinations, target, scope.booking.bookingId),
                 t,
               )}
             </p>

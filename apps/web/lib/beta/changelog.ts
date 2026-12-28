@@ -44,8 +44,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-28",
-        ko: "정기 run 일정: run마다 정기 배치를 중단하고 다시 시작할 수 있습니다. 중단하면 예약이 없는 앞으로의 정기 슬롯이 함께 닫히고 예약이 있는 슬롯은 남으며, 닫은 날짜는 다시 시작해도 돌아오지 않습니다. 중단한 공정은 담당자가 슬롯을 직접 열고, 공정 슬롯 페이지가 담당자에게 어느 공정인지 알려 줍니다.",
-        en: "Standing runs: placement can be stopped and resumed for each run. Stopping also closes that run's coming slots nobody has reserved and keeps the reserved ones; the closed dates do not come back on a resume. A stopped run's process manager opens its slots by hand, and the process slots page tells them which runs those are.",
+        ko: "정기 run 일정: run마다 정기 배치를 중단하고 다시 시작할 수 있습니다. 중단하면 예약이 없는 앞으로의 정기 슬롯이 함께 닫히고 예약이 있는 슬롯은 남으며, 닫은 슬롯은 다시 시작해도 열리지 않습니다. 중단한 공정은 담당자가 슬롯을 직접 열고, 공정 슬롯 페이지가 담당자에게 어느 공정인지 알려 줍니다.",
+        en: "Standing runs: placement can be stopped and resumed for each run. Stopping also closes that run's coming slots nobody has reserved and keeps the reserved ones; a closed slot does not reopen on a resume. A stopped run's process manager opens its slots by hand, and the process slots page tells them which runs those are.",
       },
       {
         kind: "added",
@@ -58,6 +58,12 @@ export const RELEASES: readonly Release[] = [
         date: "2026-12-28",
         ko: "정기 run 일정: 일정 고치기와 지금 배치하기는 이제 사이트 관리자만 할 수 있습니다. 공정 담당자가 슬롯을 직접 열고 닫는 일은 그대로입니다.",
         en: "Standing runs: only the site admin can now edit the schedules and place the slots. Process managers still open and close slots by hand as before.",
+      },
+      {
+        kind: "fixed",
+        date: "2026-12-28",
+        ko: "다음 런으로 미루기: 옮기는 사이 담당자가 슬롯을 고치거나 의뢰자가 예약을 취소해도 시간이 넘치거나 다른 의뢰가 옮겨지지 않습니다. 기판 두께를 적지 않은 칩도 그 슬롯에 남은 윈도우만큼만 들어갑니다.",
+        en: "Postpone to the next run: a slot edited or a booking cancelled in the middle of a move no longer overfills the slot or moves someone else's commitment. Chips with no substrate thickness entered now go in only as far as the slot has windows left.",
       },
       {
         kind: "added",

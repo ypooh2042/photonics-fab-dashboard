@@ -70,6 +70,9 @@ export function bookedTotals(db: Database.Database, slotId: number): BookedTotal
  */
 export interface SlotCommitment {
   readonly bookingId: number;
+  /** What the booking is about, the one of the two it names. */
+  readonly stepId: number | null;
+  readonly commissionId: number | null;
   /** Null for a booking into a date slot, which reserves nothing because the slot rations nothing. */
   readonly reservedMinutes: number | null;
   /** Null for a booking of a step that is no electron-beam exposure, which takes no seat. */
@@ -117,7 +120,7 @@ export const BOOKED_EXPOSURE_PARAMS = bookedExposure("planned_params");
 export function commitmentsIn(db: Database.Database, slotId: number): readonly SlotCommitment[] {
   const rows = db
     .prepare(
-      `SELECT b.id, b.reserved_minutes, ${BOOKED_EXPOSURE_PARAMS} AS exposure_params,
+      `SELECT b.id, b.flow_step_id, b.commission_id, b.reserved_minutes, ${BOOKED_EXPOSURE_PARAMS} AS exposure_params,
               ${bookedExposure("chip_id")} AS chip_id, ${bookedExposure("position")} AS position
          FROM bookings b
         WHERE b.slot_id = ?
@@ -125,6 +128,8 @@ export function commitmentsIn(db: Database.Database, slotId: number): readonly S
     )
     .all(slotId) as {
     id: number;
+    flow_step_id: number | null;
+    commission_id: number | null;
     reserved_minutes: number | null;
     exposure_params: string | null;
     chip_id: number | null;
@@ -134,6 +139,8 @@ export function commitmentsIn(db: Database.Database, slotId: number): readonly S
     const kind = exposureKindOfStored(row.exposure_params);
     return {
       bookingId: row.id,
+      stepId: row.flow_step_id,
+      commissionId: row.commission_id,
       reservedMinutes: row.reserved_minutes,
       seat:
         kind === null || row.chip_id === null

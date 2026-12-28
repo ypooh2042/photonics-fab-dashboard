@@ -213,8 +213,10 @@ export interface TimetablePlacementResult extends TimetablePlacement {
  * of it is decided slot by slot, and one whose reservation is later withdrawn is
  * not closed behind anybody's back: only the press that stops a run closes.
  *
- * A RESTART OPENS NOTHING. A closed slot holds its date for good, so the run comes
- * back from the first date nothing was ever laid on, with the next placement.
+ * A RESTART OPENS NOTHING. A closed slot holds the named day it was laid for, so
+ * the run comes back from the first one nothing was ever laid for, with the next
+ * placement. A slot somebody had moved closes on the day it was moved to, and that
+ * day is held by nothing.
  *
  * The trail records a change and not a press, so the state already standing
  * writes nothing and closes nothing. `before`, the reservations and the close are

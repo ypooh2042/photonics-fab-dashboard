@@ -1066,45 +1066,53 @@ export function openSlot(operator: OperatorCaller, draft: SlotDraft): Slot {
  * exactly what a slot's own date is for; what may not change is the two facts a
  * booking was accepted against, the 가용시간 it was measured against and the step
  * type it matched.
+ *
+ * READ, CHECKED AND WRITTEN UNDER ONE LOCK, because the bookings are not this
+ * statement's to hold still. Checked first and written after, an edit that waited
+ * out a deferral kept its answer about an empty slot: a day cut to 30 minutes
+ * stood holding 75, and one restated as CVD held an exposure.
  */
 export function editSlot(operator: OperatorCaller, id: SlotId, draft: SlotDraft): Slot {
   assertDraftConsistent(draft);
   const db = getDb();
-  const current = readSlotToEdit(db, operator, id);
-  assertOpen(current);
-  assertInChargeNamable(db, draft, current);
-  assertSlotEditKeepsBookings(db, current, draft);
+  const apply = db.transaction((): Slot => {
+    const current = readSlotToEdit(db, operator, id);
+    assertOpen(current);
+    assertInChargeNamable(db, draft, current);
+    assertSlotEditKeepsBookings(db, current, draft);
 
-  /**
-   * THE PLACEMENT COLUMNS ARE NOT IN THIS LIST, WHICH IS THE WHOLE OF WHY AN
-   * EDIT CANNOT MAKE THE NEXT RUN PLACE A DUPLICATE. An operator moving a placed
-   * Friday slot to the Saturday changes `on_date`; its `placed_for_date` stays on
-   * the Friday, so the timetable still reads that occurrence as placed. Keying
-   * the identity on `on_date` instead would have made every moved slot come back
-   * on its original date.
-   *
-   * The WHERE repeats readSlotToEdit's own clause rather than narrowing to the
-   * caller, because the row this is about may be one nobody opened.
-   */
-  db.prepare(
-    `UPDATE slots
-        SET step_type = ?, duration_minutes = ?, on_date = ?,
-            beam_current_na = ?, ebeam_loading_count = ?, operator_memo = ?,
-            requirement_set = ?, in_charge_user_id = ?
-      WHERE id = ? AND (opened_by = ? OR placed_by_timetable IS NOT NULL) AND closed_at IS NULL`,
-  ).run(
-    draft.stepType,
-    rationedMinutesOf(draft.schedule),
-    draft.schedule.onDate,
-    draft.beamCurrentNa,
-    draft.ebeamLoadingCount,
-    draft.operatorMemo,
-    draft.requirementSet,
-    draft.inChargeUserId,
-    id,
-    operator.userId,
-  );
-  return readSlot(db, operator, id);
+    /**
+     * THE PLACEMENT COLUMNS ARE NOT IN THIS LIST, WHICH IS THE WHOLE OF WHY AN
+     * EDIT CANNOT MAKE THE NEXT RUN PLACE A DUPLICATE. An operator moving a placed
+     * Friday slot to the Saturday changes `on_date`; its `placed_for_date` stays on
+     * the Friday, so the timetable still reads that occurrence as placed. Keying
+     * the identity on `on_date` instead would have made every moved slot come back
+     * on its original date.
+     *
+     * The WHERE repeats readSlotToEdit's own clause rather than narrowing to the
+     * caller, because the row this is about may be one nobody opened.
+     */
+    db.prepare(
+      `UPDATE slots
+          SET step_type = ?, duration_minutes = ?, on_date = ?,
+              beam_current_na = ?, ebeam_loading_count = ?, operator_memo = ?,
+              requirement_set = ?, in_charge_user_id = ?
+        WHERE id = ? AND (opened_by = ? OR placed_by_timetable IS NOT NULL) AND closed_at IS NULL`,
+    ).run(
+      draft.stepType,
+      rationedMinutesOf(draft.schedule),
+      draft.schedule.onDate,
+      draft.beamCurrentNa,
+      draft.ebeamLoadingCount,
+      draft.operatorMemo,
+      draft.requirementSet,
+      draft.inChargeUserId,
+      id,
+      operator.userId,
+    );
+    return readSlot(db, operator, id);
+  });
+  return apply.immediate();
 }
 
 /**
@@ -1130,7 +1138,8 @@ export function closeSlot(caller: ActiveCaller, id: SlotId): Slot {
  * names them. `그래 함께 닫는 방향으로 가자`, about what a stop leaves behind.
  *
  * THE SAME CLOSE AS THE ONE ABOVE, so it is as final: no route reopens a slot, and
- * a closed one keeps its date, which the placer will not lay again.
+ * a closed one stays its run's named day, `placed_for_date`, which the placer will
+ * not lay again. The day it was on is another matter where somebody had moved it.
  *
  * AHEAD BY THE DAY THE SLOT IS ON, which is STILL_A_RUN's cut and so the cut the
  * page lists them by. One moved past its own named day is still on offer; one

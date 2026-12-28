@@ -2476,7 +2476,20 @@ describe("moving a broken run's commitments to the next one", () => {
   function heldIn(slot: number) {
     return rows()
       .filter((row) => row.slot_id === slot)
-      .map((row) => row.id as never);
+      .map((row) =>
+        chosen({
+          id: row.id,
+          subject:
+            row.commission_id === null
+              ? { kind: "step", stepId: row.flow_step_id }
+              : { kind: "commission", commissionId: row.commission_id },
+        }),
+      );
+  }
+
+  /** One booking as a press names it, by its number and what it is about. */
+  function chosen({ id, subject }: { readonly id: number; readonly subject: unknown }) {
+    return { bookingId: id, subject } as never;
   }
 
   /**
@@ -2534,11 +2547,11 @@ describe("moving a broken run's commitments to the next one", () => {
   it("answers zero on the second press and moves nothing further", () => {
     const { operator, source } = spillScene();
 
-    const chosen = heldIn(source);
-    const first = mod.deferSlotBookings(asOperator(operator), source as never, chosen);
+    const every = heldIn(source);
+    const first = mod.deferSlotBookings(asOperator(operator), source as never, every);
     const afterFirst = rows().map((row) => [row.id, row.slot_id]);
 
-    const second = mod.deferSlotBookings(asOperator(operator), source as never, chosen);
+    const second = mod.deferSlotBookings(asOperator(operator), source as never, every);
     const afterSecond = rows().map((row) => [row.id, row.slot_id]);
 
     expect(first.movedCount).toBe(3);
@@ -2713,7 +2726,7 @@ describe("moving a broken run's commitments to the next one", () => {
     const designer = { ...insertPerson("designer_four"), isSlotOperator: false } as unknown as ActiveCaller;
 
     expect(() =>
-      mod.runBookingCommand(designer, { type: "defer", slotId: source as never, bookingIds: heldIn(source) }),
+      mod.runBookingCommand(designer, { type: "defer", slotId: source as never, bookings: heldIn(source) }),
     ).toThrow(/forbidden/);
     expect(rows().map((row) => row.slot_id)).toEqual([source, source, source]);
   });
@@ -2739,7 +2752,7 @@ describe("moving a broken run's commitments to the next one", () => {
     const result = mod.runBookingCommand(operator, {
       type: "defer",
       slotId: source as never,
-      bookingIds: heldIn(source),
+      bookings: heldIn(source),
     });
 
     expect(result).toEqual({
@@ -2747,12 +2760,9 @@ describe("moving a broken run's commitments to the next one", () => {
       preflight: null,
       deferral: { movedCount: 3, targetCount: 2 },
     });
-    expect(
-      mod.bookingCommandSchema.safeParse({ type: "defer", slotId: source, bookingIds: [1] }).success,
-    ).toBe(true);
-    expect(
-      mod.bookingCommandSchema.safeParse({ type: "defer", slotId: 0, bookingIds: [1] }).success,
-    ).toBe(false);
+    const named = [{ bookingId: 1, subject: { kind: "step", stepId: 1 } }];
+    expect(mod.bookingCommandSchema.safeParse({ type: "defer", slotId: source, bookings: named }).success).toBe(true);
+    expect(mod.bookingCommandSchema.safeParse({ type: "defer", slotId: 0, bookings: named }).success).toBe(false);
   });
 
   /**
@@ -2770,9 +2780,9 @@ describe("moving a broken run's commitments to the next one", () => {
     mod.bookSubject(already.designer, already.body.subject as never, next as never);
 
     const result = mod.deferSlotBookings(asOperator(operator), source as never, [
-      booked[2].id,
-      booked[0].id,
-    ] as never);
+      chosen(booked[2]),
+      chosen(booked[0]),
+    ]);
 
     expect(result).toEqual({ movedCount: 2, targetCount: 2 });
     const byId = new Map(rows().map((row) => [row.id, row]));
@@ -2785,14 +2795,14 @@ describe("moving a broken run's commitments to the next one", () => {
 
   it("answers zero when the same choice is pressed twice", () => {
     const { operator, source, booked } = spillScene();
-    const chosen = [booked[0].id, booked[1].id] as never;
+    const both = [chosen(booked[0]), chosen(booked[1])];
 
-    expect(mod.deferSlotBookings(asOperator(operator), source as never, chosen)).toEqual({
+    expect(mod.deferSlotBookings(asOperator(operator), source as never, both)).toEqual({
       movedCount: 2,
       targetCount: 1,
     });
     const afterFirst = rows();
-    expect(mod.deferSlotBookings(asOperator(operator), source as never, chosen)).toEqual({
+    expect(mod.deferSlotBookings(asOperator(operator), source as never, both)).toEqual({
       movedCount: 0,
       targetCount: 0,
     });
@@ -2805,7 +2815,7 @@ describe("moving a broken run's commitments to the next one", () => {
     const other = mod.bookSubject(elsewhere.designer, elsewhere.body.subject as never, next as never);
 
     expect(
-      mod.deferSlotBookings(asOperator(operator), source as never, [booked[0].id, other.id] as never),
+      mod.deferSlotBookings(asOperator(operator), source as never, [chosen(booked[0]), chosen(other)]),
     ).toEqual({ movedCount: 1, targetCount: 1 });
     const row = rows().find((one) => one.id === other.id);
     expect(row?.slot_id).toBe(next);
@@ -2826,20 +2836,27 @@ describe("moving a broken run's commitments to the next one", () => {
 
     expect(() =>
       mod.deferSlotBookings(asOperator(operator), source as never, [
-        booked[0].id,
-        booked[1].id,
-      ] as never),
+        chosen(booked[0]),
+        chosen(booked[1]),
+      ]),
     ).toThrow(/deferral_next_run_full/);
     expect(rows()).toEqual(before);
   });
 
-  it("refuses a deferral that names no booking, and de-duplicates the ones it names", () => {
-    expect(mod.bookingCommandSchema.safeParse({ type: "defer", slotId: 1, bookingIds: [] }).success).toBe(
-      false,
-    );
-    expect(mod.bookingCommandSchema.safeParse({ type: "defer", slotId: 1 }).success).toBe(false);
-    const parsed = mod.bookingCommandSchema.parse({ type: "defer", slotId: 1, bookingIds: [3, 3, 2] });
-    expect(parsed.type === "defer" ? parsed.bookingIds : null).toEqual([3, 2]);
+  it("refuses a deferral that names no booking or only its number, and takes one named twice once", () => {
+    const parses = (body: object) =>
+      mod.bookingCommandSchema.safeParse({ type: "defer", slotId: 1, ...body }).success;
+    expect(parses({ bookings: [] })).toBe(false);
+    expect(parses({})).toBe(false);
+    expect(parses({ bookingIds: [3] })).toBe(false);
+    expect(parses({ bookings: [{ bookingId: 3 }] })).toBe(false);
+
+    const { operator, source, booked } = spillScene();
+    const twice = [chosen(booked[0]), chosen(booked[0])];
+    expect(mod.deferSlotBookings(asOperator(operator), source as never, twice)).toEqual({
+      movedCount: 1,
+      targetCount: 1,
+    });
   });
 
   /**
@@ -2857,6 +2874,7 @@ describe("moving a broken run's commitments to the next one", () => {
     expect(choices.map((choice) => choice.bookingId)).toEqual(booked.map((booking) => booking.id));
     expect(choices[0]).toEqual({
       bookingId: booked[0].id,
+      subject: booked[0].subject,
       title: "칩 하나",
       requester: { displayName: "이름 designer_one", displayNameEn: "Person designer_one" },
       reservedMinutes: booked[0].reservedMinutes,

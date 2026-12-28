@@ -1,4 +1,4 @@
-import { seatFit, withSeat, type SeatAsk, type SeatCensus } from "./loading-seats";
+import { seatFit, windowsHold, withSeat, type SeatAsk, type SeatCensus } from "./loading-seats";
 import type { BookingId } from "./bookings";
 import { namesItsRun } from "./slot-timetables";
 import type { Slot, SlotId } from "./slots";
@@ -145,6 +145,13 @@ export function minutesIn(slotId: SlotId, booking: DeferrableBooking): MinutesIn
  * `reservedMinutes` took no minutes from the run it is leaving, so neither is
  * measured against a ceiling it was never under. One nobody can price for this
  * slot does not go in, because there is no figure to set aside for it.
+ *
+ * A CHIP WHOSE THICKNESS NOBODY HAS SAID GOES IN ONLY WHERE A WINDOW IS FREE FOR
+ * IT ALONE. The booking gate refuses one outright and asks for the figure; this
+ * work was already accepted, so refusing it here would strand it over a blank. But
+ * `seatFit` leaves that chip to its caller and passes it, and three of them went
+ * into the two windows of one loading. `windowsHold` already counts it as a group
+ * of its own.
  */
 function fits(room: Room, booking: DeferrableBooking): boolean {
   const minutes = minutesIn(room.slotId, booking);
@@ -153,7 +160,7 @@ function fits(room: Room, booking: DeferrableBooking): boolean {
   const hasSeat =
     room.seats === null ||
     booking.seat === null ||
-    seatFit(room.seats, booking.seat) === null;
+    (seatFit(room.seats, booking.seat) === null && windowsHold(withSeat(room.seats, booking.seat)));
   return withinMinutes && hasSeat;
 }
 

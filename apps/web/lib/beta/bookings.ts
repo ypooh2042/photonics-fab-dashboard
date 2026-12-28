@@ -408,6 +408,8 @@ export type SlotContents =
 interface HoldingRow {
   id: number;
   slot_id: number;
+  flow_step_id: number | null;
+  commission_id: number | null;
   exposure_params: string | null;
   chip_name: string;
   display_name: string;
@@ -446,7 +448,7 @@ function readableFrom(row: HoldingRow): ReadableHolding {
 function holdingRowsIn(db: Database.Database, slotIds: readonly SlotId[]): HoldingRow[] {
   return db
     .prepare(
-      `SELECT b.id, b.slot_id, b.reserved_minutes,
+      `SELECT b.id, b.slot_id, b.flow_step_id, b.commission_id, b.reserved_minutes,
               ${BOOKED_EXPOSURE_PARAMS} AS exposure_params, c.name AS chip_name,
               u.display_name, u.display_name_en
          FROM bookings b
@@ -1524,9 +1526,22 @@ export function cancelBooking(
   return subject;
 }
 
-/** One commitment the deferral popup offers, which is what the operator picks from. */
-export interface DeferChoice {
+/**
+ * One booking an operator chose to move, named by its number and by what it is
+ * about.
+ *
+ * THE NUMBER ALONE IS NOT A NAME. `bookings.id` is a plain INTEGER PRIMARY KEY, so
+ * cancelling the newest booking hands its number to the next one, and a popup left
+ * open over that moved somebody else's work. The same work booked again into the
+ * same slot does match, and is what the operator meant.
+ */
+export interface DeferPick {
   readonly bookingId: BookingId;
+  readonly subject: BookingSubject;
+}
+
+/** One commitment the deferral popup offers, which is what the operator picks from. */
+export interface DeferChoice extends DeferPick {
   readonly title: string;
   readonly requester: PersonNames;
   /** Null on a date slot, which rations nothing. */
@@ -1553,6 +1568,7 @@ export function deferChoicesOf(operator: OperatorCaller, slotId: SlotId): readon
   const slot = readSlotToDefer(db, operator, slotId);
   return holdingRowsIn(db, [slot.id]).map((row) => ({
     bookingId: row.id as BookingId,
+    subject: subjectFrom(row),
     title: row.chip_name,
     requester: requesterOf(row),
     reservedMinutes: row.reserved_minutes,
@@ -1711,19 +1727,29 @@ export interface DeferralResult {
 export function deferSlotBookings(
   operator: OperatorCaller,
   slotId: SlotId,
-  chosen: readonly BookingId[],
+  chosen: readonly DeferPick[],
   toSlotId?: SlotId,
 ): DeferralResult {
   const db = getDb();
-  const wanted = new Set<number>(chosen);
+  const nameOf = (bookingId: number, stepId: number | null, commissionId: number | null) =>
+    `${bookingId}/${stepId}/${commissionId}`;
+  const wanted = new Set(
+    chosen.map(({ bookingId, subject }) =>
+      subject.kind === "step"
+        ? nameOf(bookingId, subject.stepId, null)
+        : nameOf(bookingId, null, subject.commissionId),
+    ),
+  );
   const apply = db.transaction((): DeferralResult => {
     const slot = readSlotToDefer(db, operator, slotId);
-    const held = commitmentsIn(db, slot.id).filter((one) => wanted.has(one.bookingId));
+    const held = commitmentsIn(db, slot.id).filter((one) =>
+      wanted.has(nameOf(one.bookingId, one.stepId, one.commissionId)),
+    );
 
     // THE IDEMPOTENCE GUARANTEE, AND THIS IS THE WHOLE OF IT. The operation's end
-    // state is "none of the chosen bookings is in this slot", so an id that has
+    // state is "none of the chosen bookings is in this slot", so one that has
     // already moved, been cancelled or was never here is dropped by the filter
-    // above rather than refused, and a second press with the same ids finds
+    // above rather than refused, and a second press with the same choice finds
     // nothing left to do and must answer that rather than failing for want of a
     // next run. Run twice, converge, which is
     // principle-make-operations-idempotent's own test: the first press moves the
@@ -1827,15 +1853,16 @@ export const bookingCommandSchema = z.discriminatedUnion("type", [
   // The fourth verb, and the only one an operator rather than a designer sends.
   // It names the slot and the bookings chosen out of it, `미룰 공정 플로우를
   // 선택하게`. Both, because the slot is what the grant is checked against and
-  // an id that has left it is dropped rather than followed to wherever it went.
+  // a booking that has left it is dropped rather than followed to wherever it
+  // went. DeferPick says why each is named twice, so a body of bare numbers, which
+  // a page drawn before 2026-12-28 sends, is refused as malformed.
   z.object({
     type: z.literal("defer"),
     slotId: slotIdSchema,
-    bookingIds: z
-      .array(bookingIdSchema)
+    bookings: z
+      .array(z.object({ bookingId: bookingIdSchema, subject: bookingSubjectSchema }))
       .min(1)
-      .max(DEFER_CHOICE_MAX)
-      .transform((ids) => [...new Set(ids)]),
+      .max(DEFER_CHOICE_MAX),
     toSlotId: slotIdSchema.optional(),
   }),
 ]);
@@ -1885,7 +1912,7 @@ export function runBookingCommand(
         deferral: deferSlotBookings(
           asOperatorCaller(caller),
           command.slotId,
-          command.bookingIds,
+          command.bookings,
           command.toSlotId,
         ),
       };

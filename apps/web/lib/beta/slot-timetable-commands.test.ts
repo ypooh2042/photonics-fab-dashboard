@@ -530,7 +530,7 @@ describe("what a stop closes", () => {
     expect(trail()).toHaveLength(1);
   });
 
-  it("opens nothing on a restart, and the next placement skips the dates it closed", () => {
+  it("opens nothing on a restart, and the next placement skips the named days it closed", () => {
     const { admin, empties } = scene();
     stop(admin);
     const standing = openIds();

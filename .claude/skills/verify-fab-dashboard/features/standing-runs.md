@@ -15,7 +15,7 @@
 
 ## How to get to it (user POV)
 
-As the site admin, open 공정 슬롯 and press `정기 run 일정 고치기` at the end of the sentence under the heading. Each card has `정기 배치 중단` or `정기 배치 다시 시작`. After a restart, press `지금 배치하기` to put the slots on the calendar. It skips the dates the stop closed.
+As the site admin, open 공정 슬롯 and press `정기 run 일정 고치기` at the end of the sentence under the heading. Each card has `정기 배치 중단` or `정기 배치 다시 시작`. After a restart, press `지금 배치하기` to put the slots on the calendar. It does not lay the closed occurrences again, each by its named day (`placed_for_date`); a slot that had been moved is closed on the day it was moved to, which is free.
 
 ## Driving it with control-fab
 

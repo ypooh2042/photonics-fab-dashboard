@@ -79,10 +79,11 @@ export type AccountErrorCode =
   // One code each, because the person reading each has a different thing to do.
   // deferral_no_next_run means nothing of this process is open on a later day, and
   // the remedy is opening one. deferral_choose_slot means there are later slots
-  // and which machine they run is not certain, so the operator picks.
+  // and it is not certain they run the machine this one does, so the operator picks.
   // deferral_next_run_full and deferral_target_full mean the slots ahead, or the
   // one picked, cannot hold every commitment. deferral_target_gone means the one
-  // picked closed or its day passed while the question was open.
+  // picked is no longer offered: it closed or passed, or somebody moved its day or
+  // changed its process while the question was open.
   | "deferral_no_next_run"
   | "deferral_next_run_full"
   | "deferral_choose_slot"

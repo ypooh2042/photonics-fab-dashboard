@@ -3318,8 +3318,8 @@ export const dictionary = {
     en: "This moves all the chosen commitments to this slot. If any of them does not fit, none of them moves.",
   },
   betaSlotsDeferWarningChoose: {
-    ko: "뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣지 않습니다. 옮길 슬롯을 고르세요.",
-    en: "It is not certain which machine the later slots run on, so they are not filled in turn. Choose the slot to move to.",
+    ko: "이 슬롯이나 뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣지 않습니다. 옮길 슬롯을 고르세요.",
+    en: "It is not certain which machine this slot or the later ones run on, so they are not filled in turn. Choose the slot to move to.",
   },
   betaSlotsDeferReprices: {
     ko: "빔 전류나 레이아웃 규약이 다른 슬롯에서는 예상 노광 시간을 그 슬롯에 맞춰 다시 계산합니다.",
@@ -3372,9 +3372,12 @@ export const dictionary = {
     ko: "공정 관리자가 이 예약을 뒤 슬롯으로 옮겼습니다. 의뢰 내용은 그대로입니다. 예상 노광 시간은 새 슬롯의 빔 전류나 레이아웃 규약이 다르면 그 슬롯에 맞춰 다시 계산되고, 같으면 그대로입니다.",
     en: "The process manager moved this booking to a later slot. The request itself is unchanged. The estimated exposure time is calculated again if the new slot has another beam current or other layout rules, and is unchanged if not.",
   },
+  //
+  // Nor does it say the day changed. A later slot of the same run may have been
+  // moved onto the day this one was, and the two rows above say which days.
   betaBookDeferredNoteDay: {
-    ko: "공정 관리자가 이 예약을 뒤 슬롯으로 옮겼습니다. 의뢰 내용은 그대로이고 날짜만 바뀌었습니다.",
-    en: "The process manager moved this booking to a later slot. The request itself is unchanged; only the day is.",
+    ko: "공정 관리자가 이 예약을 뒤 슬롯으로 옮겼습니다. 의뢰 내용은 그대로입니다.",
+    en: "The process manager moved this booking to a later slot. The request itself is unchanged.",
   },
   // OPENING A SLOT IS THE REMEDY, and until 2026-12-28 it could not be: only a
   // run's own later slots took deferred work. Any later slot does now, whoever
@@ -3391,23 +3394,25 @@ export const dictionary = {
   // ones are. So the refusal names the order it tried, rather than telling an
   // operator there is no room when there may be room in some other arrangement.
   //
-  // The second sentence is the case no loading count fixes: a slot at another
-  // current needs a dose and a layout to price the work by.
+  // The second sentence is every way in, and each is said as what it is rather than
+  // by its causes. A thickness can keep a chip out with seats to spare, whether it
+  // differs from the ones in or nobody has said it; and a time that cannot be
+  // calculated may want a dose, a layout or a layer to expose.
   betaErrDeferralNextRunFull: {
-    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 슬롯에 모두 넣을 수 없습니다. 자리나 시간이 모자라거나, 도즈나 레이아웃이 없어 전류가 다른 슬롯의 시간을 계산할 수 없는 의뢰가 있습니다. 뒤 슬롯을 늘리거나 하나 더 연 뒤에 다시 미루세요.",
-    en: "Taking them in the order they were requested, the slots ahead cannot hold everything chosen. Seats or minutes run out, or one has no dose or layout to calculate its time by at another beam current. Extend a later slot or open another one, then try again.",
+    ko: "고른 의뢰를 의뢰받은 순서대로 뒤 슬롯에 모두 넣을 수 없습니다. 자리나 시간이 모자라거나, 기판 두께 때문에 함께 넣을 수 없거나, 그 슬롯의 노광 시간을 계산할 수 없는 의뢰가 있습니다. 뒤 슬롯을 늘리거나 하나 더 연 뒤에 다시 미루세요.",
+    en: "Taking them in the order they were requested, the slots ahead cannot hold everything chosen. Seats or minutes run out, a substrate thickness keeps one from going in with the others, or an exposure time cannot be calculated for the slot. Extend a later slot or open another one, then try again.",
   },
   betaErrDeferralTargetFull: {
-    ko: "고른 의뢰를 이 슬롯에 모두 넣을 수 없어 아무것도 옮기지 않았습니다. 자리나 시간이 모자라거나, 도즈나 레이아웃이 없어 이 슬롯의 시간을 계산할 수 없는 의뢰가 있습니다. 의뢰를 덜 고르거나 다른 슬롯을 고르세요.",
-    en: "This slot cannot hold everything chosen, so nothing was moved. Seats or minutes run out, or one has no dose or layout to calculate its time by here. Choose fewer commitments or another slot.",
+    ko: "고른 의뢰를 이 슬롯에 모두 넣을 수 없어 아무것도 옮기지 않았습니다. 자리나 시간이 모자라거나, 기판 두께 때문에 함께 넣을 수 없거나, 이 슬롯의 노광 시간을 계산할 수 없는 의뢰가 있습니다. 의뢰를 덜 고르거나 다른 슬롯을 고르세요.",
+    en: "This slot cannot hold everything chosen, so nothing was moved. Seats or minutes run out, a substrate thickness keeps one from going in with the others, or an exposure time cannot be calculated here. Choose fewer commitments or another slot.",
   },
   betaErrDeferralChooseSlot: {
-    ko: "뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣을 수 없습니다. 페이지를 새로 열고 옮길 슬롯을 고르세요.",
-    en: "It is not certain which machine the later slots run on, so they cannot be filled in turn. Reopen the page and choose the slot to move to.",
+    ko: "이 슬롯이나 뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣을 수 없습니다. 페이지를 새로 열고 옮길 슬롯을 고르세요.",
+    en: "It is not certain which machine this slot or the later ones run on, so they cannot be filled in turn. Reopen the page and choose the slot to move to.",
   },
   betaErrDeferralTargetGone: {
-    ko: "고른 슬롯이 그 사이 닫혔거나 날짜가 지나 아무것도 옮기지 않았습니다. 페이지를 새로 열고 다른 슬롯을 고르세요.",
-    en: "The slot you chose has closed or its day has passed, so nothing was moved. Reopen the page and choose another slot.",
+    ko: "고른 슬롯으로는 이제 옮길 수 없어 아무것도 옮기지 않았습니다. 그 사이 닫혔거나 지났거나, 날짜나 공정이 바뀌었을 수 있습니다. 페이지를 새로 열고 다른 슬롯을 고르세요.",
+    en: "The slot you chose can no longer take this work, so nothing was moved. It may have closed or passed, or its day or process may have changed. Reopen the page and choose another slot.",
   },
 
   // Unit 87, editing 의뢰 시 유의사항 on the site. One contiguous block,
@@ -4202,9 +4207,12 @@ export const dictionary = {
     en: "The process manager opens slots manually on Process slots. Automatic placement resumes with the saved schedule.",
   },
   // The question in front of a stop, asked only when it would close something.
+  // THE SLOT AND NOT ITS DATE. What the placer will not lay again is the run's own
+  // named day, and a slot somebody moved to another day is closed on that other
+  // day, where a changed schedule may still lay a new one.
   betaTimetableHaltWarning: {
-    ko: "중단하면 앞으로의 정기 슬롯 가운데 예약이 없는 것을 함께 닫습니다. 닫은 날짜는 정기 배치를 다시 시작해도 돌아오지 않습니다.",
-    en: "Stopping also closes this run's coming slots that nobody has reserved. The dates it closes do not come back when placement resumes.",
+    ko: "중단하면 앞으로의 정기 슬롯 가운데 예약이 없는 것을 함께 닫습니다. 닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다.",
+    en: "Stopping also closes this run's coming slots that nobody has reserved. A slot it closes does not reopen when placement resumes.",
   },
   betaTimetableHaltCloses: { ko: "닫힐 슬롯", en: "Slots to close" },
   betaTimetableHaltStays: { ko: "예약이 있어 열어 두는 슬롯", en: "Reserved slots left open" },
@@ -4223,8 +4231,8 @@ export const dictionary = {
     en: "No placed slot is still open ahead.",
   },
   betaTimetableResumed: {
-    ko: "다시 시작했습니다. 지금 배치하기를 누르면 저장한 일정대로 슬롯을 깔고, 이미 닫은 날짜는 건너뜁니다.",
-    en: "Resumed. Place slots now lays its slots by the saved schedule and skips the dates already closed.",
+    ko: "다시 시작했습니다. 지금 배치하기를 누르면 저장한 일정대로 새 슬롯을 깔고, 이미 닫은 슬롯은 다시 열지 않습니다.",
+    en: "Resumed. Place slots now lays new slots by the saved schedule and does not reopen the ones already closed.",
   },
 
   // The long process descriptions on /steps/<type>. One contiguous block,

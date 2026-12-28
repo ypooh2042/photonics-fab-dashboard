@@ -9,8 +9,8 @@ import type { StandingSlot } from "@/lib/beta/slot-timetable-commands";
 /**
  * THE QUESTION IN FRONT OF STOPPING A RUN, WHICH CLOSES WHAT NOBODY HAS RESERVED.
  *
- * `그래 함께 닫는 방향으로 가자.` A closed slot does not come back and neither does
- * its date, so the days are named before the press rather than counted after it.
+ * `그래 함께 닫는 방향으로 가자.` No route reopens a slot, so the ones it closes are
+ * named by their days before the press rather than counted after it.
  *
  * SlotControls' close question in every part: the danger notice, the danger press
  * and the quiet way out, with no name to type back because the rows are kept. The

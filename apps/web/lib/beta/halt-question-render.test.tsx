@@ -3,6 +3,8 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
 import TimetableCard from "@/app/(beta)/slots/timetables/TimetableCard";
+import { addDaysToLabDate, labToday } from "./lab-time";
+import { weekdayName } from "./slot-calendar";
 import type { StandingSlot } from "./slot-timetable-commands";
 import { DEFAULT_SLOT_TIMETABLE_SCHEDULES, resolvedTimetable } from "./slot-timetables";
 
@@ -20,9 +22,10 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const RUN = "e-beam 노광";
-const EMPTY: StandingSlot = { slotId: 1, onDate: "2030-01-01", bookings: 0 };
-const EMPTY_LATER: StandingSlot = { slotId: 3, onDate: "2030-01-29", bookings: 0 };
-const RESERVED: StandingSlot = { slotId: 2, onDate: "2030-01-15", bookings: 2 };
+const day = (ahead: number) => addDaysToLabDate(labToday(), ahead);
+const EMPTY: StandingSlot = { slotId: 1, onDate: day(4), bookings: 0 };
+const EMPTY_LATER: StandingSlot = { slotId: 3, onDate: day(32), bookings: 0 };
+const RESERVED: StandingSlot = { slotId: 2, onDate: day(18), bookings: 2 };
 
 let root: Root;
 let host: HTMLElement;
@@ -57,7 +60,7 @@ function show(open: readonly StandingSlot[], halted = false) {
           placed={[]}
           halted={halted}
           open={open}
-          today="2029-12-28"
+          today={labToday()}
         />
       </LanguageProvider>,
     ),
@@ -74,9 +77,9 @@ describe("the press that stops a run", () => {
     await press("정기 배치 중단");
 
     expect(posts).toEqual([]);
-    expect(says()).toContain("닫힐 슬롯 · 2 · 2030-01-01 (화), 2030-01-29 (화)");
+    expect(says()).toContain(`닫힐 슬롯 · 2 · ${[EMPTY, EMPTY_LATER].map(({ onDate }) => `${onDate} (${weekdayName(onDate, "ko")})`).join(", ")}`);
     expect(says()).toContain("예약이 있어 열어 두는 슬롯 · 1");
-    expect(says()).toContain("다시 시작해도 돌아오지 않습니다");
+    expect(says()).toContain("닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다");
     expect(control("정기 배치 중단")?.getAttribute("aria-expanded")).toBe("true");
   });
 
