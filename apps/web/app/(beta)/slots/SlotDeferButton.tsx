@@ -11,6 +11,7 @@ import {
   minutesLine,
   minutesThere,
   pickedInOrder,
+  pickKey,
   standingTarget,
   toggledAll,
   toggledPick,
@@ -104,9 +105,15 @@ export default function SlotDeferButton({
    */
   const [moving, setMoving] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
-  /** What the move did, kept so the outcome can be read after the refresh. */
-  const [moved, setMoved] = useState<{ movedCount: number; targetCount: number } | null>(null);
-  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  /**
+   * What the move did, kept so the outcome can be read after the refresh, and
+   * whose move it was. The refresh follows one commitment to its new slot, and a
+   * later one may put another's under the same address.
+   */
+  const [moved, setMoved] = useState<{ movedCount: number; targetCount: number; of: string } | null>(null);
+  const movable = scope.kind === "one" ? pickKey(scope.booking) : `slot/${slotId}`;
+  const outcome = moved?.of === movable ? moved : null;
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [chosenTarget, setChosenTarget] = useState<DeferTarget>(() => firstTarget(destinations));
   const target = destinations.slots.length === 0 ? null : standingTarget(destinations, chosenTarget);
   // Kept mounted across every phase below, which is what makes this focus call
@@ -124,6 +131,12 @@ export default function SlotDeferButton({
     armRef.current?.focus();
   }
 
+  /** Another slot is another question, so the last one's refusal goes with it. */
+  function retarget(next: DeferTarget) {
+    setChosenTarget(next);
+    setFailure(null);
+  }
+
   async function defer() {
     const chosen: readonly DeferPick[] =
       scope.kind === "one" ? [scope.booking] : pickedInOrder(scope.choices, picked);
@@ -136,7 +149,13 @@ export default function SlotDeferButton({
       {
         type: "defer",
         slotId,
-        bookings: chosen.map(({ bookingId, subject: about }) => ({ bookingId, subject: about })),
+        // The minutes on the screen at this press, which the server holds the move
+        // to. In turn there are none on it, so none are sent.
+        bookings: chosen.map(({ bookingId, subject: about }) => ({
+          bookingId,
+          subject: about,
+          ...(target === "in-turn" ? {} : { shownMinutes: minutesThere(destinations, target, bookingId) }),
+        })),
         ...(target === "in-turn" ? {} : { toSlotId: target }),
       },
     );
@@ -148,13 +167,21 @@ export default function SlotDeferButton({
       // raised a loading count or opened a window. `onDisarm` is deliberately
       // not called here.
       setFailure(result.failure);
+      // BookingPanel's answer to `booking_changed`, for its reason: new minutes
+      // put under a live 옮기기 are moved at by the second half of a double press
+      // before anybody reads them. So the slot is let go, and picking it again is
+      // what shows them.
+      if (result.failure.key === "betaErrDeferralMinutesChanged") {
+        setChosenTarget(null);
+        router.refresh();
+      }
       return;
     }
     // The field is nullable because three of the four commands on this route
     // move nothing and answer null for it; `defer` never does. Guarded rather
     // than asserted, because the one thing that must not happen is a press that
     // succeeded and said nothing at all, and a wire shape is not a promise.
-    if (result.data.deferral !== null) setMoved(result.data.deferral);
+    if (result.data.deferral !== null) setMoved({ ...result.data.deferral, of: movable });
     // Closes the question without taking focus, which is the one place this
     // differs from `disarm` above: a reader who cancelled wants the arm back
     // under their finger, and a reader whose move landed wants to read the
@@ -217,7 +244,7 @@ export default function SlotDeferButton({
         </button>
       </div>
 
-      {!armed && moved !== null ? (
+      {!armed && outcome !== null ? (
         /* The outcome, which the refresh cannot say on its own: a card whose
            holdings are gone looks the same as a card that never had any.
            "Nothing to move" is its own sentence, because that is what pressing
@@ -240,9 +267,9 @@ export default function SlotDeferButton({
               design-system.css carries the measurement and what the grade
               means. */}
           <p className="notice notice-done">
-            {t(moved.movedCount === 0 ? "betaSlotsDeferredNone" : "betaSlotsDeferredDone")}
+            {t(outcome.movedCount === 0 ? "betaSlotsDeferredNone" : "betaSlotsDeferredDone")}
           </p>
-          {moved.movedCount === 0 ? null : (
+          {outcome.movedCount === 0 ? null : (
             <p className="meta">
               {/* Name then figure, which is the order these two read in, so
                   `unbroken` rather than `withUnit`. Neither may end a line
@@ -254,9 +281,9 @@ export default function SlotDeferButton({
                   `factRun` here would undo: `unbroken` rewrites every space it
                   is given, and the English run reads `Slots they went to 3`.
                   Only the separator was hand-spelled, and only it moves. */}
-              {`${t("betaSlotsDeferredCommissions")}${NBSP}${moved.movedCount}`}
+              {`${t("betaSlotsDeferredCommissions")}${NBSP}${outcome.movedCount}`}
               {FACT_SEPARATOR}
-              {`${t("betaSlotsDeferredRuns")}${NBSP}${moved.targetCount}`}
+              {`${t("betaSlotsDeferredRuns")}${NBSP}${outcome.targetCount}`}
             </p>
           )}
         </>
@@ -272,9 +299,9 @@ export default function SlotDeferButton({
           target={target}
           busy={busy}
           failure={failure}
-          onToggle={(bookingId) => setPicked(toggledPick(picked, bookingId))}
+          onToggle={(choice) => setPicked(toggledPick(picked, choice))}
           onToggleAll={() => setPicked(toggledAll(scope.choices, picked))}
-          onTarget={setChosenTarget}
+          onTarget={retarget}
           onConfirm={() => void defer()}
           // The element has already closed and handed focus back to the arm,
           // so this only lets go of the question.
@@ -289,7 +316,7 @@ export default function SlotDeferButton({
             destinations={destinations}
             target={target}
             busy={busy}
-            onTarget={setChosenTarget}
+            onTarget={retarget}
           />
           {scope.reservedMinutes === null ? null : (
             <p className="meta">

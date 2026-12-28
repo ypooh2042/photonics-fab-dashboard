@@ -75,7 +75,7 @@ function exposureIn(slotId: number, owner: ActiveCaller, at: number) {
     owner.userId,
     MINUTES_EACH,
   );
-  return { bookingId, subject: { kind: "step", stepId } };
+  return { bookingId, subject: { kind: "step", stepId }, shownMinutes: MINUTES_EACH };
 }
 
 /** The second process, loaded and waiting to be told to press. */

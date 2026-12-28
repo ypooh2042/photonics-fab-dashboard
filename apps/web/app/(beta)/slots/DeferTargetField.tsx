@@ -13,7 +13,9 @@ const IN_TURN = "in-turn";
 
 /** What the press will do for the choice as it stands. */
 function warningKey(inTurn: DeferDestinations["inTurn"], target: DeferTarget): DictKey {
-  if (target === null) return "betaSlotsDeferWarningChoose";
+  // Not chosen has two reasons: the machine is uncertain, or a slot that was picked
+  // is to be picked again.
+  if (target === null) return inTurn === null ? "betaSlotsDeferWarningChoose" : "betaSlotsDeferWarningAgain";
   if (target !== IN_TURN) return "betaSlotsDeferWarningOne";
   return inTurn === "run" ? "betaSlotsDeferWarningRun" : "betaSlotsDeferWarning";
 }

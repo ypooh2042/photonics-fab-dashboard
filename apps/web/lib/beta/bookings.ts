@@ -53,6 +53,7 @@ import { requirementSet, type SlotRequirementSet } from "./slot-requirements";
 import { slotHeadingKey } from "./slot-naming";
 import type { DeferralPickRow, PickRow } from "./slot-pick-naming";
 import { SLOT_STEP_FLOW_TYPE } from "./slot-coverage";
+import { pickKey } from "./defer-pick";
 import type { RationedDay } from "./slot-schedule";
 import { slotIntake } from "./slot-step-types";
 import {
@@ -1540,6 +1541,12 @@ export interface DeferPick {
   readonly subject: BookingSubject;
 }
 
+/** A chosen booking as the press sends it. */
+export interface DeferRequest extends DeferPick {
+  /** What the page showed it would hold in the slot picked. Absent where the slots are filled in turn, which shows none. */
+  readonly shownMinutes?: MinutesInSlot;
+}
+
 /** One commitment the deferral popup offers, which is what the operator picks from. */
 export interface DeferChoice extends DeferPick {
   readonly title: string;
@@ -1727,24 +1734,16 @@ export interface DeferralResult {
 export function deferSlotBookings(
   operator: OperatorCaller,
   slotId: SlotId,
-  chosen: readonly DeferPick[],
+  chosen: readonly DeferRequest[],
   toSlotId?: SlotId,
 ): DeferralResult {
   const db = getDb();
-  const nameOf = (bookingId: number, stepId: number | null, commissionId: number | null) =>
-    `${bookingId}/${stepId}/${commissionId}`;
-  const wanted = new Set(
-    chosen.map(({ bookingId, subject }) =>
-      subject.kind === "step"
-        ? nameOf(bookingId, subject.stepId, null)
-        : nameOf(bookingId, null, subject.commissionId),
-    ),
-  );
+  const wanted = new Map(chosen.map((one) => [pickKey(one), one.shownMinutes]));
+  const keyOf = ({ bookingId, stepId, commissionId }: Pick<SlotCommitment, "bookingId" | "stepId" | "commissionId">) =>
+    pickKey({ bookingId, subject: subjectFrom({ id: bookingId, flow_step_id: stepId, commission_id: commissionId }) });
   const apply = db.transaction((): DeferralResult => {
     const slot = readSlotToDefer(db, operator, slotId);
-    const held = commitmentsIn(db, slot.id).filter((one) =>
-      wanted.has(nameOf(one.bookingId, one.stepId, one.commissionId)),
-    );
+    const held = commitmentsIn(db, slot.id).filter((one) => wanted.has(keyOf(one)));
 
     // THE IDEMPOTENCE GUARANTEE, AND THIS IS THE WHOLE OF IT. The operation's end
     // state is "none of the chosen bookings is in this slot", so one that has
@@ -1763,8 +1762,21 @@ export function deferSlotBookings(
     if (held.length === 0) return { movedCount: 0, targetCount: 0 };
 
     const targets = deferralTargets(slot, laterSlotsOf(db, operator, slot), toSlotId);
+    const asked = bookingsToDefer(db, slot, held, targets);
+
+    // THE MINUTES ARE THE ONES THE OPERATOR READ, which is bookSubject's rule about
+    // `shownMinutes`: the slot's current can change between the page and the press,
+    // and 15 minutes shown was 33 stored. Asked before the room is, because a slot
+    // too full at minutes nobody has seen is not yet a reason anybody can act on.
+    if (toSlotId !== undefined) {
+      const changed = held.filter((one, at) => minutesIn(toSlotId, asked[at]) !== wanted.get(keyOf(one)));
+      if (changed.length > 0) {
+        throw new AccountError("deferral_minutes_changed", { toSlotId, changed: changed.length });
+      }
+    }
+
     const plan = planDeferral(
-      bookingsToDefer(db, slot, held, targets),
+      asked,
       targets.map((to) => roomIn(db, to)),
     );
 
@@ -1860,11 +1872,18 @@ export const bookingCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("defer"),
     slotId: slotIdSchema,
     bookings: z
-      .array(z.object({ bookingId: bookingIdSchema, subject: bookingSubjectSchema }))
+      .array(
+        z.object({
+          bookingId: bookingIdSchema,
+          subject: bookingSubjectSchema,
+          shownMinutes: z.union([z.number().nonnegative(), z.null(), z.literal("unpriceable")]).optional(),
+        }),
+      )
       .min(1)
       .max(DEFER_CHOICE_MAX),
     toSlotId: slotIdSchema.optional(),
-  }),
+    // A picked slot shows its minutes, so a press that names one can say them.
+  }).refine((sent) => sent.toSlotId === undefined || sent.bookings.every((one) => one.shownMinutes !== undefined)),
 ]);
 
 export type BookingCommand = z.infer<typeof bookingCommandSchema>;

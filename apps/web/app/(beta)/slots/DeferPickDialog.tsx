@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import type { DeferChoice, DeferDestinations } from "@/lib/beta/bookings";
 import type { PostFailure } from "@/lib/beta/client";
-import { allPicked, minutesLine, minutesThere, type DeferTarget } from "@/lib/beta/defer-pick";
+import { allPicked, minutesLine, minutesThere, pickKey, type DeferTarget } from "@/lib/beta/defer-pick";
 import { displayNameFor } from "@/lib/beta/person-name";
 import DeferTargetField from "./DeferTargetField";
 
@@ -43,12 +43,13 @@ export default function DeferPickDialog({
   readonly subject: string;
   /** What the slot holds, in the order the lab was asked. */
   readonly choices: readonly DeferChoice[];
-  readonly picked: ReadonlySet<number>;
+  /** The ticked rows, by `pickKey`. */
+  readonly picked: ReadonlySet<string>;
   readonly destinations: DeferDestinations;
   readonly target: DeferTarget;
   readonly busy: boolean;
   readonly failure: PostFailure | null;
-  readonly onToggle: (bookingId: number) => void;
+  readonly onToggle: (choice: DeferChoice) => void;
   readonly onToggleAll: () => void;
   readonly onTarget: (target: DeferTarget) => void;
   readonly onConfirm: () => void;
@@ -57,7 +58,7 @@ export default function DeferPickDialog({
   const { t, lang } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const ready = target !== null && choices.some((choice) => picked.has(choice.bookingId));
+  const ready = target !== null && choices.some((choice) => picked.has(pickKey(choice)));
 
   // Every way out goes through the element's own `close`, so Escape and 미루기
   // 취소 are one transition, and the element hands focus back to the arm.
@@ -112,14 +113,14 @@ export default function DeferPickDialog({
                   </label>
                 </li>
                 {choices.map((choice) => (
-                  <li className="layer-pick-row" key={choice.bookingId}>
+                  <li className="layer-pick-row" key={pickKey(choice)}>
                     <label>
                       <input
                         type="checkbox"
                         name={`deferPick${choice.bookingId}`}
-                        checked={picked.has(choice.bookingId)}
+                        checked={picked.has(pickKey(choice))}
                         disabled={busy}
-                        onChange={() => onToggle(choice.bookingId)}
+                        onChange={() => onToggle(choice)}
                       />
                       <span className="body-strong">{choice.title}</span>
                       <span className="step-sum">{displayNameFor(choice.requester, lang)}</span>

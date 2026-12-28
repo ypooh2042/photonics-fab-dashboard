@@ -15,7 +15,9 @@ import { translate } from "@/lib/i18n";
  * Which rows of the deferral popup are ticked, and what 옮기기 sends from them.
  * The rows are the slot's commitments in the order the lab was asked.
  */
-const ROWS = [{ bookingId: 11 }, { bookingId: 7 }, { bookingId: 30 }] as const;
+const row = (bookingId: number, commissionId = bookingId) =>
+  ({ bookingId, subject: { kind: "commission", commissionId } }) as never as Parameters<typeof toggledPick>[1];
+const ROWS = [row(11), row(7), row(30)];
 
 describe("ticking the deferral popup's rows", () => {
   it("opens with nothing to send", () => {
@@ -24,22 +26,30 @@ describe("ticking the deferral popup's rows", () => {
   });
 
   it("ticks one row and unticks it again", () => {
-    const once = toggledPick(new Set(), 7);
+    const once = toggledPick(new Set(), row(7));
     expect(pickedInOrder(ROWS, once).map((row) => row.bookingId)).toEqual([7]);
-    expect(pickedInOrder(ROWS, toggledPick(once, 7))).toEqual([]);
+    expect(pickedInOrder(ROWS, toggledPick(once, row(7)))).toEqual([]);
   });
 
   it("sends the ticked rows in the slot's order, whatever order they were ticked in", () => {
-    const ticked = toggledPick(toggledPick(new Set(), 30), 11);
+    const ticked = toggledPick(toggledPick(new Set(), row(30)), row(11));
     expect(pickedInOrder(ROWS, ticked).map((row) => row.bookingId)).toEqual([11, 30]);
   });
 
   it("ticks every row from 전체 선택, and unticks every row once all are ticked", () => {
-    const some = toggledPick(new Set(), 7);
+    const some = toggledPick(new Set(), row(7));
     const all = toggledAll(ROWS, some);
     expect(pickedInOrder(ROWS, all).map((row) => row.bookingId)).toEqual([11, 7, 30]);
     expect(allPicked(ROWS, all)).toBe(true);
     expect(pickedInOrder(ROWS, toggledAll(ROWS, all))).toEqual([]);
+  });
+
+  it("does not carry a tick to other work under the same number", () => {
+    const ticked = toggledPick(new Set(), row(7));
+    const reread = [row(7, 8), row(30)];
+    expect(pickedInOrder(reread, ticked)).toEqual([]);
+    expect(allPicked([row(7, 8)], ticked)).toBe(false);
+    expect(pickedInOrder([row(30), row(7)], ticked)).toEqual([row(7)]);
   });
 
   it("does not count an empty list as all ticked", () => {

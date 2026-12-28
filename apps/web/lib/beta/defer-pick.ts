@@ -1,31 +1,45 @@
 import type { DictKey } from "@/lib/i18n";
+import type { BookingSubject } from "./bookings";
 import { unbroken, withUnit } from "./fact-run";
 import type { MinutesInSlot } from "./slot-deferral";
 
 /**
- * The ticks on the deferral popup, as a set of booking ids, and what 옮기기
- * sends from them.
+ * The ticks on the deferral popup, as a set of `pickKey`s, and what 옮기기 sends
+ * from them.
  *
  * A SET AND NOT A FLAG PER ROW, because the rows are re-read on every refresh
  * and a tick has to survive by identity rather than by position.
  */
 interface Row {
   readonly bookingId: number;
+  readonly subject: BookingSubject;
 }
 
-export function toggledPick(picked: ReadonlySet<number>, bookingId: number): ReadonlySet<number> {
+/**
+ * WHICH BOOKING THIS IS, for the server and for everything a page remembers
+ * between two reads of its rows.
+ *
+ * The number is not enough: a cancelled booking's goes to the next one, so a tick
+ * kept by number alone came back on somebody else's work after a refresh.
+ */
+export function pickKey({ bookingId, subject }: Row): string {
+  return `${bookingId}/${subject.kind}/${subject.kind === "step" ? subject.stepId : subject.commissionId}`;
+}
+
+export function toggledPick(picked: ReadonlySet<string>, row: Row): ReadonlySet<string> {
   const next = new Set(picked);
-  if (!next.delete(bookingId)) next.add(bookingId);
+  const key = pickKey(row);
+  if (!next.delete(key)) next.add(key);
   return next;
 }
 
-export function allPicked(rows: readonly Row[], picked: ReadonlySet<number>): boolean {
-  return rows.length > 0 && rows.every((row) => picked.has(row.bookingId));
+export function allPicked(rows: readonly Row[], picked: ReadonlySet<string>): boolean {
+  return rows.length > 0 && rows.every((row) => picked.has(pickKey(row)));
 }
 
 /** 전체 선택: every row, or none once every row is already ticked. */
-export function toggledAll(rows: readonly Row[], picked: ReadonlySet<number>): ReadonlySet<number> {
-  return allPicked(rows, picked) ? new Set() : new Set(rows.map((row) => row.bookingId));
+export function toggledAll(rows: readonly Row[], picked: ReadonlySet<string>): ReadonlySet<string> {
+  return allPicked(rows, picked) ? new Set() : new Set(rows.map(pickKey));
 }
 
 /**
@@ -33,8 +47,8 @@ export function toggledAll(rows: readonly Row[], picked: ReadonlySet<number>): R
  * The server re-reads that order anyway; sending it this way keeps the wire
  * from looking like it means something else.
  */
-export function pickedInOrder<T extends Row>(rows: readonly T[], picked: ReadonlySet<number>): readonly T[] {
-  return rows.filter((row) => picked.has(row.bookingId));
+export function pickedInOrder<T extends Row>(rows: readonly T[], picked: ReadonlySet<string>): readonly T[] {
+  return rows.filter((row) => picked.has(pickKey(row)));
 }
 
 /** Where 옮기기 sends the ticked rows: one slot's id, the slots ahead in turn, or not chosen yet. */

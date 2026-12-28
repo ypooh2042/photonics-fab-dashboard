@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { DeferDestinations, DeferPick } from "@/lib/beta/bookings";
+import { pickKey } from "@/lib/beta/defer-pick";
 import SlotDeferButton from "../../SlotDeferButton";
 
 /**
@@ -39,16 +40,26 @@ export default function HeldDeferral({
   readonly subject: string;
   readonly destinations: DeferDestinations;
 }) {
-  const [armed, setArmed] = useState(false);
+  /**
+   * The commitment and the slot the open question is about, or null with none open.
+   *
+   * NOT A BOOLEAN, because a refresh can hand this same component another
+   * commitment under the same number, and a question answered about the first must
+   * not be pressed about the second. It is let go rather than hidden, so it does
+   * not open again by itself. The slot is started over by the press that opens it.
+   */
+  const [armedFor, setArmedFor] = useState<string | null>(null);
+  const asked = `${slotId}/${pickKey(booking)}`;
+  if (armedFor !== null && armedFor !== asked) setArmedFor(null);
   return (
     <SlotDeferButton
       slotId={slotId}
       subject={subject}
       scope={{ kind: "one", booking, reservedMinutes }}
       destinations={destinations}
-      armed={armed}
-      onArm={() => setArmed(true)}
-      onDisarm={() => setArmed(false)}
+      armed={armedFor === asked}
+      onArm={() => setArmedFor(asked)}
+      onDisarm={() => setArmedFor(null)}
     />
   );
 }

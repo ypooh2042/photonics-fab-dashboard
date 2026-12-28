@@ -182,8 +182,16 @@ const send = (operator: ActiveCaller, slotId: number, chosen: readonly unknown[]
     bookings.bookingCommandSchema.parse({ type: "defer", slotId, bookings: chosen, toSlotId }),
   ).deferral;
 
-const defer = (operator: ActiveCaller, slotId: number, bookingIds: readonly number[], toSlotId?: number) =>
-  send(operator, slotId, named(bookingIds), toSlotId);
+/** And, with one slot picked, the minutes that popup shows for each. */
+function defer(operator: ActiveCaller, slotId: number, bookingIds: readonly number[], toSlotId?: number) {
+  if (toSlotId === undefined) return send(operator, slotId, named(bookingIds));
+  const picked = bookings.deferDestinationsOf(operator as never, slotId as never).slots.find((slot) => slot.id === toSlotId);
+  const shown = named(bookingIds).map((one) => ({
+    ...one,
+    shownMinutes: picked?.takes.find((take) => take.bookingId === one.bookingId)?.minutes ?? null,
+  }));
+  return send(operator, slotId, shown, toSlotId);
+}
 
 /** The refusal's code, and that it moved nothing. */
 function refusal(attempt: () => unknown): string {
@@ -570,6 +578,79 @@ describe("a slot the operator picked", () => {
       { id: byHand, when: day(9), beamCurrentNa: 2, openedByHand: true },
       { id: later, when: day(14), beamCurrentNa: CURRENT_NA, openedByHand: false },
     ]);
+  });
+});
+
+/** The same rule a designer's own press is held to, `shownMinutes` and `booking_changed`. */
+describe("minutes that are no longer the ones shown", () => {
+  function scene() {
+    const operator = person("op_one");
+    const source = ebeamOn(day(7), null, { current: 20 });
+    const target = ebeamOn(day(9), operator, { current: 5 });
+    const asked = [exposureIn(source, "designer_one"), exposureIn(source, "designer_two", 3_000_000)];
+    const read = () => {
+      const { takes } = bookings.deferDestinationsOf(operator as never, source as never).slots.find((slot) => slot.id === target)!;
+      return named(asked.map((one) => one.id)).map((one) => ({
+        ...one,
+        shownMinutes: takes.find((take) => take.bookingId === one.bookingId)!.minutes,
+      }));
+    };
+    const setCurrent = (na: number) => fixture.db.prepare("UPDATE slots SET beam_current_na = ? WHERE id = ?").run(na, target);
+    return { operator, source, target, asked, read, setCurrent };
+  }
+
+  it("moves nothing when the slot's current changed after they were read, and moves at the new ones once read", () => {
+    const { operator, source, target, asked, read, setCurrent } = scene();
+    const shown = read();
+    setCurrent(2);
+
+    expect(refusal(() => send(operator, source, shown, target))).toBe("deferral_minutes_changed");
+    const again = read();
+    expect(again).not.toEqual(shown);
+    expect(send(operator, source, again, target)).toEqual({ movedCount: 2, targetCount: 1 });
+    expect(asked.map((one) => whereIs(one.id).minutes)).toEqual(again.map((one) => one.shownMinutes));
+  });
+
+  it("moves nothing when only one of those chosen changed", () => {
+    const { operator, source, target, asked, read } = scene();
+    const shown = read();
+    fixture.db
+      .prepare("UPDATE flow_steps SET planned_params = ? WHERE id = ?")
+      .run(JSON.stringify({ exposures: [{ doseUcCm2: DOSE * 4 }] }), asked[1].exposureId);
+
+    expect(refusal(() => send(operator, source, shown, target))).toBe("deferral_minutes_changed");
+    expect(send(operator, source, shown.slice(0, 1), target)).toEqual({ movedCount: 1, targetCount: 1 });
+  });
+
+  it("is what a time that can now be calculated, or no longer can, is answered with", () => {
+    const { operator, source, target, asked, read } = scene();
+    const params = (json: string) =>
+      fixture.db.prepare("UPDATE flow_steps SET planned_params = ? WHERE id = ?").run(json, asked[0].exposureId);
+    const priced = read().slice(0, 1);
+    params("{}");
+    const unpriced = read().slice(0, 1);
+    expect(unpriced[0].shownMinutes).toBe("unpriceable");
+
+    expect(refusal(() => send(operator, source, priced, target))).toBe("deferral_minutes_changed");
+    expect(refusal(() => send(operator, source, unpriced, target))).toBe("deferral_target_full");
+    params(JSON.stringify({ exposures: [{ doseUcCm2: DOSE }] }));
+    expect(refusal(() => send(operator, source, unpriced, target))).toBe("deferral_minutes_changed");
+  });
+
+  it("is not asked of the slots filled in turn, which showed none", () => {
+    const { operator, source, target, asked, setCurrent } = scene();
+    setCurrent(2);
+    const chosen = named(asked.map((one) => one.id)).map((one) => ({ ...one, shownMinutes: 1 }));
+    expect(send(operator, source, chosen)).toEqual({ movedCount: 2, targetCount: 1 });
+    expect(whereIs(asked[0].id).slotId).toBe(target);
+  });
+
+  it("has to be told what was shown for a picked slot", () => {
+    const { source, target, asked } = scene();
+    const parses = (body: object) =>
+      bookings.bookingCommandSchema.safeParse({ type: "defer", slotId: source, bookings: named([asked[0].id]), ...body }).success;
+    expect(parses({ toSlotId: target })).toBe(false);
+    expect(parses({})).toBe(true);
   });
 });
 

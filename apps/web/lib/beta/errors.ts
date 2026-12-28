@@ -89,6 +89,9 @@ export type AccountErrorCode =
   | "deferral_choose_slot"
   | "deferral_target_gone"
   | "deferral_target_full"
+  // booking_changed for a move: the slot picked would hold other minutes than the
+  // ones shown for it, so the operator picks it again and reads them.
+  | "deferral_minutes_changed"
   // Unit 96, changing the layout a chip is drawn from. Appended as one block so
   // a parallel unit's codes merge beside these rather than through them.
   //
@@ -227,6 +230,7 @@ export const STATUS_FOR: Readonly<Record<AccountErrorCode, number>> = {
   deferral_choose_slot: 409,
   deferral_target_gone: 409,
   deferral_target_full: 409,
+  deferral_minutes_changed: 409,
   chip_layout_booked: 409,
   flow_not_finished: 409,
   conversion_refused: 400,
@@ -296,6 +300,7 @@ export const ACCOUNT_ERROR_KEYS: Readonly<Record<AccountErrorCode, DictKey>> = {
   deferral_choose_slot: "betaErrDeferralChooseSlot",
   deferral_target_gone: "betaErrDeferralTargetGone",
   deferral_target_full: "betaErrDeferralTargetFull",
+  deferral_minutes_changed: "betaErrDeferralMinutesChanged",
   chip_layout_booked: "betaErrChipLayoutBooked",
   flow_not_finished: "betaErrFlowNotFinished",
   conversion_refused: "betaErrConversionRefused",

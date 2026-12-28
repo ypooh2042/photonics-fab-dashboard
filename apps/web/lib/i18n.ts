@@ -3321,6 +3321,7 @@ export const dictionary = {
     ko: "이 슬롯이나 뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣지 않습니다. 옮길 슬롯을 고르세요.",
     en: "It is not certain which machine this slot or the later ones run on, so they are not filled in turn. Choose the slot to move to.",
   },
+  betaSlotsDeferWarningAgain: { ko: "옮길 슬롯을 다시 고르세요.", en: "Choose the slot to move to again." },
   betaSlotsDeferReprices: {
     ko: "빔 전류나 레이아웃 규약이 다르면 예상 노광 시간을 다시 계산합니다.",
     en: "Exposure time is recalculated if beam current or layout rules differ.",
@@ -3409,6 +3410,11 @@ export const dictionary = {
   betaErrDeferralChooseSlot: {
     ko: "이 슬롯이나 뒤 슬롯이 어느 장비로 진행되는지 확실하지 않아 차례로 넣을 수 없습니다. 페이지를 새로 열고 옮길 슬롯을 고르세요.",
     en: "It is not certain which machine this slot or the later ones run on, so they cannot be filled in turn. Reopen the page and choose the slot to move to.",
+  },
+  // betaErrBookingChanged for a move, and it ends on the same thing to do.
+  betaErrDeferralMinutesChanged: {
+    ko: "고른 슬롯에서 잡힐 시간이 화면에 보여 준 것과 달라져 아무것도 옮기지 않았습니다. 슬롯을 다시 골라 시간을 확인해 주세요.",
+    en: "Nothing was moved, because the time it takes in that slot is no longer the one shown. Pick the slot again to see the new time.",
   },
   betaErrDeferralTargetGone: {
     ko: "고른 슬롯으로는 이제 옮길 수 없어 아무것도 옮기지 않았습니다. 그 사이 닫혔거나 지났거나, 날짜나 공정이 바뀌었을 수 있습니다. 페이지를 새로 열고 다른 슬롯을 고르세요.",

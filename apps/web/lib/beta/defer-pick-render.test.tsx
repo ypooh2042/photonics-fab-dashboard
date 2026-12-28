@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
 import DeferPickDialog from "@/app/(beta)/slots/DeferPickDialog";
 import HeldDeferral from "@/app/(beta)/slots/holdings/[id]/HeldDeferral";
-import type { DeferChoice, DeferDestinations } from "./bookings";
-import type { DeferTarget } from "./defer-pick";
+import type { DeferChoice, DeferDestinations, DeferPick } from "./bookings";
+import { pickKey, type DeferTarget } from "./defer-pick";
 import { addDaysToLabDate, labToday } from "./lab-time";
 
 // Before react-dom loads, for the reason booking-unsaved-render.test.tsx gives.
@@ -54,7 +54,7 @@ const AHEAD = {
     slot(22, LATER, false, 20),
   ],
 } as unknown as DeferDestinations;
-const MUST_PICK = { inTurn: null, slots: [slot(31, SOON, true, null)] } as unknown as DeferDestinations;
+const MUST_PICK = { inTurn: null, slots: [slot(31, SOON, true, null, [{ bookingId: 9, minutes: null }])] } as unknown as DeferDestinations;
 const NOWHERE: DeferDestinations = { inTurn: "machine", slots: [] };
 
 function documentOf(element: ReactElement): Document {
@@ -73,7 +73,7 @@ function popup(
       open
       subject={`e-beam 노광 · ${labToday()}`}
       choices={choices}
-      picked={new Set(picked)}
+      picked={new Set(choices.filter((one) => picked.includes(one.bookingId)).map(pickKey))}
       destinations={destinations}
       target={target}
       busy={false}
@@ -189,7 +189,7 @@ describe("the slot the flows go to", () => {
 
 /** The holding page's own question, pressed, because what it sends is the part markup cannot show. */
 describe("what one commitment's page sends", () => {
-  const HELD = { bookingId: 9, subject: { kind: "commission", commissionId: 90 } } as never;
+  const HELD = { bookingId: 9, subject: { kind: "commission", commissionId: 90 } } as unknown as DeferPick;
   let posts: unknown[];
   let host: HTMLElement;
   let unmount: () => void;
@@ -234,11 +234,11 @@ describe("what one commitment's page sends", () => {
     await press("다음 런으로 미루기");
     await press("옮기기");
     await press("다음 런으로 미루기");
-    await pick("22");
+    await pick("21");
     await press("옮기기");
     expect(posts).toEqual([
       { type: "defer", slotId: 3, bookings: [HELD] },
-      { type: "defer", slotId: 3, bookings: [HELD], toSlotId: 22 },
+      { type: "defer", slotId: 3, bookings: [{ ...HELD, shownMinutes: 61 }], toSlotId: 21 },
     ]);
   });
 
@@ -267,6 +267,6 @@ describe("what one commitment's page sends", () => {
     expect(posts).toEqual([]);
     await pick("31");
     await press("옮기기");
-    expect(posts).toEqual([{ type: "defer", slotId: 3, bookings: [HELD], toSlotId: 31 }]);
+    expect(posts).toEqual([{ type: "defer", slotId: 3, bookings: [{ ...HELD, shownMinutes: null }], toSlotId: 31 }]);
   });
 });
