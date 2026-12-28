@@ -85,13 +85,13 @@ describe("the press that stops a run", () => {
     );
     expect(host.querySelector('[role="status"] time')).not.toBeNull();
     expect(says()).toContain("닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다");
-    expect(control("확인 접기")?.getAttribute("aria-expanded")).toBe("true");
+    expect(control("정기 배치 중단")?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("sends nothing on 취소 or Escape, and gives the switch its focus back", async () => {
     show([EMPTY]);
     for (const leave of [
-      () => press("확인 접기"),
+      () => press("정기 배치 중단"),
       () => press("취소"),
       () =>
         act(async () => {

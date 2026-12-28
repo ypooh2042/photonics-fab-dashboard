@@ -4220,7 +4220,6 @@ export const dictionary = {
     ko: "중단하면 앞으로의 정기 슬롯 가운데 예약이 없는 것을 함께 닫습니다. 닫은 슬롯은 정기 배치를 다시 시작해도 열리지 않습니다.",
     en: "Stopping also closes this run's coming slots that nobody has reserved. A slot it closes does not reopen when placement resumes.",
   },
-  betaTimetableFold: { ko: "확인 접기", en: "Hide confirmation" },
   betaTimetableHaltCloses: {
     ko: "닫힐 슬롯 {count}개",
     en: "{count} slots to close",

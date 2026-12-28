@@ -194,11 +194,9 @@ export default function TimetableCard({
   const switching = switchPosting || refreshing;
   const switchLabel: DictKey = switching
     ? "betaTimetableSwitching"
-    : asking
-      ? "betaTimetableFold"
-      : placing
-        ? "betaTimetableHalt"
-        : "betaTimetableResume";
+    : placing
+      ? "betaTimetableHalt"
+      : "betaTimetableResume";
 
   /**
    * The date and the weekday it falls on, because the weekday is the fact being
