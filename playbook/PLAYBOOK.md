@@ -103,11 +103,12 @@ git -C ~/fab-dashboard push origin master
 ```
 
 - `--ff-only`가 거절되면 멈추고 이유를 찾는다.
-- `package-lock.json`이 바뀌었으면 병합 다음에 메인 체크아웃에서 `npm ci`를 돌린다.
+- `package-lock.json`이 바뀌었으면 병합 다음에 메인 체크아웃에서 `npm install --no-audit --no-fund`를 돌리고, 잠금 파일이 그대로인지 본다. `npm ci`는 쓰지 않는다. 폴더를 지우고 다시 까는데 이 PC의 npm은 설치 스크립트를 막으므로 `better-sqlite3`의 바이너리가 돌아오지 않을 수 있다.
 - 마이그레이션은 백업한 뒤 병합과 빌드 사이에 `--db <라이브 파일>`로 돌린다. 백업은 `~/fab-dashboard-backups/`에 둔다.
 - `apps/web/public/`에 git 밖의 파일(`intro/`)을 새로 놓거나 이름을 바꿨으면 재시작 전에 한다. `next start`는 켤 때 목록을 한 번 읽어서, 켠 뒤에 넣은 파일은 404가 된다. 같은 이름으로 바꿔 끼우는 것도 재시작까지 한 번에 한다.
 - 재시작한 뒤 `/login`이 200인지, 그 HTML이 부르는 파일이 전부 200인지 본다.
 - 문서와 도구만 바뀌었으면 병합과 푸시만 한다. 빌드하지 않는다.
+- **푸시는 위의 마지막 줄 그대로만 한다.** 인자 없는 `git push`는 지금 있는 작업 브랜치를 공개 저장소에 새로 만든다(`push.autoSetupRemote`가 켜져 있다). 2026-12-30에 그렇게 올라간 브랜치를 바로 지웠다.
 - **푸시 전에 나갈 커밋 전체를 개인정보 검사에 건다.** 도구의 위치는 `RUN-STATE.md`에 있다.
 - v1.0 이전의 커밋 1,242개는 로컬 브랜치 `archive/before-v1.0`에만 있다. 소유자가 공개 저장소에서 뺀 글이 들어 있다. `pre-push` 훅이 막으며 `--no-verify`로 넘기지 않는다. `master`가 모르는 해시는 이 PC에서 `git show <해시>`로 볼 수 있다.
 - 분석기는 `fab-dashboard-gds.service`이고 `/health`로 확인한다.
