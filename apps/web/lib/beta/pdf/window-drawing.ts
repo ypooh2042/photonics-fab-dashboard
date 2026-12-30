@@ -1,4 +1,5 @@
-import { INK, type Faces, type PageOp } from "./page-ops";
+import { fitLines } from "./text-fit";
+import { INK, shifted, type Faces, type PageOp } from "./page-ops";
 import type { FigureMark, FigurePlacement, WindowFigure } from "./window-figure";
 
 /**
@@ -10,14 +11,14 @@ import type { FigureMark, FigurePlacement, WindowFigure } from "./window-figure"
  */
 
 const LETTER_SIZE = 8;
-const NOTE_SIZE = 7;
+const NOTE_SIZE = 8.5;
 /** Room for the y figures on the left and for the +X at the right. */
-const LEFT_ROOM = 26;
-const RIGHT_ROOM = 20;
+const LEFT_ROOM = 34;
+const RIGHT_ROOM = 26;
 /** Room for the chip names above the window and for the x figures under it. */
-const TOP_ROOM = 26;
+const TOP_ROOM = 16;
 const BOTTOM_ROOM = 18;
-const LEGEND_LINE = 12;
+const LEGEND_LINE = 14;
 const MAX_FIGURE_HEIGHT = 420;
 
 /** One line style per Job, told apart without colour. The first is solid, because most windows hold one Job. */
@@ -64,7 +65,7 @@ function label(
   ];
 }
 
-/** As much of a name as its chip is wide. The table under the figure has all of it. */
+/** A long Job name is also printed as its full heading under the drawing. */
 function shortened(text: string, width: number, measure: (text: string) => number): string {
   if (measure(text) <= width) return text;
   const characters = [...text];
@@ -200,7 +201,7 @@ function scaleLabels(figure: WindowFigure, scale: Scale, faces: Faces, bottom: n
           ),
     ),
     ...label(faces, "+X →", { x: right + 2, y: scale.y(0) }, { size: NOTE_SIZE, bold: true }),
-    ...label(faces, "↑ +Y", { x: scale.x(0), y: TOP_ROOM - 5 }, { size: NOTE_SIZE, bold: true, anchor: "middle" }),
+    ...label(faces, "↑ +Y", { x: scale.x(0), y: TOP_ROOM - 7 }, { size: NOTE_SIZE, bold: true, anchor: "middle" }),
   ];
 }
 
@@ -216,19 +217,35 @@ function chipOps(figure: WindowFigure, scale: Scale): readonly PageOp[] {
   }));
 }
 
-/** Each chip's name over the part of it that is drawn, and none over a chip that is not. */
-function chipNames(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
+/** Wrap each name at its neighbours, with extra lines growing upwards.
+ * A lone chip can use the whole width, even when the chip itself is narrow. */
+function chipNames(figure: WindowFigure, scale: Scale, faces: Faces, width: number) {
   const { view } = figure;
-  return figure.chips.flatMap(({ name, rect }) => {
-    const [left, right] = [Math.max(rect.x, view.left), Math.min(rect.x + rect.width, view.right)];
-    if (left > right) return [];
-    return label(
-      faces,
-      shortened(name, Math.max((right - left) * scale.pt - 4, 24), faces.measure("semibold", NOTE_SIZE)),
-      { x: scale.x((left + right) / 2), y: TOP_ROOM - 16 },
-      { size: NOTE_SIZE, bold: true, anchor: "middle" },
-    );
-  });
+  const centres = figure.chips.flatMap(({ name, rect }) => {
+    const left = Math.max(rect.x, view.left);
+    const right = Math.min(rect.x + rect.width, view.right);
+    return left > right ? [] : [{ name, x: scale.x((left + right) / 2) }];
+  }).sort((a, b) => a.x - b.x);
+  const measure = faces.measure("semibold", 10);
+  // If names would take over the figure, print them as regular lines
+  // above it. Those can cross a page boundary without cropping the window.
+  const asList = () => ({ ops: [], height: 0, captions: centres.map(({ name }) => name) });
+  const cell = width / Math.max(1, centres.length);
+  if (cell < 36) return asList();
+  const ops: PageOp[] = [];
+  let height = 0;
+  for (const [at, chip] of centres.entries()) {
+    const lines = fitLines(chip.name, cell - 6, measure);
+    if (lines.length > 10) return asList();
+    height = Math.max(height, lines.length * 13);
+    for (const [i, line] of lines.entries()) {
+      const half = measure(line) / 2;
+      const x = Math.min((at + 1) * cell - half - 3, Math.max(at * cell + half + 3, chip.x));
+      const y = (i - lines.length) * 13 + 6;
+      ops.push(...label(faces, line, { x, y }, { size: 10, bold: true, anchor: "middle" }));
+    }
+  }
+  return { ops, height, captions: [] };
 }
 
 function placementOps(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
@@ -343,7 +360,7 @@ export function windowDrawing(
   source: WindowFigure,
   width: number,
   faces: Faces,
-): { readonly height: number; readonly ops: readonly PageOp[] } {
+): { readonly height: number; readonly ops: readonly PageOp[]; readonly captions: readonly string[] } {
   const figure = legibleFigure(source, faces);
   const scale = scaleOf(figure, width);
   const { view } = figure;
@@ -355,9 +372,11 @@ export function windowDrawing(
     width: (view.right - view.left) * scale.pt + 2,
     height: bottom - TOP_ROOM + 2,
   };
+  const names = chipNames(figure, scale, faces, width);
   const legend = legendOps(figure, bottom + BOTTOM_ROOM, width, faces);
   return {
-    height: bottom + BOTTOM_ROOM + legend.height,
+    captions: names.captions,
+    height: names.height + bottom + BOTTOM_ROOM + legend.height,
     ops: [
       {
         ...clip,
@@ -373,14 +392,14 @@ export function windowDrawing(
           faces,
         ),
       },
-      ...chipNames(figure, scale, faces),
+      ...names.ops,
       ...scaleLabels(figure, scale, faces, bottom),
       ...legend.ops,
-    ],
+    ].map((op) => shifted(op, 0, names.height)),
   };
 }
 
-/** Every name as one line, which is all the room a name has in a drawing. */
+/** Normalise names before measuring their labels. */
 function legibleFigure(figure: WindowFigure, faces: Faces): WindowFigure {
   const oneLine = (name: string) => faces.legible(name).replaceAll("\n", " ");
   return {

@@ -61,30 +61,30 @@ async function save(page, press, what) {
 for (const width of [1440, 400]) {
   const designer = await pageAs("designer_u10", "DesignPass_123", width);
   await designer.goto(`${BASE}/chips/${scene.flow}`, { waitUntil: "networkidle" });
-  await button(designer, "PDF로 내려받기").scrollIntoViewIfNeeded();
+  await button(designer, "플로우 PDF").scrollIntoViewIfNeeded();
   await shot(designer, `flow-button-${width}`);
-  await button(designer, "PDF로 내려받기").click();
+  await button(designer, "플로우 PDF").click();
   const dialog = designer.locator("dialog[open]");
   await shot(designer, `flow-dialog-${width}`);
-  if (width === 1440) await save(designer, () => button(dialog, "PDF로 내려받기").click(), "flow, Jobs in");
+  if (width === 1440) await save(designer, () => button(dialog, "PDF 받기").click(), "flow, Jobs in");
   await designer.goto(`${BASE}/chips/${scene.commissionedFlow}`, { waitUntil: "networkidle" });
-  if (width === 1440) await save(designer, () => button(designer, "PDF로 내려받기").click(), "flow without a Job, no question");
+  if (width === 1440) await save(designer, () => button(designer, "플로우 PDF").click(), "flow without a Job, no question");
   await designer.goto(`${BASE}/slots/${scene.slot}`, { waitUntil: "networkidle" });
-  say({ what: `buttons a designer sees on the slot at ${width}`, count: await button(designer, "Job PDF 내려받기").count() });
+  say({ what: `buttons a designer sees on the slot at ${width}`, count: await button(designer, "슬롯 Job PDF").count() });
 
   const operator = await pageAs("admin_u10", "AdminPass_123", width);
   await operator.goto(`${BASE}/slots/${scene.slot}`, { waitUntil: "networkidle" });
-  await button(operator, "Job PDF 내려받기").scrollIntoViewIfNeeded();
+  await button(operator, "슬롯 Job PDF").scrollIntoViewIfNeeded();
   await shot(operator, `slot-button-${width}`);
-  if (width === 1440) await save(operator, () => button(operator, "Job PDF 내려받기").click(), "slot");
+  if (width === 1440) await save(operator, () => button(operator, "슬롯 Job PDF").click(), "slot");
   await operator.goto(`${BASE}/slots/${scene.emptySlot}`, { waitUntil: "networkidle" });
   await operator.getByText("아직 저장된 Job이 없습니다.").scrollIntoViewIfNeeded();
   await shot(operator, `slot-no-batch-${width}`);
   await operator.goto(`${BASE}/loadings?batch=${scene.batch}`, { waitUntil: "networkidle" });
-  await button(operator, "PDF로 내려받기").scrollIntoViewIfNeeded();
+  await button(operator, "Batch PDF").scrollIntoViewIfNeeded();
   await shot(operator, `batch-button-${width}`);
   if (width === 1440) {
-    await save(operator, () => button(operator, "PDF로 내려받기").click(), "one Batch");
+    await save(operator, () => button(operator, "Batch PDF").click(), "one Batch");
     // A name being saved, held back long enough to press in the middle of it.
     await operator.route("**/api/beta/ebeam-jobs", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -103,12 +103,12 @@ for (const width of [1440, 400]) {
     const disabled = await saving.getAttribute("aria-disabled");
     await shot(operator, "batch-saving-1440");
     say({ what: "a press while the page is saving", requests: asked, disabled });
-    await button(operator, "PDF로 내려받기").waitFor();
-    await save(operator, () => button(operator, "PDF로 내려받기").click(), "one Batch, once its new name is saved");
+    await button(operator, "Batch PDF").waitFor();
+    await save(operator, () => button(operator, "Batch PDF").click(), "one Batch, once its new name is saved");
     await operator.unroute("**/api/beta/ebeam-jobs");
     await operator.route("**/pdf", (route) => route.abort());
     const before = problems.length;
-    await button(operator, "PDF로 내려받기").click();
+    await button(operator, "Batch PDF").click();
     await operator.getByRole("alert").filter({ hasText: "서버에 연결하지 못했습니다" }).waitFor();
     problems.splice(before);
     await shot(operator, "batch-failed-1440");

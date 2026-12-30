@@ -11299,3 +11299,112 @@
   min-width: 0;
   accent-color: var(--color-primary);
 }
+
+/* The completion pill and the three quieter exports share one row at 400px.
+   Keep the familiar shapes, spending the space on words instead of end caps. */
+.beta-root .flow-head {
+  align-items: center;
+  row-gap: var(--space-xs);
+}
+
+.beta-root .flow-tools {
+  gap: var(--space-xxs);
+}
+
+.beta-root .flow-tools > .button-primary,
+.beta-root .flow-tools > .button-secondary-pill {
+  padding-inline: var(--space-sm);
+  margin-inline-end: var(--space-xxs);
+}
+
+.beta-root .flow-tools > .button-pearl-capsule {
+  padding-inline: var(--space-xs);
+}
+
+@media (max-width: 480px) {
+  .beta-root .flow-tools > .button-pearl-capsule {
+    padding-inline: var(--space-xxs);
+  }
+}
+
+/* After a check the heading takes focus. Scroll padding also keeps the last
+   layout choice above the sticky actions when reached by keyboard. */
+.beta-root .flow-file-dialog[open] {
+  grid-template-columns: minmax(0, 1fr);
+  scroll-padding-block-end: 5rem;
+}
+
+.beta-root .flow-file-dialog > :is(h2, [role="alert"][tabindex]):focus-visible {
+  justify-self: start;
+  outline: 2px solid var(--color-primary-focus);
+  outline-offset: var(--space-xxs);
+  border-radius: var(--rounded-xs);
+}
+
+/* Only where the actions stay in view over scrolling text. Elsewhere the row is
+   as wide as its buttons and the line would lie on top of them. */
+.beta-root .flow-file-dialog[open]:has(.completion-owed, .completion-step) > .record-actions {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.beta-root .flow-file-dialog .text-link {
+  text-decoration: underline;
+}
+
+.beta-root .flow-file-dialog .slot-pick-dialog-list {
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+
+.beta-root .flow-file-dialog .slot-pick-dialog-list > .record {
+  padding-block: var(--space-xxs);
+}
+
+.beta-root .file-differences {
+  display: grid;
+  gap: var(--space-xs);
+  border-inline-start: 3px solid var(--color-status-warn);
+  padding-inline-start: var(--space-sm);
+}
+
+.beta-root .flow-file-dialog .notice {
+  padding: 0;
+  font: var(--type-caption-strong);
+}
+
+.beta-root .flow-file-dialog .completion-owed > li + li {
+  border-block-start: 1px solid var(--color-hairline);
+  padding-block-start: var(--space-xs);
+}
+
+.beta-root .dialog-heading {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: space-between;
+  align-items: center;
+}
+
+.beta-root .slot-pick-dialog:has(> .dialog-heading) > [role="status"]:empty {
+  display: none;
+}
+
+.beta-root .slot-pick-dialog:has(> .dialog-heading) .notice {
+  padding: 0;
+}
+
+.beta-root .shared-flow,
+.beta-root .shared-flow > header {
+  display: grid;
+  gap: var(--space-xs);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.beta-root .shared-flow .list-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.beta-root .shared-flow .layout-preview {
+  grid-column: 1 / -1;
+  margin-inline: 0;
+}

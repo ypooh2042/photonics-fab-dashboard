@@ -106,8 +106,8 @@ afterEach(async () => {
 describe("a flow with no link", () => {
   it("says what is shown, what is not and for how long, and makes one on the press", async () => {
     await show();
-    await press("공유");
-    expect(said()).toContain("GDS 원본, 다이싱 의뢰서, 모의 Job과 다른 공정은 보이지 않고");
+    await press("링크 공유");
+    expect(said()).toContain("GDS 원본, 다이싱 의뢰서, 모의 Job, 다른 공정은 공유하지 않습니다");
     expect(said()).toContain("30일 동안");
     expect(address()).toBeNull();
 
@@ -125,7 +125,7 @@ describe("a flow with no link", () => {
   it("says why when the making is refused, and can be pressed again", async () => {
     answer = (sent) => (sent.type === "share" ? refusal("throttled", 429) : undefined);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 만들기");
     expect(alert()).toContain("시도가 너무 많습니다");
     expect(button("링크 만들기")?.getAttribute("aria-disabled")).toBeNull();
@@ -138,7 +138,7 @@ describe("a flow with no link", () => {
       return refusal("internal", 500);
     };
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 만들기");
     expect(asked()).toEqual(["read", "share", "read"]);
     expect(address()?.value).toBe(addressOf(NEXT));
@@ -150,7 +150,7 @@ describe("a flow with no link", () => {
     const making = held<undefined>();
     answer = (sent) => (sent.type === "share" ? (making.promise as never) : undefined);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 만들기");
     await press("만드는 중...");
     expect(asked()).toEqual(["read", "share"]);
@@ -163,18 +163,18 @@ describe("opening the popup", () => {
   it("shows the link the server has now, whatever another tab did since the page was drawn", async () => {
     link = SHARE;
     await show();
-    await press("공유");
+    await press("링크 공유");
     expect(address()?.value).toBe(addressOf(SHARE));
     await press("닫기");
 
     link = null;
-    await press("공유");
+    await press("링크 공유");
     expect(address()).toBeNull();
     expect(button("링크 만들기")).toBeDefined();
     await press("닫기");
 
     link = NEXT;
-    await press("공유");
+    await press("링크 공유");
     expect(address()?.value).toBe(addressOf(NEXT));
   });
 
@@ -185,7 +185,7 @@ describe("opening the popup", () => {
     before = () => saving.promise;
     answer = () => reading.promise as never;
     await show();
-    await press("공유");
+    await press("링크 공유");
     expect(said()).toContain("확인하는 중");
     expect(posts).toEqual([]);
 
@@ -205,7 +205,7 @@ describe("opening the popup", () => {
     link = SHARE;
     answer = () => refusal("internal", 500);
     await show();
-    await press("공유");
+    await press("링크 공유");
     expect(alert()).toContain("서버 오류");
     expect(address()).toBeNull();
     expect(button("링크 만들기")).toBeUndefined();
@@ -221,10 +221,10 @@ describe("opening the popup", () => {
     answer = () => late.promise;
     link = NEXT;
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("닫기");
     answer = () => undefined;
-    await press("공유");
+    await press("링크 공유");
     await act(async () => late.settle(Response.json({ share: SHARE })));
     expect(address()?.value).toBe(addressOf(NEXT));
   });
@@ -234,10 +234,10 @@ describe("opening the popup", () => {
     link = SHARE;
     answer = (sent) => (sent.type === "stop" ? (stopping.promise as never) : undefined);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("공유 중단");
     await press("닫기");
-    await press("공유");
+    await press("링크 공유");
     expect(asked()).toEqual(["read", "stop"]);
     await act(async () => stopping.settle(undefined));
     expect(asked()).toEqual(["read", "stop", "read"]);
@@ -249,7 +249,7 @@ describe("opening the popup", () => {
     const making = held<Response>();
     answer = (sent) => (sent.type === "share" ? making.promise : undefined);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 만들기");
     await press("닫기");
     link = NEXT;
@@ -257,7 +257,7 @@ describe("opening the popup", () => {
     expect(asked()).toEqual(["read", "share"]);
     expect(refresh).not.toHaveBeenCalled();
 
-    await press("공유");
+    await press("링크 공유");
     expect(asked()).toEqual(["read", "share", "read"]);
     expect(address()?.value).toBe(addressOf(NEXT));
     expect(refresh).toHaveBeenCalledOnce();
@@ -267,7 +267,7 @@ describe("opening the popup", () => {
     const saving = held<readonly unknown[]>();
     before = () => saving.promise;
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("닫기");
     await act(async () => saving.settle([]));
     expect(posts).toEqual([]);
@@ -276,7 +276,7 @@ describe("opening the popup", () => {
   it("says the link leaves out a value that could not be saved", async () => {
     before = async () => [{ id: 1 }];
     await show();
-    await press("공유");
+    await press("링크 공유");
     expect(said()).toContain("아직 저장되지 않은 값이 있습니다");
   });
 });
@@ -290,7 +290,7 @@ describe("a flow with a link", () => {
     const wrote = vi.fn(async () => {});
     clipboard(wrote);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 복사");
     expect(wrote).toHaveBeenCalledWith(addressOf(SHARE));
     expect(said()).toContain("링크를 복사했습니다.");
@@ -303,7 +303,7 @@ describe("a flow with a link", () => {
   ])("selects the address for the hand when the browser %s", async (_why, writeText) => {
     clipboard(writeText);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("링크 복사");
     const box = address()!;
     expect(view.document.activeElement).toBe(box);
@@ -313,7 +313,7 @@ describe("a flow with a link", () => {
 
   it("stops the one it shows, says so, and offers to make another", async () => {
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("공유 중단");
     expect(posts.at(-1)).toEqual({ type: "stop", ...SEEN, token: SHARE.token });
     expect(said()).toContain("공유를 중단했습니다.");
@@ -322,7 +322,7 @@ describe("a flow with a link", () => {
 
   it("shows the newer link, and says nothing was stopped, when another tab had replaced it", async () => {
     await show();
-    await press("공유");
+    await press("링크 공유");
     link = NEXT;
     await press("공유 중단");
     expect(link).toBe(NEXT);
@@ -335,7 +335,7 @@ describe("a flow with a link", () => {
   it("keeps the link and says why when the stopping fails", async () => {
     answer = (sent) => (sent.type === "stop" ? refusal("internal", 500) : undefined);
     await show();
-    await press("공유");
+    await press("링크 공유");
     await press("공유 중단");
     expect(address()?.value).toBe(addressOf(SHARE));
     expect(alert()).toContain("서버 오류");
@@ -343,7 +343,7 @@ describe("a flow with a link", () => {
 
   it("shows no address once the flow itself is gone", async () => {
     await show();
-    await press("공유");
+    await press("링크 공유");
     answer = () => refusal("not_found", 404);
     await press("공유 중단");
     expect(address()).toBeNull();

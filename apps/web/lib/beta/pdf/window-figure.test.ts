@@ -35,6 +35,18 @@ describe("a window's figure", () => {
   const texts = ops.filter((op): op is TextOp => op.kind === "text");
   const letterAt = (letter: string) => texts.find((op) => op.text === letter);
 
+  it("keeps a long chip name whole above the drawing", () => {
+    const name = "sample_long_name_".repeat(5);
+    const chip = seatedChip(name, "B");
+    const picture = windowDrawing(windowFigure(loadingOf({ chips: [chip] }), B), 500, faces);
+    const lines = picture.ops.filter((op): op is TextOp => op.kind === "text");
+    expect(lines.map((op) => op.text).join("")).toContain(name);
+    for (const line of lines) {
+      expect(line.x).toBeGreaterThanOrEqual(0);
+      expect(line.x + faces.measure(line.weight, line.size)(line.text)).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("draws every Job of the window and none of another's", () => {
     expect(figure.jobs.map((one) => one.name)).toEqual(["Job1", "Job2"]);
   });

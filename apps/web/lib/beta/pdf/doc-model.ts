@@ -7,8 +7,8 @@ import type { WindowFigure } from "./window-figure";
  * is what their tests read: which facts are printed, in whose words, and which
  * are left out. `layout.ts` turns one into pages and `render.ts` into a file.
  *
- * TEXT ONLY, IN THE READER'S OWN LANGUAGE ALREADY. Nothing below this looks a
- * key up or knows a unit.
+ * The reader's language and units are settled here. The layout can highlight
+ * a measurement header but does not translate it or convert its values.
  */
 
 /** One named value, `작업 전류` and `5 nA`. */
@@ -24,6 +24,8 @@ export interface Column {
 }
 
 export interface Table {
+  /** Emphasise the step number and process in the opening list. */
+  readonly stepList?: boolean;
   readonly columns: readonly Column[];
   readonly rows: readonly (readonly string[])[];
 }
@@ -44,7 +46,7 @@ export type DocBlock =
     }
   | { readonly kind: "figure"; readonly figure: WindowFigure }
   /** Kept on one page where one page can hold it. */
-  | { readonly kind: "together"; readonly blocks: readonly DocBlock[] }
+  | { readonly kind: "together"; readonly blocks: readonly DocBlock[]; readonly pairTables?: boolean }
   | { readonly kind: "pageBreak" };
 
 export interface PdfDocument {
@@ -76,6 +78,7 @@ export function tableBlock(table: Table): readonly DocBlock[] {
   return [
     {
       kind: "table",
+      ...(table.stepList ? { stepList: true } : {}),
       columns: table.columns.filter((_, at) => kept[at]),
       rows: table.rows.map((row) => row.filter((_, at) => kept[at])),
     },

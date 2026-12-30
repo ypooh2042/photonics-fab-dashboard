@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
+import ChipCompletion from "@/app/(beta)/chips/[id]/ChipCompletion";
 import FlowCompletionDialog from "@/app/(beta)/chips/FlowCompletionDialog";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -68,4 +69,25 @@ it("can be put off before the press, and again once the closing is refused", asy
   expect(await escapes()).toEqual([false, false]);
   await press("나중에 하기");
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("keeps a failed direct completion out of the editor's action row", async () => {
+  await act(async () => root.render(
+    <LanguageProvider initialLang="ko">
+      <ChipCompletion
+        chipId={1}
+        name="test"
+        closed={false}
+        flowFinished
+        review={{ owed: [], fills: [], instruments: [] }}
+        onBeforeAsk={async () => {}}
+        onFilled={() => {}}
+      />
+    </LanguageProvider>,
+  ));
+  await press("공정 최종 완료");
+  await act(async () => answer(new Response("{}", { status: 500 })));
+  expect(view.document.querySelector("dialog[open] [role=alert]")?.textContent).toBe("서버 오류가 발생했습니다.");
+  await press("닫기");
+  expect(view.document.querySelector("dialog[open]")).toBeNull();
 });

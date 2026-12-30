@@ -15,16 +15,16 @@ import { windowDrawing } from "./window-drawing";
  */
 
 /** A4 upright, in points. */
-export const PAGE = { width: 595.28, height: 841.89, side: 42, top: 40, foot: 46 } as const;
+export const PAGE = { width: 595.28, height: 841.89, side: 36, top: 36, foot: 42 } as const;
 export const BODY_WIDTH = PAGE.width - PAGE.side * 2;
 export const BODY_HEIGHT = PAGE.height - PAGE.top - PAGE.foot;
 
-const LEADING = 1.38;
-const BODY = 9;
-const CELL = 8.5;
+const LEADING = 1.34;
+const BODY = 11;
+const CELL = 10.5;
 const CELL_PAD_X = 4;
-const CELL_PAD_Y = 2.6;
-const HEADINGS = { 1: { size: 13, gap: 16 }, 2: { size: 11, gap: 13 }, 3: { size: 9.5, gap: 8 } } as const;
+const CELL_PAD_Y = 2;
+const HEADINGS = { 1: { size: 15, gap: 14 }, 2: { size: 13, gap: 10 }, 3: { size: 11, gap: 7 } } as const;
 
 interface Strip {
   readonly height: number;
@@ -74,7 +74,22 @@ function headingStrips(faces: Faces, level: 1 | 2 | 3, text: string): readonly S
   const { size, gap } = HEADINGS[level];
   const look: TextLook = { size, weight: "semibold", color: INK.text };
   const strips = textStrips(faces, text, look, gap, true);
-  if (level !== 1) return strips;
+  if (level === 3) return strips;
+  if (level === 2) {
+    return linesOf(faces, text, BODY_WIDTH - 16, look).map((line, at) => {
+      const height = size * LEADING + 5;
+      return {
+        height,
+        gap: at === 0 ? gap : 0,
+        held: true,
+        ops: [
+          { kind: "rect", x: 0, y: 0, width: BODY_WIDTH, height, fill: INK.wash },
+          { kind: "rect", x: 0, y: 0, width: 3, height, fill: INK.text },
+          ...lineOps([line], 9, 2, look),
+        ],
+      };
+    });
+  }
   const last = strips[strips.length - 1];
   const rule: PageOp = {
     kind: "line",
@@ -89,7 +104,21 @@ function headingStrips(faces: Faces, level: 1 | 2 | 3, text: string): readonly S
 }
 
 /** A bar down the side and a word in bold, which survives a black and white printer. */
-function warningStrips(faces: Faces, text: string): readonly Strip[] {
+function warningStrips(faces: Faces, text: string, checklist: boolean): readonly Strip[] {
+  // Only a slot checklist carries a continuation message. A solid banner
+  // marks the count even on a monochrome printer.
+  if (checklist) {
+    const look: TextLook = { size: 12, weight: "semibold", color: INK.wash };
+    return linesOf(faces, text, BODY_WIDTH - 20, look).map((line, at) => ({
+      height: 24,
+      gap: at === 0 ? 12 : 0,
+      held: true,
+      ops: [
+        { kind: "rect", x: 0, y: 0, width: BODY_WIDTH, height: 24, fill: INK.text },
+        ...lineOps([line], 10, 4, look),
+      ],
+    }));
+  }
   const look: TextLook = { size: BODY, weight: "semibold", color: INK.text };
   const lines = linesOf(faces, text, BODY_WIDTH - 14, look);
   const step = look.size * LEADING;
@@ -118,28 +147,34 @@ function warningStrips(faces: Faces, text: string): readonly Strip[] {
  */
 const MOST_COLUMN_ROOM = 44;
 
-/** How wide each column is: what its text wants, then what is left over shared out, never under its widest word. */
-function columnWidths(faces: Faces, table: Table): readonly number[] {
+/** Fit headers first and share the remaining space in proportion to the text that needs it. */
+function columnWidths(faces: Faces, table: Table, available: number): readonly number[] {
   const pad = CELL_PAD_X * 2;
   const head = faces.measure("semibold", CELL);
-  const body = faces.measure("regular", CELL);
+
   const wants = table.columns.map((column, at) => {
+    const body = faces.measure(table.stepList && at < 2 ? "semibold" : "regular", CELL);
     const cells = table.rows.map((row) => faces.legible(row[at] ?? ""));
     const wide = (text: string) => Math.max(0, ...text.split("\n").map(body));
-    return {
-      floor: pad + Math.min(BODY_WIDTH * 0.35, Math.max(widestWord(column.header, head), ...cells.map((cell) => widestWord(cell, body)))),
-      full: pad + Math.max(head(column.header), ...cells.map(wide)),
-    };
+    const full = pad + Math.max(head(column.header), ...cells.map(wide));
+    // Reserve a complete header before letting a filename or the last
+    // column's long chip name claim the space other columns need.
+    const header = pad + head(column.header);
+    const word = Math.max(0, ...cells.map((cell) => widestWord(cell, body)));
+    const floor = Math.max(header, pad + Math.min(available * 0.18, word));
+    return { full, header, floor };
   });
-  const full = wants.reduce((sum, want) => sum + want.full, 0);
-  if (full <= BODY_WIDTH) {
-    const room = Math.min(MOST_COLUMN_ROOM, (BODY_WIDTH - full) / wants.length);
+  const total = (key: "full" | "floor" | "header") => wants.reduce((sum, want) => sum + want[key], 0);
+  const full = total("full");
+  if (full <= available) {
+    const room = Math.min(MOST_COLUMN_ROOM, (available - full) / wants.length);
     return wants.map((want) => want.full + room);
   }
-  const floor = wants.reduce((sum, want) => sum + want.floor, 0);
-  if (floor >= BODY_WIDTH) return wants.map((want) => (want.floor / floor) * BODY_WIDTH);
-  const slack = wants.reduce((sum, want) => sum + Math.max(0, want.full - want.floor), 0);
-  return wants.map((want) => want.floor + (Math.max(0, want.full - want.floor) / slack) * (BODY_WIDTH - floor));
+  const key = total("floor") > available ? "header" : "floor";
+  const minimum = total(key);
+  if (minimum >= available) return wants.map((want) => (want[key] / minimum) * available);
+  const share = (available - minimum) / (full - minimum);
+  return wants.map((want) => want[key] + (want.full - want[key]) * share);
 }
 
 /**
@@ -156,7 +191,11 @@ function rowStrips(
 ): readonly Strip[] {
   const step = look.size * LEADING;
   const across = widths.reduce((sum, width) => sum + width, 0);
-  const lines = widths.map((width, at) => linesOf(faces, cells[at] ?? "", width - CELL_PAD_X * 2, look));
+  const units = table.columns.map(({ header }) => headed && /\((?:mm|µm)\)/.test(header));
+  const looks = widths.map((_, at): TextLook =>
+    table.stepList && at < 2 ? { ...look, weight: "semibold" } : look,
+  );
+  const lines = widths.map((width, at) => linesOf(faces, cells[at] ?? "", width - CELL_PAD_X * 2 + 0.01, looks[at]));
   const tallest = Math.max(1, ...lines.map((one) => one.length));
   const most = Math.floor((BODY_HEIGHT - 60) / step);
   const lefts = widths.map((_, at) => widths.slice(0, at).reduce((sum, width) => sum + width, 0));
@@ -168,12 +207,21 @@ function rowStrips(
       gap: 0,
       ops: [
         ...(headed ? [{ kind: "rect" as const, x: 0, y: 0, width: across, height, fill: INK.wash }] : []),
+        // A dark cell picks out each measurement column, including its
+        // unit. This distinguishes the chip's mm from the pattern's µm.
+        ...units.flatMap((unit, at): PageOp[] =>
+          unit
+            ? [{ kind: "rect", x: lefts[at], y: 0, width: widths[at], height, fill: INK.muted }]
+            : [],
+        ),
         ...shown.flatMap((one, at) =>
           lineOps(
             one,
             lefts[at] + CELL_PAD_X,
             CELL_PAD_Y,
-            look,
+            units[at]
+              ? { ...looks[at], color: INK.wash }
+              : looks[at],
             table.columns[at]?.align === "end" ? { faces, right: lefts[at] + widths[at] - CELL_PAD_X } : undefined,
           ),
         ),
@@ -183,8 +231,8 @@ function rowStrips(
   });
 }
 
-function tableStrips(faces: Faces, table: Table): readonly Strip[] {
-  const widths = columnWidths(faces, table);
+function tableStrips(faces: Faces, table: Table, available = BODY_WIDTH): readonly Strip[] {
+  const widths = columnWidths(faces, table, available);
   const header: Strip = {
     ...rowStrips(faces, table.columns.map((column) => column.header), widths, table, { size: CELL, weight: "semibold", color: INK.text }, true)[0],
     gap: 5,
@@ -271,16 +319,43 @@ function stripsOf(faces: Faces, block: Exclude<DocBlock, { kind: "together" | "p
       return textStrips(
         faces,
         block.text,
-        { size: BODY, weight: "regular", color: block.tone === "meta" ? INK.muted : INK.text },
+        block.tone === "meta"
+          ? { size: CELL, weight: "regular", color: INK.muted }
+          : { size: BODY, weight: "regular", color: INK.text },
         5,
       );
     case "warning":
-      return warningStrips(faces, block.text);
+      return warningStrips(faces, block.text, block.whenCut !== undefined);
     case "figure": {
-      const { height, ops } = windowDrawing(block.figure, BODY_WIDTH, faces);
-      return [{ height, ops, gap: 6 }];
+      const { height, ops, captions } = windowDrawing(block.figure, BODY_WIDTH, faces);
+      const look = { size: CELL, weight: "semibold", color: INK.text } as const;
+      return [...captions.flatMap((name) => textStrips(faces, name, look, 2)), { height, ops, gap: 6 }];
     }
   }
+}
+
+/** A Job's two short coordinate tables can share a row. Keep the stacked
+ * layout for long values, extra columns, or tables that need another page. */
+function pairedTables(faces: Faces, blocks: readonly DocBlock[]): Strip | null {
+  const gap = 18;
+  const width = (BODY_WIDTH - gap) / 2;
+  const ops: PageOp[] = [];
+  let height = 0;
+  for (const [at, block] of blocks.entries()) {
+    if (block.kind !== "together" || block.blocks.length !== 2) return null;
+    const [title, table] = block.blocks;
+    if (title.kind !== "heading" || table.kind !== "table" || table.columns.length > 3) return null;
+    const strips = [...stripsOf(faces, title), ...tableStrips(faces, table, width)];
+    let y = 0;
+    for (const strip of strips) {
+      if (strip.height > CELL * LEADING + CELL_PAD_Y * 2 + 0.01) return null;
+      if (y > 0) y += strip.gap;
+      for (const op of strip.ops) ops.push(shifted(op, at * (width + gap), y));
+      y += strip.height;
+    }
+    height = Math.max(height, y);
+  }
+  return height <= BODY_HEIGHT ? { height, gap: HEADINGS[3].gap, ops } : null;
 }
 
 /**
@@ -289,9 +364,18 @@ function stripsOf(faces: Faces, block: Exclude<DocBlock, { kind: "together" | "p
  * page still keeps each of its tables whole.
  */
 function runsOf(faces: Faces, blocks: readonly DocBlock[]): readonly Run[] {
-  return blocks.flatMap((block): readonly Run[] => {
+  return blocks.flatMap((block, at): readonly Run[] => {
+    if (block.kind === "facts" && blocks[at - 1]?.kind === "table") {
+      // Keep the slot facts visually separate from the list of checks.
+      const strips = factStrips(faces, block.facts).map((strip, index) => index ? strip : { ...strip, gap: 22 });
+      return [{ strips, together: false }];
+    }
     if (block.kind === "pageBreak") return [null];
     if (block.kind !== "together") return [{ strips: stripsOf(faces, block), together: false }];
+    if (block.pairTables) {
+      const pair = pairedTables(faces, block.blocks);
+      if (pair) return [{ strips: [pair], together: true }];
+    }
     const inner = runsOf(faces, block.blocks);
     const strips = inner.flatMap((run) => run?.strips ?? []);
     return heightOf(strips) <= BODY_HEIGHT && !inner.includes(null) ? [{ strips, together: true }] : inner;

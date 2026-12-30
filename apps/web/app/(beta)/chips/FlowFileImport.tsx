@@ -39,7 +39,7 @@ export default function FlowFileImport() {
     <>
       <button
         type="button"
-        className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -72,6 +72,15 @@ export function FlowFileImportDialog({
   /** Counts the checks, so an answer to a text that has since been replaced is dropped. */
   const asked = useRef(0);
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // A check can replace hundreds of lines while focus is still on the bottom
+  // action. Start reading at the new result, including after a stale preview.
+  useEffect(() => {
+    if (!open || (!answer && !failure)) return;
+    heading.current?.focus({ preventScroll: true });
+    if (dialog.current) dialog.current.scrollTop = 0;
+  }, [open, answer, failure]);
   const fileId = useId();
   const textBox = fieldMarkup({ base: useId(), caption: t("betaFlowFileText"), width: "prose", drawn: { hint: true } });
 
@@ -144,7 +153,7 @@ export function FlowFileImportDialog({
   return (
     <dialog
       ref={dialog}
-      className="slot-pick-dialog"
+      className="slot-pick-dialog flow-file-dialog"
       aria-labelledby={headingId}
       onClose={onClose}
       onDragOver={(event) => {
@@ -162,8 +171,8 @@ export function FlowFileImportDialog({
     >
       {open ? (
         <>
-          <h2 className="tagline" id={headingId}>
-            {t("betaFlowFileImport")}
+          <h2 ref={heading} tabIndex={-1} className="tagline" id={headingId}>
+            {t(answer?.ok ? "betaFlowFilePreview" : "betaFlowFileImport")}
           </h2>
           {answer?.changed ? (
             <p className="notice notice-warn" role="alert">
@@ -179,7 +188,9 @@ export function FlowFileImportDialog({
             />
           ) : (
             <>
-              <p className="body">{t("betaFlowFileImportSays")}</p>
+              {answer && <FlowFileProblems problems={answer.problems} more={answer.more} />}
+              {failure && <p className="notice notice-error" role="alert">{t(failure.key)}</p>}
+              {answer ? null : <p className="body">{t("betaFlowFileImportSays")}</p>}
               <span className="file-field">
                 <a className="text-link" href="/api/beta/flows/file/guide" download>
                   {t("betaFlowFileGetGuide")}
@@ -213,19 +224,13 @@ export function FlowFileImportDialog({
                 <span>{t("betaFlowFileText")}</span>
                 <textarea
                   {...textBox.control}
-                  rows={8}
+                  rows={answer ? 4 : 6}
                   spellCheck={false}
                   value={text}
                   onChange={(event) => rewrite(event.target.value)}
                 />
                 <small id={textBox.id.hint}>{t("betaFlowFileTextHint")}</small>
               </label>
-              {answer === null ? null : <FlowFileProblems problems={answer.problems} more={answer.more} />}
-              {failure ? (
-                <p className="notice notice-error" role="alert">
-                  {t(failure.key)}
-                </p>
-              ) : null}
               <div className="record-actions">
                 <button
                   type="button"

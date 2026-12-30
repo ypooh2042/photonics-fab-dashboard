@@ -45,12 +45,12 @@ describe("the pages of one Batch", () => {
     sheet(loading, { slot: { process: "e-beam 노광", onDate: "2026-01-05", currentNa: 5, requirementSet: null, requestedSteps: new Set([11]) } }),
   );
 
-  it("go from the cassette to the windows, the chips, the patterns and the Jobs", () => {
+  it("go from the cassette to the chips and patterns, then each window with its Jobs", () => {
     expect(blocks.flatMap((block) => (block.kind === "heading" ? [seen(block.text)] : []))).toEqual([
       "Batch1",
-      "Window B · 50 × 18 mm",
       "칩",
       "패턴 목록",
+      "Window B · 50 × 18 mm",
       "Job1",
       "정렬 마커",
       "패턴 배치",

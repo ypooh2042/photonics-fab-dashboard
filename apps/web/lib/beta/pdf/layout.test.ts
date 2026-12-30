@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { requireWindow } from "../cassette";
+import { windowFigure } from "./window-figure";
+import { batchBlocks } from "./batch-model";
+import { job, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
+import { voiceIn } from "./voice";
 import type { DocBlock, PdfDocument } from "./doc-model";
 import { BODY_HEIGHT, BODY_WIDTH, footerOps, PAGE, pagesOf } from "./layout";
 import type { PageOp } from "./page-ops";
@@ -79,6 +84,31 @@ describe("what stays together", () => {
     expect(spread.flatMap(said).filter((text) => /^R\d+$/.test(text))).toHaveLength(90);
     expect(said(spread[0])).toEqual(expect.arrayContaining(["제목", "R0"]));
   });
+});
+
+it("keeps a two-dose window with both Jobs and their placement tables", () => {
+  const name = "sample_long_name_".repeat(3);
+  const patterns = ["a", "b"].map((letter, i) => stepPattern(letter, i + 1, { chipName: name }));
+  const loading = loadingOf({
+    patterns,
+    chips: [seatedChip(name, "B")],
+    jobs: patterns.map((pattern, i) => job(`Job${i + 1}`, "B", [placed(pattern, 0, 0)])),
+  });
+  const spread = pages(batchBlocks({ loading, owners: new Map(), slot: null }, voiceIn("ko")));
+  const window = spread.find((page) => page.some((op) => op.kind === "clip"))!;
+  expect(said(window).filter((line) => line === "패턴 배치")).toHaveLength(2);
+  const doses = textsOf(window).filter((op) => op.text === "350\u00a0µC/cm²");
+  expect(doses).toHaveLength(2);
+  expect(doses.every((op) => op.size >= 10)).toBe(true);
+  expect(spread.flatMap(said)).toContain("영역 중심 (µm)");
+});
+
+it("lets a crowded window's long chip labels flow across pages", () => {
+  const chips = Array.from({ length: 36 }, (_, i) => seatedChip("sample_".repeat(10) + i, "B"));
+  const figure = windowFigure(loadingOf({ chips }), requireWindow("piece2", "B"));
+  const spread = pages([{ kind: "figure", figure }]);
+  for (const text of spread.flatMap(textsOf)) expect(text.y + text.size).toBeLessThan(PAGE.top + BODY_HEIGHT);
+  for (const chip of chips) expect(spread.flatMap(said).join("")).toContain(chip.name);
 });
 
 describe("the edges of the paper", () => {

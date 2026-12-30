@@ -1,5 +1,6 @@
 "use client";
 
+import DismissDialog from "../../DismissDialog";
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
@@ -20,7 +21,7 @@ import type { DictKey } from "@/lib/i18n";
  *
  * Fetched rather than followed as a link, so a session that has ended says so
  * here and does not take the designer off the page they were typing on, and so
- * what the file could not hold can be said beside the button that made it.
+ * a long list of omitted values can open without pushing the editor down.
  */
 export default function FlowFileDownload({
   chipId,
@@ -40,6 +41,7 @@ export default function FlowFileDownload({
   async function download() {
     if (busy) return;
     setBusy(true);
+    setFailure(null);
     setUnwritten([]);
     setFailure(await downloadFailure());
     setBusy(false);
@@ -68,34 +70,44 @@ export default function FlowFileDownload({
     <>
       <button
         type="button"
-        className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
         aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
         onClick={() => void download()}
       >
         {t(busy ? "betaFlowFileDownloading" : "betaFlowFileDownload")}
       </button>
-      {failure === null ? null : (
-        <p className="notice notice-error" role="alert">
-          {t(failure)}
-        </p>
-      )}
-      {unwritten.length === 0 ? null : (
-        <div role="status">
-          <p className="notice notice-warn">{t("betaFlowFileDownloadNotices")}</p>
-          <ul className="completion-owed">
-            {noticeGroups(unwritten).map(({ says, places }) => (
-              <li key={says}>
-                <p className="caption-strong">{says}</p>
-                {places.map((place, at) => (
-                  <p className="step-sum" key={at}>
-                    {place}
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <DismissDialog
+        open={failure !== null || unwritten.length > 0}
+        heading={t("betaFlowFileDownload")}
+        onClose={() => {
+          setFailure(null);
+          setUnwritten([]);
+        }}
+      >
+        {failure === null ? null : (
+          <p className="notice notice-error" role="alert">
+            {t(failure)}
+          </p>
+        )}
+        {unwritten.length === 0 ? null : (
+          <div role="status">
+            <p className="notice notice-warn">{t("betaFlowFileDownloadNotices")}</p>
+            <ul className="completion-owed">
+              {noticeGroups(unwritten).map(({ says, places }) => (
+                <li key={says}>
+                  <p className="caption-strong">{says}</p>
+                  {places.map((place, at) => (
+                    <p className="step-sum" key={at}>
+                      {place}
+                    </p>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </DismissDialog>
     </>
   );
 }
