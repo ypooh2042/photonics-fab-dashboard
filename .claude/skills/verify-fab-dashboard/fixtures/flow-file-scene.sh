@@ -4,6 +4,7 @@
 # out. Everything after the first admin goes through HTTP.
 #
 #   보기 표준 세정   a cleaning recipe, whose figures the preview marks as filled in
+#   보기 고정 막      a film the list fixes at 77 nm, which no file can empty
 #   Twin             at Fab A and at Fab B, beside a machine whose own name is
 #                    `Twin · Fab A`, so no spelling picks out the first and a
 #                    download cannot say that a step is on it
@@ -49,6 +50,7 @@ entry '{"catalogKey":"developer","label":"보기 현상액","labelEn":"Example d
 entry '{"catalogKey":"cleaning_chemistry","label":"보기 용액","labelEn":"Example solution"}'
 entry '{"catalogKey":"cleaning_chemistry","label":"겹친 이름","labelEn":"First"}'
 entry '{"catalogKey":"cleaning_chemistry","label":"둘째","labelEn":"겹친 이름"}'
+entry '{"catalogKey":"film","label":"보기 고정 막","labelEn":"Example fixed film","details":{"fixedThicknessNm":77}}'
 solution=$(id_of cleaning_chemistry '보기 용액')
 entry "{\"catalogKey\":\"cleaning_recipe\",\"label\":\"보기 표준 세정\",\"labelEn\":\"Example clean\",\"details\":{\"stages\":[{\"cleaning_chemistry\":{\"kind\":\"listed\",\"optionId\":$solution},\"temperatureC\":80,\"durationMin\":10}]}}"
 machine Twin "Fab A"

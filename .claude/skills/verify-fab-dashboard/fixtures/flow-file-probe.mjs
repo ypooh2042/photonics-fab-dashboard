@@ -68,7 +68,7 @@ const put = (file) =>
   dialog.locator('input[type="file"]').setInputFiles({
     name: "flow.json",
     mimeType: "application/json",
-    buffer: Buffer.from(typeof file === "string" ? file : JSON.stringify(file, null, 2)),
+    buffer: Buffer.isBuffer(file) ? file : Buffer.from(typeof file === "string" ? file : JSON.stringify(file, null, 2)),
   });
 async function saved(press) {
   const [download] = await Promise.all([page.waitForEvent("download"), press()]);
@@ -97,6 +97,7 @@ const example = await saved(() => page.getByRole("link", { name: "예시 받기"
 await put(example);
 await button("공정 플로우 추가").waitFor();
 check("the example reads clean as it came", true);
+check("and none of its own names is pointed out", !(await says("목록에 없는 이름이라")));
 
 // 2. Everything wrong with a file, at once, with the names it could have meant.
 await button("다른 파일 넣기").click();
@@ -119,12 +120,23 @@ await button("오류 복사").scrollIntoViewIfNeeded();
 await shot("problems");
 check("nothing spills sideways", (await spill()) <= 0, await spill());
 
+// 2b. A file in another encoding. The two letters in the note are CP949.
+const [head, tail] = JSON.stringify(flow([{ type: "dicing", note: "@@" }], { name: "x", substrate: "x" })).split("@@");
+await put(Buffer.concat([Buffer.from(head), Buffer.from([0xbc, 0xbc, 0xc1, 0xa4]), Buffer.from(tail)]));
+await dialog.getByText("UTF-8로 저장해서").waitFor();
+check("a file that is not UTF-8 is refused before it is checked", (await button("공정 플로우 추가").count()) === 0);
+// To its end: the buttons stay over the last lines, and a line under them counts as in view.
+await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+await shot("not-utf8");
+
 // 3. The preview: the recipe's figures, the open dose, and the layer that follows the layout.
 await put(
   flow(
     [
       { type: "cleaning", materials: { cleaning_recipe: "보기 표준 세정" } },
       { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 200, layers: ["99/0"] }, { doseUcCm2: 240 }] } },
+      { type: "cvd", materials: { film: "보기 고정 막" }, params: { thicknessNm: null } },
+      { type: "photolitho", materials: { resist: { typed: "새 레지스트" } }, params: { exposureMjCm2: 220 } },
     ],
     { layout: "no-markers.gds" },
   ),
@@ -133,6 +145,9 @@ await button("공정 플로우 추가").waitFor();
 check("what the recipe filled is said", await says("레시피에서 채운 칸"));
 check("a dose without layers reads as every layer", await says("전체 레이어"));
 check("and is pointed out beside one that names some", await says("다른 도즈에 적은 레이어에도"));
+check("a photo step without layers does too", await says("노광할 레이어 전체 레이어"));
+check("a thickness the list fixes is shown", (await says("두께 77 nm")) && (await says("목록이 정한 값: 두께 (nm)")));
+check("and the null in its box is answered", await says("비울 수 없는 칸이라 목록에 정해진 값(77)"));
 const missing = "레이아웃에 없는 레이어";
 check("the file's own layout is chosen", (await dialog.locator('[aria-pressed="true"]').innerText()).includes("no-markers.gds"));
 check("a layer that layout does not draw is warned of", await says(missing));
@@ -176,6 +191,22 @@ await shot("preview-changed");
 check("the 409 is the only thing the console holds", problems.every((said) => said.includes("409")), problems);
 problems.length = 0;
 
+// 4b. The same figures under another name: the solution the recipe uses is renamed.
+const solution = JSON.parse(
+  sql("SELECT json_object('id', id, 'label', label, 'labelEn', label_en, 'details', json(details_json)) FROM step_catalog_options WHERE label_en = 'Example solution'"),
+);
+const renamed = `보기 용액 ${width}-${minutes}`; // a new name on every run, or there is nothing to refuse
+const rename = await context.request.patch(`${BASE}/api/beta/admin/catalog/${solution.id}`, { data: { ...solution, id: undefined, label: renamed } });
+check("the solution was renamed", rename.ok(), rename.status());
+const told409 = page.waitForResponse((answer) => answer.url().endsWith("/api/beta/flows") && answer.status() === 409);
+const again = page.waitForResponse((answer) => answer.url().endsWith("/flows/file/check"));
+await button("공정 플로우 추가").click();
+await Promise.all([told409, again]);
+await dialog.getByText(renamed).first().waitFor();
+check("nothing was made under a name that was not shown", chips() === before);
+await shot("preview-renamed");
+problems.length = 0;
+
 await button("공정 플로우 추가").click();
 await page.waitForURL(/\/chips\/\d+$/);
 await page.waitForLoadState("networkidle");
@@ -185,9 +216,14 @@ check(
   "with what the second preview showed",
   sql(`SELECT json_extract(planned_params, '$.stages[0].durationMin') FROM flow_steps WHERE chip_id = ${made} ORDER BY position LIMIT 1`) === String(minutes),
 );
+check(
+  "the fixed thickness is in the row",
+  sql(`SELECT json_extract(planned_params, '$.thicknessNm') FROM flow_steps WHERE chip_id = ${made} AND step_type = 'cvd'`) === "77",
+);
 
 // 5. Down again, in again, down again.
 const once = await saved(() => button("파일로 받기").click());
+check("a typed name goes out as one", JSON.parse(once).steps[3].materials.resist.typed === "새 레지스트");
 await open();
 await put(once);
 await button("공정 플로우 추가").waitFor();
