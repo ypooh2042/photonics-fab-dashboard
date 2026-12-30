@@ -1,5 +1,7 @@
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { COMMISSION_STEP, FLOW_FILE_FORMAT, FLOW_FILE_VERSION } from "./flow-file-format";
+import { entriesNamed, type FlowFileLists } from "./flow-file-names";
+import type { CatalogKey } from "./step-registry";
 
 /**
  * The example a designer starts from, which goes in as it is on any day.
@@ -9,15 +11,26 @@ import { COMMISSION_STEP, FLOW_FILE_FORMAT, FLOW_FILE_VERSION } from "./flow-fil
  * list goes in as typed. An example built of what the lab stocks would stop
  * working on a designer's disk the day an entry was withdrawn. The names that
  * are really on offer are in the guide beside it.
+ *
+ * A NAME SOMEBODY HAS SINCE PUT ON A LIST TAKES A NUMBER. The lab may well call
+ * an entry 예시 레지스트, and as that entry it can be a protectant, which no
+ * exposure takes.
  */
-export function exampleFlowFile(lang: Lang): string {
+export function exampleFlowFile(lang: Lang, lists: FlowFileLists): string {
   const t = (key: DictKey) => translate(key, lang);
+  const unlisted = (catalog: CatalogKey, key: DictKey): string => {
+    const taken = (name: string) => entriesNamed(lists.offered[catalog], name).length > 0;
+    let name = t(key);
+    for (let next = 2; taken(name); next += 1) name = `${t(key)} ${next}`;
+    return name;
+  };
+  const resist = unlisted("resist", "betaFlowFileExampleResist");
   const file = {
     format: FLOW_FILE_FORMAT,
     version: FLOW_FILE_VERSION,
     name: t("betaFlowFileExampleFlow"),
     ebeam: "commissioned",
-    substrate: t("betaFlowFileExampleSubstrate"),
+    substrate: unlisted("substrate", "betaFlowFileExampleSubstrate"),
     tags: [t("betaFlowFileExampleTag")],
     steps: [
       { type: "chip_prep" },
@@ -26,8 +39,8 @@ export function exampleFlowFile(lang: Lang): string {
         note: t("betaFlowFileExampleNote"),
         params: {
           stages: [
-            { cleaning_chemistry: t("betaFlowFileExampleSolvent"), temperatureC: 60, durationMin: 10, ultrasonic: true },
-            { cleaning_chemistry: t("betaFlowFileExampleRinse"), durationMin: 5 },
+            { cleaning_chemistry: unlisted("cleaning_chemistry", "betaFlowFileExampleSolvent"), temperatureC: 60, durationMin: 10, ultrasonic: true },
+            { cleaning_chemistry: unlisted("cleaning_chemistry", "betaFlowFileExampleRinse"), durationMin: 5 },
           ],
         },
       },
@@ -38,7 +51,7 @@ export function exampleFlowFile(lang: Lang): string {
             type: "resist_coating",
             params: {
               stages: [
-                { resist: t("betaFlowFileExampleResist"), rpm: 4000, durationS: 60, softBakeC: 150, softBakeS: 120, thicknessNm: 300 },
+                { resist, rpm: 4000, durationS: 60, softBakeC: 150, softBakeS: 120, thicknessNm: 300 },
               ],
               dehydrationBake: "yes",
               dehydrationBakeC: 180,
@@ -47,7 +60,7 @@ export function exampleFlowFile(lang: Lang): string {
           },
           {
             type: "ebeam_litho",
-            materials: { resist: t("betaFlowFileExampleResist"), developer: t("betaFlowFileExampleDeveloper") },
+            materials: { resist, developer: unlisted("developer", "betaFlowFileExampleDeveloper") },
             params: {
               exposures: [
                 { doseUcCm2: 200, layers: ["1/0"] },
@@ -58,7 +71,7 @@ export function exampleFlowFile(lang: Lang): string {
           },
           {
             type: "etch",
-            materials: { resist: t("betaFlowFileExampleResist"), etch_chemistry: t("betaFlowFileExampleChemistry") },
+            materials: { resist, etch_chemistry: unlisted("etch_chemistry", "betaFlowFileExampleChemistry") },
             params: { maskType: "resist", resistThicknessNm: 300, durationS: 90, targetFilm: t("betaFlowFileExampleFilm") },
           },
         ],

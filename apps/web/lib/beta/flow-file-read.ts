@@ -12,6 +12,7 @@ import {
 import { developersFor } from "./developer-pairing";
 import { withUnit } from "./fact-run";
 import {
+  MAX_REMARKS,
   choiceNamed,
   groupOf,
   isBlank,
@@ -34,8 +35,9 @@ import {
 } from "./flow-file-format";
 import { readJsonText, type JsonFault } from "./flow-file-json";
 import { foldName, type FlowFileLists } from "./flow-file-names";
-import { mustBeA, pickList, quoted, say, type Remark } from "./flow-file-says";
-import { detailsOf, stepRead, type PlacedStep, type PlannedStep } from "./flow-file-step";
+import { flowFileBytes, mustBeA, pickList, quoted, say, type Remark } from "./flow-file-says";
+import { detailsOf } from "./flow-file-fill";
+import { stepRead, type PlacedStep, type PlannedStep } from "./flow-file-step";
 import { STEP_REGISTRY, STEP_TYPES, catalogLabelFor, isProtectant, paramChoicesOf } from "./step-registry";
 
 /**
@@ -48,10 +50,11 @@ import { STEP_REGISTRY, STEP_TYPES, catalogLabelFor, isProtectant, paramChoicesO
  *
  * WHAT IS REFUSED AND WHAT IS ONLY SAID. A key the format has no place for is
  * refused: 도즈 written under a name one letter off would otherwise vanish, and a
- * missing dose is what the designer finds at the machine. A value that goes in
- * differently from how it was written, or that the screen would not have
- * offered, goes in with a line saying so when the editor can hold it too, and is
- * refused when it cannot.
+ * missing dose is what the designer finds at the machine. A name that means two
+ * things is refused with both of them, because picking one is this module
+ * guessing. A value that goes in differently from how it was written goes in
+ * with a line saying so, and every such line is handed back however many there
+ * are: 파일에 적힌 것과 다르게 들어가는 것이 있으면, 만들기 전에 반드시 보입니다.
  */
 export interface PlannedBlock {
   readonly commission: boolean;
@@ -69,7 +72,14 @@ export interface FlowFilePlan {
 }
 
 export type FlowFileCheck =
-  | { readonly ok: true; readonly plan: FlowFilePlan; readonly notices: readonly Remark[] }
+  | {
+      readonly ok: true;
+      readonly plan: FlowFilePlan;
+      /** What goes in otherwise than it was written first and whole, then the names no list has. */
+      readonly notices: readonly Remark[];
+      /** How many more of those names there are than `notices` holds. */
+      readonly more: number;
+    }
   | {
       readonly ok: false;
       readonly problems: readonly Remark[];
@@ -100,10 +110,6 @@ function lone(where: string, says: string): FlowFileCheck {
   return { ok: false, problems: [{ where, path: null, says, value: null }], more: 0 };
 }
 
-export function flowFileBytes(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
 export function checkFlowFile(text: string, lists: FlowFileLists, lang: Lang): FlowFileCheck {
   if (flowFileBytes(text) > MAX_FLOW_FILE_BYTES) {
     return lone(
@@ -114,7 +120,13 @@ export function checkFlowFile(text: string, lists: FlowFileLists, lang: Lang): F
   const json = readJsonText(text);
   if (!json.ok) return lone(say("betaFlowFileWhereLine", lang, { line: json.line }), translate(FAULTS[json.fault], lang));
 
-  const reader: Reader = { lang, lists, problems: remarks(lang), notices: remarks(lang) };
+  const reader: Reader = {
+    lang,
+    lists,
+    problems: remarks(lang, MAX_REMARKS),
+    notices: remarks(lang, Infinity),
+    asides: remarks(lang, MAX_REMARKS),
+  };
   for (const { key, line } of json.repeated) {
     reader.problems.add(
       { labels: [say("betaFlowFileWhereLine", lang, { line })], path: "" },
@@ -123,9 +135,16 @@ export function checkFlowFile(text: string, lists: FlowFileLists, lang: Lang): F
   }
   const plan = planOf(json.value, reader);
   const problems = reader.problems.kept();
-  return plan === null || problems.length > 0
-    ? { ok: false, problems, more: reader.problems.count() - problems.length }
-    : { ok: true, plan, notices: reader.notices.kept() };
+  if (plan === null || problems.length > 0) {
+    return { ok: false, problems, more: reader.problems.count() - problems.length + json.moreRepeated };
+  }
+  const asides = reader.asides.kept();
+  return {
+    ok: true,
+    plan,
+    notices: [...reader.notices.kept(), ...asides],
+    more: reader.asides.count() - asides.length,
+  };
 }
 
 function planOf(value: unknown, reader: Reader): FlowFilePlan | null {
@@ -196,7 +215,7 @@ function layoutAt(value: unknown, place: Place, reader: Reader): number | null {
   if (name === null) return null;
   const mine = lists.layouts.filter((layout) => foldName(layout.name) === foldName(name));
   const [only] = mine;
-  if (mine.length === 1 && only.ready) return only.id;
+  if (mine.length === 1 && only.analysis === "ready") return only.id;
   const says =
     mine.length === 0 ? "betaFlowFileLayoutNone" : mine.length > 1 ? "betaFlowFileLayoutMany" : "betaFlowFileLayoutBusy";
   notices.add(place, translate(says, lang), value);

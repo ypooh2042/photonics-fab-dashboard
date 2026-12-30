@@ -1,9 +1,10 @@
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listedChoice, typedChoice, type Choice } from "./choice";
-import { offersParam, offersCatalog } from "./flow-fields";
+import { offersParam, offersCatalog, stageFieldsOf } from "./flow-fields";
 import { MAX_FLOW_NAME, MAX_STEP_NOTE, paramEntriesOf, type FlowFileShape } from "./flow-file-format";
 import type { ActiveCaller, AdminCaller } from "./session";
-import { STEP_TYPES, catalogsOf, type CatalogKey, type StepType } from "./step-registry";
+import { STEP_TYPES, catalogsOf, stageMaterialsOf, stageVariantOf, type CatalogKey, type StepType } from "./step-registry";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -15,6 +16,8 @@ import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 type Modules = typeof import("./flows") &
   typeof import("./step-catalog") &
   typeof import("./flow-file-store") &
+  typeof import("./flow-file-read") &
+  typeof import("./flow-file-fingerprint") &
   typeof import("./flow-file-lists");
 
 let fixture: MigratedDb;
@@ -76,13 +79,24 @@ function run(caller: ActiveCaller, wire: unknown) {
   return mod.runFlowCommand(caller, mod.flowCommandSchema.parse(wire));
 }
 
-function fromFile(caller: ActiveCaller, file: unknown, name = "다시 넣은 플로우", layoutId: number | null = null) {
-  return run(caller, {
-    type: "create_chip_from_file",
-    text: typeof file === "string" ? file : JSON.stringify(file),
-    name,
-    layoutId,
-  }).chip;
+function textOf(file: unknown): string {
+  return typeof file === "string" ? file : JSON.stringify(file);
+}
+
+/** What the check answers for a file now, or a word that is no plan's for one it refuses. */
+function fingerprintOf(caller: ActiveCaller, file: unknown): string {
+  const read = mod.checkFlowFile(textOf(file), mod.flowFileListsFor(caller, mod.listChipTags(caller)), "en");
+  return read.ok ? mod.planFingerprint(read.plan) : "none";
+}
+
+function fromFile(
+  caller: ActiveCaller,
+  file: unknown,
+  name = "다시 넣은 플로우",
+  layoutId: number | null = null,
+  fingerprint = fingerprintOf(caller, file),
+) {
+  return run(caller, { type: "create_chip_from_file", text: textOf(file), name, layoutId, fingerprint }).chip;
 }
 
 function fileWith(steps: readonly unknown[], more: Readonly<Record<string, unknown>> = {}) {
@@ -168,6 +182,19 @@ interface FullStep {
   readonly materials: Readonly<Record<string, Choice>>;
 }
 
+/** The stages with the figures the answers beside them draw a box for, which is what a flow file holds. */
+function drawnStages(stepType: StepType, all: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  if (!Array.isArray(all.stages)) return all;
+  const drawn: readonly string[] = [
+    ...stageMaterialsOf(stepType),
+    ...stageFieldsOf(stepType, stageVariantOf(stepType, all)).map((field) => field.key),
+  ];
+  return {
+    ...all,
+    stages: all.stages.map((stage: object) => Object.fromEntries(Object.entries(stage).filter(([key]) => drawn.includes(key)))),
+  };
+}
+
 /** Every step type with every box filled, twice over where an answer swaps some boxes for others. */
 function fullSteps(ids: Readonly<Record<CatalogKey, number>>): readonly FullStep[] {
   return STEP_TYPES.flatMap((stepType) => {
@@ -177,7 +204,7 @@ function fullSteps(ids: Readonly<Record<CatalogKey, number>>): readonly FullStep
       entries.flatMap((entry) => (entry.shape.kind === "pick" ? [[entry.key, entry.shape.values.at(-1)]] : [])),
     );
     const variants = Object.keys(last).length === 0 ? [first] : [first, { ...first, ...last }];
-    return variants.map((all) => ({
+    return variants.map((every) => drawnStages(stepType, every)).map((all) => ({
       stepType,
       params: Object.fromEntries(Object.entries(all).filter(([key]) => offersParam(stepType, key, all))),
       materials: Object.fromEntries(
@@ -197,6 +224,8 @@ beforeEach(async () => {
     ...(await import("./flows")),
     ...(await import("./step-catalog")),
     ...(await import("./flow-file-store")),
+    ...(await import("./flow-file-read")),
+    ...(await import("./flow-file-fingerprint")),
     ...(await import("./flow-file-lists")),
   };
   designer = insertPerson("designer_one");
@@ -279,6 +308,23 @@ describe("a flow downloaded and put back in", () => {
     expect(copy.steps[0].params).toMatchObject({ stages: [{ metal: typedChoice("거둔 금속") }] });
   });
 
+  it("leaves out what the screen does not show, and says nothing of it", () => {
+    const metal = option("metal", "보기 금속");
+    const chipId = newChip("self_run", typedChoice("보기 기판"));
+    const etch = run(designer, { type: "add_step", chipId, stepType: "etch", atPosition: 1 }).step?.id ?? 0;
+    const coat = run(designer, { type: "add_step", chipId, stepType: "metal_deposition", atPosition: 2 }).step?.id ?? 0;
+    save(etch, { maskType: "hardmask", durationS: 30, resistThicknessNm: 500 }, {});
+    save(coat, { method: "ebeam", stages: [{ metal: listedChoice(metal), thicknessNm: 5, powerW: 100 }] }, {});
+
+    const { text, notices } = mod.flowFileOf(designer, chipId as never, "ko");
+    expect(JSON.parse(text).steps).toEqual([
+      { type: "etch", params: { maskType: "hardmask", durationS: 30 } },
+      { type: "metal_deposition", params: { method: "ebeam", stages: [{ metal: "보기 금속", thicknessNm: 5 }] } },
+    ]);
+    expect(notices).toEqual([]);
+    expect(fromFile(designer, text).id).toBeGreaterThan(chipId);
+  });
+
   it("leaves out what the flow has been through and whose it is", () => {
     const chipId = newChip("self_run", typedChoice("보기 기판"));
     run(designer, { type: "add_step", chipId, stepType: "dicing", atPosition: 1 });
@@ -308,6 +354,48 @@ describe("a flow downloaded and put back in", () => {
   });
 });
 
+describe("a flow of more materials than one statement binds", () => {
+  it("is made, listed, opened and downloaded like any other", () => {
+    const insert = fixture.db.prepare(
+      "INSERT INTO step_catalog_options (catalog_key, label, details_json, created_by_user_id) VALUES ('cleaning_chemistry', ?, '{}', ?)",
+    );
+    const names = Array.from({ length: 901 }, (_, index) => `용액 ${index}`);
+    for (const name of names) insert.run(name, admin.userId);
+    const steps = Array.from({ length: Math.ceil(names.length / 8) }, (_, at) => ({
+      type: "cleaning",
+      params: { stages: names.slice(at * 8, (at + 1) * 8).map((cleaning_chemistry) => ({ cleaning_chemistry })) },
+    }));
+    const made = fromFile(designer, fileWith(steps));
+
+    expect(mod.namedMaterials(mod.readChipFlow(designer, made.id).steps).size).toBe(901);
+    const { text } = mod.flowFileOf(designer, made.id, "ko");
+    expect(JSON.parse(text).steps).toEqual(steps);
+  });
+});
+
+describe("a file as large as goes in", () => {
+  it("comes out small enough to go in again", () => {
+    const bytes = (text: string) => new TextEncoder().encode(text).length;
+    const quantities = Array.from({ length: 8 }, (_, index) => ({
+      name: `${"약".repeat(79)}${index}`,
+      value: 123456.789012,
+      unit: "단".repeat(16),
+      prefix: "k",
+    }));
+    const file = fileWith(
+      Array.from({ length: 200 }, () => ({ type: "custom", note: "가".repeat(500), params: { name: "이름", quantities } })),
+    );
+    // In at the size it was typed, and past the limit once it is laid out to be read.
+    expect(bytes(JSON.stringify(file))).toBeLessThan(1_000_000);
+    expect(bytes(JSON.stringify(file, null, 2))).toBeGreaterThan(1_000_000);
+    const made = fromFile(designer, file);
+    const { text, notices } = mod.flowFileOf(designer, made.id, "ko");
+    expect(bytes(text)).toBeLessThanOrEqual(1_000_000);
+    expect(notices).toEqual([]);
+    expect(planOf(fromFile(designer, text).id)).toEqual(planOf(made.id));
+  });
+});
+
 describe("what a file cannot make", () => {
   const BODY = [{ type: "resist_coating" }, { type: "ebeam_litho" }, { type: "etch" }];
 
@@ -324,6 +412,41 @@ describe("what a file cannot make", () => {
     const commission = { type: "commission", steps: BODY };
     refuses(fileWith([commission]));
     expect(planOf(fromFile(designer, fileWith([commission], { ebeam: "commissioned" })).id).steps).toHaveLength(3);
+  });
+
+  it("another plan than the one that was seen, which a recipe corrected since makes of the same text", () => {
+    const wash = option("cleaning_chemistry", "보기 용액");
+    const stages = (temperatureC: number) => ({ stages: [{ cleaning_chemistry: listedChoice(wash), temperatureC }] });
+    const recipe = option("cleaning_recipe", "보기 세정", stages(92));
+    const file = fileWith([{ type: "cleaning", materials: { cleaning_recipe: "보기 세정" } }]);
+    const seen = fingerprintOf(designer, file);
+    fixture.db
+      .prepare("UPDATE step_catalog_options SET details_json = ? WHERE id = ?")
+      .run(JSON.stringify(stages(135)), recipe);
+
+    expect(() => fromFile(designer, file, "이름", null, seen)).toThrow(expect.objectContaining({ code: "flow_file_changed" }));
+    expect(chipCount()).toBe(0);
+    expect(planOf(fromFile(designer, file).id).steps[0].params).toMatchObject({ stages: [{ temperatureC: 135 }] });
+  });
+
+  it("a command that says nothing of what was seen", () => {
+    const wire = { type: "create_chip_from_file", text: textOf(fileWith([])), name: "이름", layoutId: null };
+    expect(mod.flowCommandSchema.safeParse(wire).success).toBe(false);
+    expect(mod.flowCommandSchema.safeParse({ ...wire, fingerprint: "" }).success).toBe(false);
+  });
+
+  it("anything while another write waits: a text that is refused never takes the write lock", () => {
+    const other = new Database(process.env.DB_PATH ?? "");
+    other.exec("BEGIN IMMEDIATE");
+    try {
+      expect(() => fromFile(designer, "안녕하세요")).toThrow(expect.objectContaining({ code: "flow_file_invalid" }));
+      expect(() => fromFile(designer, fileWith([]), "이름", null, "다른 계획")).toThrow(
+        expect.objectContaining({ code: "flow_file_changed" }),
+      );
+    } finally {
+      other.exec("ROLLBACK");
+      other.close();
+    }
   });
 
   it("a flow on somebody else's layout", () => {
@@ -396,7 +519,7 @@ it("fills a step that names only a recipe with what the editor fills in", () => 
 
 it("caps a name and a note where the editor's own save does", () => {
   const create = (length: number) =>
-    mod.flowCommandSchema.safeParse({ type: "create_chip_from_file", text: "", name: "가".repeat(length), layoutId: null });
+    mod.flowCommandSchema.safeParse({ type: "create_chip_from_file", text: "", name: "가".repeat(length), layoutId: null, fingerprint: "x" });
   expect([create(MAX_FLOW_NAME).success, create(MAX_FLOW_NAME + 1).success]).toEqual([true, false]);
   const note = (length: number) =>
     mod.flowCommandSchema.safeParse({

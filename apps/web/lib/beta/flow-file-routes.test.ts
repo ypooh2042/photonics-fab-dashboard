@@ -87,13 +87,14 @@ describe("the flow file's routes", () => {
 
       const made = await (
         await routes.flows.POST(
-          post({ type: "create_chip_from_file", text: example, name: checked.preview.name, layoutId: null }),
+          post({ type: "create_chip_from_file", text: example, name: checked.preview.name, layoutId: null, fingerprint: checked.fingerprint }),
           nothing,
         )
       ).json();
       const again = await routes.one.GET(get, { params: Promise.resolve({ id: String(made.chip.id) }) });
-      expect(again.headers.get("content-disposition")).toContain(encodeURIComponent(`${checked.preview.name}.json`));
-      expect(JSON.parse(await again.text())).toMatchObject({ name: checked.preview.name, ebeam: "commissioned" });
+      const file = await again.json();
+      expect(file).toMatchObject({ name: checked.preview.name, notices: [] });
+      expect(JSON.parse(file.text)).toMatchObject({ name: checked.preview.name, ebeam: "commissioned" });
     }
   });
 
@@ -104,12 +105,50 @@ describe("the flow file's routes", () => {
     expect(await wrong.json()).toMatchObject({ ok: false, problems: [{ where: "1번째 줄" }], more: 0 });
 
     const refused = await routes.flows.POST(
-      post({ type: "create_chip_from_file", text: "안녕하세요", name: "이름", layoutId: null }),
+      post({ type: "create_chip_from_file", text: "안녕하세요", name: "이름", layoutId: null, fingerprint: "x" }),
       nothing,
     );
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({ error: { code: "flow_file_invalid" } });
     expect(rowsIn("chips")).toBe(0);
+  });
+
+  it("answer with the layouts as they are at the check and not as the page had them", async () => {
+    signInAs("designer_one");
+    const text = JSON.stringify({ format: "fab-flow", version: 1, name: "보기", ebeam: "self_run", substrate: "기판", layout: "새것.gds", steps: [] });
+    const before = await (await routes.check.POST(post({ text }), nothing)).json();
+    expect(before).toMatchObject({ ok: true, preview: { layoutId: null }, layouts: [] });
+    const fileId = fixture.db
+      .prepare("INSERT INTO layout_files (owner_user_id, relative_path, byte_size, sha256, kind) SELECT id, 'x.gds', 1, 'x', 'gds' FROM users")
+      .run().lastInsertRowid;
+    const layer = { layer: 7, datatype: 0, area_um2: 1, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } };
+    const id = Number(
+      fixture.db
+        .prepare(
+          `INSERT INTO layouts (owner_user_id, original_filename, layers_json, bbox_xmin_um, bbox_ymin_um, bbox_xmax_um, bbox_ymax_um, gds_file_id)
+           SELECT id, '새것.gds', ?, 0, 0, 1, 1, ? FROM users`,
+        )
+        .run(JSON.stringify([layer]), fileId).lastInsertRowid,
+    );
+    const after = await (await routes.check.POST(post({ text }), nothing)).json();
+    expect(after).toMatchObject({ preview: { layoutId: id }, layouts: [{ id, name: "새것.gds", analysis: "ready", layers: ["7/0"] }] });
+    // Which layout is suggested is no part of the plan: the designer may choose another.
+    expect(after.fingerprint).toBe(before.fingerprint);
+  });
+
+  it("turn away a body far past a file's size before reading what is in it", async () => {
+    signInAs("designer_one");
+    const huge = `{"text": "${"가".repeat(1_500_000)}`;
+    for (const route of [routes.check, routes.flows]) {
+      const counted = await route.POST(new Request("http://localhost/x", { method: "POST", body: huge }), nothing);
+      expect(counted.status).toBe(413);
+      expect(await counted.json()).toMatchObject({ error: { code: "body_too_large" } });
+      const declared = new Request("http://localhost/x", { method: "POST", body: "{}", headers: { "content-length": "9000000" } });
+      expect((await route.POST(declared, nothing)).status).toBe(413);
+    }
+    // One just past the file's own limit is still answered in words.
+    const over = await routes.check.POST(post({ text: "가".repeat(400_000) }), nothing);
+    expect(await over.json()).toMatchObject({ ok: false, problems: [{ says: expect.stringContaining("MB까지") }] });
   });
 
   it("hand a guide in the reader's language, with today on it", async () => {

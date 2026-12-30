@@ -4857,12 +4857,33 @@ export const dictionary = {
   betaFlowFileBoundFrom: { ko: "{at} 이상", en: "{at} or more" },
   betaFlowFileBoundTo: { ko: "{at} 이하", en: "{at} or less" },
   betaFlowFileBoundItems: { ko: "{min}~{max}개", en: "{min} to {max} items" },
+  betaFlowFileBoundLayer: { ko: "두 수 모두 0~{max}", en: "both numbers 0 to {max}" },
   betaFlowFileBoundLetters: { ko: "{max}자까지", en: "up to {max} characters" },
   betaFlowFileMustPick: { ko: "다음 중 하나여야 합니다: {values}", en: "This has to be one of: {values}" },
   betaFlowFileMissing: { ko: "꼭 적어야 합니다", en: "This has to be there" },
   betaFlowFileBlankText: { ko: "빈 글은 쓸 수 없습니다", en: "This cannot be blank" },
   betaFlowFileTextLong: { ko: "{max}자까지 쓸 수 있습니다", en: "This can be at most {max} characters" },
   betaFlowFileListShort: { ko: "하나 이상 적거나 열쇠를 지웁니다", en: "Write at least one, or take the key out" },
+  betaFlowFileLayersShort: {
+    ko: "레이어를 하나 이상 적습니다. 열쇠를 지우면 전체 패턴 레이어에 쏩니다",
+    en: "Write at least one layer. With the key taken out, every pattern layer is exposed",
+  },
+  betaFlowFileLayerLocked: {
+    ko: "필드 블록 레이어라 노광할 수 없습니다",
+    en: "This is the field-block layer, which cannot be exposed",
+  },
+  betaFlowFileLayerRepeated: {
+    ko: "한 번의 노광에 같은 레이어를 두 번 적었습니다. 하나만 남깁니다",
+    en: "One exposure names this layer twice. Leave one",
+  },
+  betaFlowFileHalfLetter: {
+    ko: "깨진 글자가 들어 있습니다. 그 글자를 다시 적습니다",
+    en: "This holds a broken character. Type that character again",
+  },
+  betaFlowFileNumberUnread: {
+    ko: "사이트가 그대로 담을 수 없는 숫자입니다. 너무 크거나 작지 않게, 유효숫자 15자리 안으로 적습니다",
+    en: "The site cannot keep this number as it is written. Use at most 15 significant digits, and nothing extremely large or small",
+  },
   betaFlowFileListLong: { ko: "{max}개까지 적을 수 있습니다", en: "There can be at most {max}" },
   betaFlowFileUnknownKey: { ko: "여기에 쓸 수 없는 열쇠입니다. 쓸 수 있는 열쇠: {keys}", en: "This key does not belong here. Keys that do: {keys}" },
   betaFlowFileUnknownKeyNone: { ko: "여기에 쓸 수 없는 열쇠입니다. 여기에는 아무 열쇠도 쓰지 않습니다", en: "This key does not belong here. Nothing is written here" },
@@ -4871,12 +4892,26 @@ export const dictionary = {
   betaFlowFileGated: { ko: "{conditions}일 때만 적습니다", en: "This is written only when {conditions}" },
   betaFlowFileOr: { ko: " 또는 ", en: " or " },
   betaFlowFileAnd: { ko: "이고 ", en: " and " },
+  betaFlowFileProtectantStage: {
+    ko: "보호제를 올리는 단계에는 적지 않는 칸입니다",
+    en: "This is not written on a stage that puts down a protectant",
+  },
+  // A name that means more than one thing. The three are joined, each where there is something for it to list.
+  betaFlowFileSeveral: { ko: "둘 이상을 가리키는 이름입니다", en: "This name means more than one thing" },
+  betaFlowFileSeveralNames: { ko: "하나만 가리키는 이름: {names}", en: "Names that mean only one: {names}" },
+  betaFlowFileSeveralUnnamed: {
+    ko: "이름만으로는 고를 수 없는 것: {names}. 이것을 쓰려면 열쇠를 지우고 만든 뒤 화면에서 고릅니다",
+    en: "No name picks these out: {names}. To use one, take the key out and choose it on the page afterwards",
+  },
+  betaFlowFileTypedNotHere: {
+    ko: "직접 입력을 받지 않는 칸입니다. 고를 수 있는 이름: {names}",
+    en: "This box takes no typed name. Names you can use: {names}",
+  },
   betaFlowFileNotListed: { ko: "목록에 없는 이름입니다. 고를 수 있는 이름: {names}", en: "This name is not on the list. Names you can use: {names}" },
   betaFlowFileRecipeNotListed: { ko: "지금 제공하는 레시피에 없는 이름입니다. 레시피 없이 넣으려면 이 열쇠를 지웁니다. 고를 수 있는 이름: {names}", en: "No recipe offered now has this name. Take the key out to go without a recipe. Names you can use: {names}" },
   betaFlowFileNoneListed: { ko: "목록에 없는 이름입니다. 지금은 고를 수 있는 이름이 없으니 이 열쇠를 지웁니다", en: "This name is not on the list. Nothing is offered here right now, so take the key out" },
   betaFlowFileNotForStep: { ko: "이 스텝에서는 고를 수 없는 이름입니다. 고를 수 있는 이름: {names}", en: "This step does not offer this name. Names you can use: {names}" },
   betaFlowFileNoEquipment: { ko: "이 스텝에는 장비를 적지 않습니다", en: "This step takes no equipment" },
-  betaFlowFileSharedEquipment: { ko: "같은 이름의 장비가 여럿입니다. 기관까지 적습니다: {names}", en: "Several machines share this name. Add the institution: {names}" },
   betaFlowFileFormatWrong: { ko: "\"fab-flow\"여야 합니다. 이 사이트의 플로우 파일이 아닙니다", en: "This has to be \"fab-flow\". The file is not a flow file of this site" },
   betaFlowFileVersionWrong: { ko: "이 사이트는 판 번호 {version}만 읽습니다", en: "This site reads version {version} only" },
   betaFlowFileStepType: { ko: "모르는 스텝 종류입니다. 쓸 수 있는 종류: {values}", en: "This step type is unknown. Types you can use: {values}" },
@@ -4892,10 +4927,17 @@ export const dictionary = {
   betaFlowFileMore: { ko: "이 밖에 {count}곳이 더 있습니다", en: "There are {count} more" },
   // What goes in differently from how the file wrote it. None of these stops a flow.
   betaFlowFileTypedIn: { ko: "목록에 없는 이름이라 직접 입력으로 들어갑니다", en: "This name is not on the list, so it goes in as typed" },
+  betaFlowFileTypedListed: {
+    ko: "목록에 같은 이름이 있지만 파일에 적힌 대로 직접 입력으로 들어갑니다",
+    en: "The list has this name too, and it goes in as typed because the file says so",
+  },
+  betaFlowFileDoseOpen: {
+    ko: "레이어를 적지 않은 도즈라 전체 패턴 레이어에 쏩니다. 다른 도즈에 적은 레이어에도 쏩니다",
+    en: "This dose names no layers, so it is written on every pattern layer, including those the other doses name",
+  },
   betaFlowFileRecipeDropped: { ko: "레시피와 값이 다른 칸이 있어 레시피 이름 없이 값만 들어갑니다: {slots}", en: "Some values differ from the recipe, so only the values go in and not the recipe name: {slots}" },
   betaFlowFileLocked: { ko: "목록에 정해진 값({value})이 들어갑니다", en: "The list fixes this at {value}, so that goes in" },
   betaFlowFileSlotDecides: { ko: "전자빔을 의뢰한 플로우라 슬롯을 예약하면 그 슬롯의 값으로 바뀝니다", en: "The e-beam is commissioned, so booking a slot replaces this with the slot's value" },
-  betaFlowFileHidden: { ko: "이 스텝에서 고른 답으로는 화면에 나오지 않는 칸입니다. 값은 들어갑니다", en: "The answers on this step hide this box. The value still goes in" },
   betaFlowFileUnpaired: { ko: "이 스텝의 레지스트와 짝이 아닌 현상액입니다", en: "This developer is not paired with the resist of this step" },
   betaFlowFileTargetOff: { ko: "식각 장비에 적힌 막 이름이 아닙니다. 적은 그대로 들어갑니다", en: "No etch machine lists this film. It goes in as written" },
   betaFlowFileLoneExposure: { ko: "전자빔을 의뢰한 플로우인데 의뢰 묶음 밖에 있습니다. 이 스텝은 슬롯에 예약할 수 없습니다", en: "The e-beam is commissioned but this step is outside a commission, so it cannot be booked into a slot" },
@@ -4903,6 +4945,11 @@ export const dictionary = {
     ko: "이 파일로는 플로우를 만들 수 없습니다. 고를 수 있는 이름이 그사이 바뀌었을 수 있으니 다시 검사해 주세요.",
     en: "This file cannot be made into a flow. The names on offer may have changed since, so check it again.",
   },
+  betaErrFlowFileChanged: {
+    ko: "검사한 뒤 목록이 바뀌어 만들지 않았습니다. 다시 검사해 주세요.",
+    en: "Nothing was added, because the lists changed after the check. Check the file again.",
+  },
+  betaErrBodyTooLarge: { ko: "보낸 내용이 너무 큽니다.", en: "What was sent is too large." },
   betaFlowFileLayoutNone: { ko: "내 레이아웃에 없는 이름입니다. 레이아웃은 아래에서 고릅니다", en: "None of your layouts has this name. Choose the layout below" },
   betaFlowFileLayoutMany: { ko: "같은 이름의 레이아웃이 여럿입니다. 레이아웃은 아래에서 고릅니다", en: "Several of your layouts have this name. Choose the layout below" },
   betaFlowFileLayoutBusy: { ko: "아직 고를 수 없는 레이아웃입니다. 레이아웃은 아래에서 고릅니다", en: "This layout cannot be chosen yet. Choose the layout below" },
@@ -4955,32 +5002,36 @@ export const dictionary = {
     en: "Use only the keys in this document. A file with an unknown key is refused.",
   },
   betaFlowFileGuideRuleNames: {
-    ko: "재료, 레시피, 장비는 번호가 아니라 이름으로 적습니다. 한국어 이름과 영어 이름 어느 쪽도 됩니다. ‘목록의 이름만’이라고 적힌 칸에는 이름을 지어내지 마세요.",
-    en: "Write materials, recipes and equipment by name, never by number. The Korean and the English name both work. Do not make a name up where it says “listed names only”.",
+    ko: "재료, 레시피, 장비는 번호가 아니라 이름으로 적습니다. 한국어 이름과 영어 이름 어느 쪽도 됩니다. 한 이름이 둘을 가리키면 파일이 들어가지 않으니 4절에 적힌 이름을 그대로 쓰는 것이 좋습니다. ‘목록의 이름만’이라고 적힌 칸에는 이름을 지어내지 마세요.",
+    en: "Write materials, recipes and equipment by name, never by number. The Korean and the English name both work. A name that means two things is refused, so the names as section 4 spells them are the safe ones. Do not make a name up where it says “listed names only”.",
   },
   betaFlowFileGuideRuleTyped: {
-    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 목록에 없는 이름을 적으면 직접 입력으로 들어갑니다.",
-    en: "Where it says “other names are fine”, a name that is not listed goes in as typed.",
+    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 목록에 없는 이름을 적으면 직접 입력으로 들어갑니다. 목록에 있는 이름을 목록의 것이 아니라 직접 입력으로 넣을 때는 {\"typed\": \"이름\"}으로 적습니다.",
+    en: "Where it says “other names are fine”, a name that is not listed goes in as typed. To put in a listed name as typed and not as the list's own entry, write {\"typed\": \"the name\"}.",
   },
   betaFlowFileGuideRuleUnits: {
     ko: "단위는 열쇠 이름 끝에 있습니다. 값에는 단위 없이 숫자만 적습니다. 예: \"temperatureC\": 90",
     en: "The unit is at the end of the key. Write the number alone, as in \"temperatureC\": 90",
   },
   betaFlowFileGuideRuleBlank: {
-    ko: "아직 정하지 않은 값은 열쇠를 빼면 됩니다. \"type\"만 있는 스텝도 괜찮습니다.",
-    en: "Leave out the key of anything not decided yet. A step with only a \"type\" is fine.",
+    ko: "아직 정하지 않은 값은 열쇠를 빼면 됩니다. \"type\"만 있는 스텝도 괜찮습니다. 노광할 레이어만 예외입니다. \"layers\"(포토는 \"exposedLayers\")를 빼면 정하지 않았다는 뜻이 아니라 전체 패턴 레이어에 쏜다는 뜻입니다.",
+    en: "Leave out the key of anything not decided yet. A step with only a \"type\" is fine. The layers to expose are the one exception: leaving out \"layers\" (\"exposedLayers\" for photo) does not mean undecided, it means every pattern layer is exposed.",
+  },
+  betaFlowFileGuideRuleNull: {
+    ko: "null은 비워 두고 레시피에서도 채우지 않는다는 뜻입니다. 칸 하나에도, \"params\", \"materials\", \"stages\" 전체에도 적을 수 있고, 전체에 적으면 그 안의 칸을 모두 비웁니다. 예/아니오나 방식을 묻는 칸을 비우면 화면의 기본 답이 됩니다. \"layers\"에 적은 null은 뺀 것과 같습니다.",
+    en: "Write null to keep a box empty and stop a recipe filling it. It works on one box and on the whole of \"params\", \"materials\" or \"stages\", where it empties every box inside. A yes-or-no or a which-way question left empty takes the page's default answer. On \"layers\", null is the same as leaving it out.",
   },
   betaFlowFileGuideRuleRecipe: {
-    ko: "레시피 이름을 적고 값을 빼면 그 레시피의 값이 채워집니다. 값을 함께 적으면 적은 값이 들어가고, 그 값이 레시피와 다르면 레시피 이름은 빠집니다. 채우지 않고 비워 두려면 null을 적습니다.",
-    en: "Name a recipe and leave its values out, and they are filled in from the recipe. A value you do write is the one that goes in, and if it differs from the recipe the recipe's name is dropped. Write null to keep a value empty.",
+    ko: "레시피 이름을 적고 값을 빼면 그 레시피의 값이 채워집니다. 값을 함께 적으면 적은 값이 들어가고, 그 값이 레시피와 다르면 레시피 이름은 빠집니다. \"stages\"를 적으면 레시피의 단계 전부가 적은 단계로 바뀌고, 적지 않은 단계나 단계 안의 값은 채워지지 않습니다.",
+    en: "Name a recipe and leave its values out, and they are filled in from the recipe. A value you do write is the one that goes in, and if it differs from the recipe the recipe's name is dropped. Writing \"stages\" replaces every stage of the recipe, and nothing you leave out of them is filled in.",
   },
   betaFlowFileGuideRuleDose: {
     ko: "전자빔 레시피를 골라도 노광 도즈(\"exposures\")는 채워지지 않습니다. 직접 적습니다.",
     en: "An e-beam recipe does not fill in the exposure doses (\"exposures\"). Write them yourself.",
   },
   betaFlowFileGuideRuleLayer: {
-    ko: "레이아웃의 레이어는 \"레이어/데이터타입\" 글로 적습니다. 예: \"1/0\"",
-    en: "Write a layout layer as the text \"layer/datatype\", as in \"1/0\"",
+    ko: "레이아웃의 레이어는 \"레이어/데이터타입\" 글로 적습니다. 예: \"1/0\". 한 도즈에 같은 레이어를 두 번 적지 않고, 필드 블록 레이어인 \"{block}\"은 적지 않습니다. 같은 레이어를 다른 도즈에 또 적는 것은 됩니다.",
+    en: "Write a layout layer as the text \"layer/datatype\", as in \"1/0\". Do not name one layer twice in a dose, and do not name \"{block}\", the field-block layer. The same layer may be in several doses.",
   },
   betaFlowFileGuideRuleCommission: {
     ko: "전자빔을 의뢰하는 플로우(\"ebeam\": \"commissioned\")에서는 레지스트 도포, 전자빔 노광, 식각 세 스텝을 의뢰 묶음 하나로 적습니다. 세 스텝은 이 순서로 모두 있어야 합니다.",
@@ -4997,6 +5048,10 @@ export const dictionary = {
   betaFlowFileGuideWrongGate: {
     ko: "\"peb\": \"yes\" 없이 적은 \"pebC\" → ‘적는 때’ 칸의 답을 먼저 적습니다",
     en: "\"pebC\" without \"peb\": \"yes\" → write the answer in the “When to write it” column first",
+  },
+  betaFlowFileGuideWrongMethod: {
+    ko: "\"method\" 없이 적은 금속 증착 단계의 두께 → 같은 \"params\"에 \"method\": \"ebeam\"이나 \"sputter\"를 함께 적습니다",
+    en: "a metal deposition stage's thickness without \"method\" → write \"method\": \"ebeam\" or \"sputter\" in the same \"params\"",
   },
   betaFlowFileGuideWrongPlace: {
     ko: "\"params\" 바로 아래에 적은 단계 값 → \"stages\" 목록의 단계 안에 적습니다",
@@ -5016,6 +5071,11 @@ export const dictionary = {
     en: "A dot means “inside” and [] marks a list. `params.stages[].temperatureC` is the \"temperatureC\" of each stage in the \"stages\" list inside \"params\".",
   },
   betaFlowFileGuideEach: { ko: "{rule}. 하나하나는 {each}", en: "{rule}. Each one is {each}" },
+  // Conditions the tables carry beside a key, for the ones no answer of the step decides.
+  betaFlowFileGuideWhenResist: { ko: "보호제가 아닌 단계", en: "on a stage that is not a protectant" },
+  betaFlowFileGuideWhenUnit: { ko: "\"unit\"을 적을 때", en: "beside a \"unit\"" },
+  betaFlowFileGuideWhenLayers: { ko: "빼면 전체 패턴 레이어", en: "left out, every pattern layer" },
+  betaFlowFileGuideOnce: { ko: "한 스텝에서 겹치지 않게", en: "each name once in a step" },
   betaFlowFileGuideNoKeys: { ko: "적을 파라미터가 없습니다.", en: "This step has no parameters." },
   betaFlowFileGuideListed: { ko: "목록의 이름만", en: "listed names only" },
   betaFlowFileGuideOpen: { ko: "목록에 없는 이름도 됩니다", en: "other names are fine" },
@@ -5068,6 +5128,41 @@ export const dictionary = {
   betaFlowFileReportAsk: {
     ko: "플로우 파일에 고칠 곳이 있습니다. 설명서의 규칙대로 아래를 모두 고치고, 고친 파일 전체를 JSON 코드 블록 하나로 다시 주세요.",
     en: "The flow file has things to fix. Fix all of these by the rules in the guide, and give me the whole file again as one JSON code block.",
+  },
+  // What a flow could not be written down as it is.
+  betaFlowFileDownloadNotices: {
+    ko: "받은 파일에 그대로 적지 못한 것이 있습니다. 파일로 새 플로우를 만든 뒤 확인해 주세요.",
+    en: "The file does not hold these as the flow does. Check them after you make a flow from it.",
+  },
+  betaFlowFileMachineUnwritten: {
+    ko: "이름과 기관이 다른 장비와 겹쳐 장비를 적지 못했습니다",
+    en: "The equipment is left out, because its name and institution are also another machine's",
+  },
+  betaFlowFileRecipeUnwritten: {
+    ko: "목록의 다른 레시피와 이름이 겹쳐 레시피 이름을 적지 못했습니다. 값은 적었습니다",
+    en: "The recipe's name is left out, because it is also another recipe's. Its values are there",
+  },
+  betaFlowFileWrittenTyped: {
+    ko: "목록의 다른 이름과 겹쳐 직접 입력으로 적었습니다",
+    en: "This is written as a typed name, because it is also another entry's name",
+  },
+  betaFlowFileWrittenTooBig: {
+    ko: "{max}를 넘어 다시 넣을 수 없는 파일입니다",
+    en: "The file is over {max}, so it cannot be put back in",
+  },
+  betaFlowFileFilledRecipe: { ko: "레시피에서 채운 칸: {boxes}", en: "Filled in from the recipe: {boxes}" },
+  betaFlowFileFilledList: { ko: "박막 목록에서 채운 칸: {boxes}", en: "Filled in from the film list: {boxes}" },
+  betaFlowFileChanged: {
+    ko: "검사한 뒤 목록이 바뀌어 내용이 달라졌습니다. 아직 만들지 않았으니 다시 확인해 주세요.",
+    en: "The lists changed after the check, and this is what the file makes now. Nothing has been added yet, so look it over again.",
+  },
+  betaFlowFileLayersNotDrawn: {
+    ko: "고른 레이아웃에 없는 레이어입니다. 이 레이어는 노광되지 않습니다",
+    en: "The chosen layout does not draw these layers, so they are not exposed",
+  },
+  betaFlowFileMoreNames: {
+    ko: "목록에 없는 이름이 이 밖에 {count}곳 더 있습니다",
+    en: "Names that are on no list: {count} more",
   },
   betaFlowFileNotices: { ko: "만들기 전에 확인할 값이 있습니다", en: "Some values to check before you add it" },
   betaFlowFileOther: { ko: "다른 파일 넣기", en: "Use another file" },

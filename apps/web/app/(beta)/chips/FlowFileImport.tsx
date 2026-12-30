@@ -8,11 +8,16 @@ import { fieldMarkup } from "@/lib/beta/field-markup";
 import { MAX_FLOW_FILE_BYTES } from "@/lib/beta/flow-file-format";
 import { say } from "@/lib/beta/flow-file-says";
 import type { FlowFileAnswer } from "@/lib/beta/flow-file-preview";
-import type { LayoutChoiceView } from "@/lib/beta/layout-pick";
 import FlowFilePreviewForm from "./FlowFilePreviewForm";
 import FlowFileProblems from "./FlowFileProblems";
 
-type Answer = Extract<FlowFileAnswer, { ok: false }> | (Extract<FlowFileAnswer, { ok: true }> & { readonly text: string });
+type Answer = (
+  | Extract<FlowFileAnswer, { ok: false }>
+  | (Extract<FlowFileAnswer, { ok: true }> & { readonly text: string })
+) & {
+  /** This is what 만들기 came back with in place of a flow: the lists moved after the check. */
+  readonly changed?: boolean;
+};
 
 /**
  * A flow made from a file the designer had an assistant write: `사용자가 자신의
@@ -26,7 +31,7 @@ type Answer = Extract<FlowFileAnswer, { ok: false }> | (Extract<FlowFileAnswer, 
  *
  * It only ever makes a new flow. Nothing here writes over one.
  */
-export default function FlowFileImport({ layouts }: { readonly layouts: readonly LayoutChoiceView[] }) {
+export default function FlowFileImport() {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
@@ -39,7 +44,7 @@ export default function FlowFileImport({ layouts }: { readonly layouts: readonly
       >
         {t("betaFlowFileImport")}
       </button>
-      <FlowFileImportDialog open={open} layouts={layouts} onClose={() => setOpen(false)} />
+      <FlowFileImportDialog open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -51,11 +56,9 @@ function holdsFile(event: DragEvent): boolean {
 /** FlowCompletionDialog's mechanics, down to the class and the `aria-disabled` its buttons take. */
 export function FlowFileImportDialog({
   open,
-  layouts,
   onClose,
 }: {
   readonly open: boolean;
-  readonly layouts: readonly LayoutChoiceView[];
   readonly onClose: () => void;
 }) {
   const { t, lang } = useLanguage();
@@ -111,7 +114,8 @@ export function FlowFileImportDialog({
     return true;
   }
 
-  async function check(written: string) {
+  /** `changed` when it is asked again because 만들기 found another plan than the one on the screen. */
+  async function check(written: string, changed = false) {
     if (tooBig(new Blob([written]).size)) return;
     asked.current += 1;
     const mine = asked.current;
@@ -124,7 +128,7 @@ export function FlowFileImportDialog({
       setFailure(result.failure);
       return;
     }
-    setAnswer(result.data.ok ? { ...result.data, text: written } : result.data);
+    setAnswer(result.data.ok ? { ...result.data, text: written, changed } : { ...result.data, changed });
   }
 
   async function take(file: File | undefined) {
@@ -162,8 +166,18 @@ export function FlowFileImportDialog({
           <h2 className="tagline" id={headingId}>
             {t("betaFlowFileImport")}
           </h2>
+          {answer?.changed ? (
+            <p className="notice notice-warn" role="alert">
+              {t("betaFlowFileChanged")}
+            </p>
+          ) : null}
           {answer?.ok ? (
-            <FlowFilePreviewForm answer={answer} layouts={layouts} onBack={() => rewrite("")} />
+            <FlowFilePreviewForm
+              answer={answer}
+              recheckFailure={failure}
+              onChanged={() => check(answer.text, true)}
+              onBack={() => rewrite("")}
+            />
           ) : (
             <>
               <p className="body">{t("betaFlowFileImportSays")}</p>

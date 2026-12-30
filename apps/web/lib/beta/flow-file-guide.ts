@@ -2,6 +2,7 @@ import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { MAX_FLOW_STEPS } from "./booking-fix";
 import { MAX_TAGS, MAX_TAG_LENGTH } from "./chip-tags";
 import { EBEAM_MODES, EBEAM_MODE_RULES } from "./commissions";
+import { layerKey } from "./exposure-layer-pick";
 import { withUnit } from "./fact-run";
 import { exampleFlowFile } from "./flow-file-example";
 import {
@@ -11,12 +12,15 @@ import {
   MAX_FLOW_NAME,
   MAX_STEP_NOTE,
   conditionsOf,
+  hiddenOnProtectant,
   placedEntriesOf,
+  stageConditionsOf,
   type FlowFileEntry,
 } from "./flow-file-format";
 import { offeredHere } from "./flow-file-decode";
 import { machineName, machinesFor, writtenName, type FlowFileLists } from "./flow-file-names";
 import { boundsSaid, conditionsSaid, pickList, quoted, ruleSaid, say } from "./flow-file-says";
+import { requirementSet } from "./slot-requirements";
 import {
   STEP_REGISTRY,
   STEP_TYPES,
@@ -52,7 +56,7 @@ export function flowFileGuide(lists: FlowFileLists, lang: Lang, today: string): 
     ...STEP_TYPES.flatMap((stepType) => stepSection(stepType, lists, lang)),
     `## ${t("betaFlowFileGuideExample")}`,
     t("betaFlowFileGuideExampleSays"),
-    fenced(exampleFlowFile(lang).trimEnd()),
+    fenced(exampleFlowFile(lang, lists).trimEnd()),
   ].join("\n\n")}\n`;
 }
 
@@ -119,8 +123,9 @@ function ruleSection(lang: Lang): readonly string[] {
       t("betaFlowFileGuideRuleUnits"),
       t("betaFlowFileGuideRuleBlank"),
       t("betaFlowFileGuideRuleRecipe"),
+      t("betaFlowFileGuideRuleNull"),
       t("betaFlowFileGuideRuleDose"),
-      t("betaFlowFileGuideRuleLayer"),
+      say("betaFlowFileGuideRuleLayer", lang, { block: layerKey(requirementSet("kanc_ebeam_v1").fieldBlocks) }),
       t("betaFlowFileGuideRuleSlot"),
       say("betaFlowFileGuideRuleSize", lang, { max: withUnit(String(MAX_FLOW_FILE_BYTES / 1_000_000), "MB") }),
       t("betaFlowFileGuideRuleCommission"),
@@ -133,6 +138,7 @@ function ruleSection(lang: Lang): readonly string[] {
       t("betaFlowFileGuideWrongUnit"),
       t("betaFlowFileGuideWrongLayer"),
       t("betaFlowFileGuideWrongGate"),
+      t("betaFlowFileGuideWrongMethod"),
       t("betaFlowFileGuideWrongPlace"),
       t("betaFlowFileGuideWrongJson"),
       t("betaFlowFileGuideWrongPart"),
@@ -151,19 +157,33 @@ function namesLine(
   const offered = stepType === null ? lists.offered[catalog] : offeredHere(stepType, catalog, lists);
   const rule = translate(offersTypedChoice(catalog) ? "betaFlowFileGuideOpen" : "betaFlowFileGuideListed", lang);
   const label = translate(stepType === null ? "betaFlowFileKeySubstrate" : catalogLabelFor(stepType, catalog), lang);
-  const names = offered.map((option) => writtenName(option, offered, lang));
+  // One no spelling singles out is not a name to use.
+  const names = offered.flatMap((option) => writtenName(option, lists.offered[catalog], lang) ?? []);
   return `\`${shown}\` (${label}, ${rule}): ${names.length === 0 ? translate("betaFlowFileGuideNone", lang) : quoted(names)}`;
 }
 
 /** What a value has to be, `정수 (0보다 큼, 12000 이하)`. */
-function takes({ shape, picks }: FlowFileEntry, lang: Lang): string {
+function takes({ shape, picks }: Pick<FlowFileEntry, "shape" | "picks">, lang: Lang, more: string | null = null): string {
   if (shape.kind === "pick") return pickList(shape.values, picks, lang);
-  const bounds = boundsSaid(shape, lang);
-  const rule = bounds === null ? ruleSaid(shape, lang) : `${ruleSaid(shape, lang)} (${bounds})`;
+  const said = [boundsSaid(shape, lang), more].filter((part) => part !== null);
+  const rule = said.length === 0 ? ruleSaid(shape, lang) : `${ruleSaid(shape, lang)} (${said.join(", ")})`;
   // What a group in a list holds has rows of its own under it.
   if (shape.kind !== "list" || shape.item.kind === "group" || shape.item.kind === "pick") return rule;
-  return say("betaFlowFileGuideEach", lang, { rule, each: ruleSaid(shape.item, lang) });
+  return say("betaFlowFileGuideEach", lang, { rule, each: takes({ shape: shape.item }, lang) });
 }
+
+/** A name's own row. The length is a typed name's, since one on the list is as long as it is. */
+function takesName(catalog: CatalogKey, lang: Lang): string {
+  return takes({ shape: { kind: "name", catalog, onList: !offersTypedChoice(catalog) } }, lang);
+}
+
+/** What the figures of a list are under together, by its path (`quantityProblemOf` and its neighbours). */
+const LIST_RULES: Readonly<Record<string, { readonly takes?: DictKey; readonly when?: DictKey }>> = {
+  "params.quantities[].name": { takes: "betaFlowFileGuideOnce" },
+  "params.quantities[].prefix": { when: "betaFlowFileGuideWhenUnit" },
+  "params.exposures[].layers": { when: "betaFlowFileGuideWhenLayers" },
+  "params.exposedLayers": { when: "betaFlowFileGuideWhenLayers" },
+};
 
 function stepSection(stepType: StepType, lists: FlowFileLists, lang: Lang): readonly string[] {
   const t = (key: DictKey) => translate(key, lang);
@@ -173,7 +193,7 @@ function stepSection(stepType: StepType, lists: FlowFileLists, lang: Lang): read
   const materialRows = catalogsOf(stepType).map((catalog) => [
     `\`materials.${catalog}\``,
     t(catalogLabelFor(stepType, catalog)),
-    t("betaFlowFileRuleName"),
+    takesName(catalog, lang),
     "",
     when({ material: catalog }),
   ]);
@@ -181,12 +201,22 @@ function stepSection(stepType: StepType, lists: FlowFileLists, lang: Lang): read
     const [, first, ...inside] = path.split(".");
     // A step's own parameters may all be left out; what is inside a list may not.
     const nested = inside.length > 0;
+    const inStage = path.startsWith("params.stages[].");
+    const rule = LIST_RULES[path];
+    const waits = [
+      nested ? "" : when({ param: first }),
+      inStage ? conditionsSaid(stageConditionsOf(stepType, entry.key), lang) : "",
+      inStage && hiddenOnProtectant(stepType, entry.key) ? t("betaFlowFileGuideWhenResist") : "",
+      rule?.when === undefined ? "" : t(rule.when),
+    ].filter((part) => part !== "");
     return [
       `\`${path}\``,
       t(entry.label),
-      takes(entry, lang),
+      entry.shape.kind === "name"
+        ? takesName(entry.shape.catalog, lang)
+        : takes(entry, lang, rule?.takes === undefined ? null : t(rule.takes)),
       nested && entry.required ? t("betaFlowFileGuideNeeded") : "",
-      nested ? "" : when({ param: first }),
+      waits.join(", "),
     ];
   });
   const rows = [...materialRows, ...paramRows];
@@ -207,7 +237,7 @@ function stepSection(stepType: StepType, lists: FlowFileLists, lang: Lang): read
           `\`equipment\` (${t("betaFlowFileKeyEquipment")}, ${t("betaFlowFileGuideListed")}): ${
             machines.length === 0
               ? t("betaFlowFileGuideNone")
-              : quoted(machines.map((machine) => machineName(machine, machines)))
+              : quoted(machines.flatMap((machine) => machineName(machine, machines) ?? []))
           }`,
         ]),
   ];

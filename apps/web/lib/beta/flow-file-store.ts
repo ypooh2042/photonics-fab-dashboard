@@ -1,7 +1,7 @@
 import type { Lang } from "@/lib/i18n";
 import { listedIdOf } from "./choice";
 import { flowFileListsFor } from "./flow-file-lists";
-import { writeFlowFile } from "./flow-file-write";
+import { writeFlowFile, type FlowFileText } from "./flow-file-write";
 import { listChipTags, namedMaterials, ownChipSubstrate, readChipFlow, type ChipId } from "./flows";
 import type { ActiveCaller } from "./session";
 import { resolveOptions } from "./step-catalog";
@@ -11,7 +11,7 @@ export function flowFileOf(
   caller: ActiveCaller,
   id: ChipId,
   lang: Lang,
-): { readonly name: string; readonly text: string } {
+): FlowFileText & { readonly name: string } {
   const { chip, steps } = readChipFlow(caller, id);
   const lists = flowFileListsFor(caller, listChipTags(caller));
   const substrate = ownChipSubstrate(caller, id);
@@ -20,7 +20,7 @@ export function flowFileOf(
     ...namedMaterials(steps),
     ...(substrateId === undefined ? [] : resolveOptions([substrateId])),
   ]);
-  const text = writeFlowFile(
+  const written = writeFlowFile(
     {
       name: chip.name,
       ebeamMode: chip.ebeamMode,
@@ -40,5 +40,5 @@ export function flowFileOf(
     named,
     lang,
   );
-  return { name: chip.name, text };
+  return { name: chip.name, ...written };
 }

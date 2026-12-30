@@ -1,5 +1,7 @@
 import { translate, type Lang } from "@/lib/i18n";
 import { NBSP } from "./fact-run";
+import type { FlowFileLayout } from "./flow-file-names";
+import type { PlacedLayer } from "./flow-file-preview";
 import { say, type Remark } from "./flow-file-says";
 
 /** One problem on a line of its own, with the value the file wrote there. */
@@ -36,4 +38,11 @@ export function problemReport(problems: readonly Remark[], more: number, lang: L
   ]
     .join("\n")
     .replaceAll(NBSP, " ");
+}
+
+/** The layers the flow names and the chosen layout does not draw. With no layout chosen there is nothing to hold them against. */
+export function layersNotDrawn(layers: readonly PlacedLayer[], layout: FlowFileLayout | undefined): readonly string[] {
+  return layout === undefined
+    ? []
+    : layers.filter(({ key }) => !layout.layers.includes(key)).map(({ where, key }) => `${where}: ${key}`);
 }

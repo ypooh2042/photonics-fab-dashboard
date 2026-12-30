@@ -25,8 +25,9 @@ import {
   type EquipmentId,
 } from "./equipment";
 import { exposureKindOf } from "./exposure-alignment";
+import { planFingerprint } from "./flow-file-fingerprint";
 import { flowFileListsFor } from "./flow-file-lists";
-import { checkFlowFile } from "./flow-file-read";
+import { checkFlowFile, type FlowFilePlan } from "./flow-file-read";
 import { blocksOf, flatten, movedBlockTo, type FlowBlock } from "./flow-blocks";
 import { matchesDeleteConfirmName } from "./confirm-phrase";
 import { compareTags, settleTags } from "./chip-tags";
@@ -867,20 +868,6 @@ export function readChipFlowAsRunner(runner: SlotRunner, id: ChipId): ChipFlow {
  *
  * A set, because one resist is named by its coating step and again by every
  * exposure and etch after it, so the statement stays small on a long flow.
- *
- * WHAT KEEPS THIS UNDER resolveOptions' CAP IS THE ARITHMETIC AND NOT THE SET,
- * and the arithmetic has two terms rather than one. A flow holds at most
- * MAX_FLOW_STEPS steps; each names at most `catalogsOf` entries once, which
- * flows.test.ts pins so that raising either one fails a test instead of
- * throwing at a reader. That test is the half a change can get wrong by hand.
- *
- * The other term is the stage materials this also collects, up to
- * MAX_LIST_ENTRIES per step on the four recipes that have stages, and nothing
- * bounds how many DISTINCT rows those name. The set is what makes that term
- * survivable rather than arithmetic: it collapses to the number of catalog rows
- * the lab actually holds, which is a lab-timescale figure in the tens. So the
- * pinned arithmetic is a floor on the headroom and not the whole of it, and
- * MAX_RESOLVE_IDS is set well above it for that reason.
  */
 export function namedMaterials(steps: readonly FlowStep[]): ReadonlyMap<CatalogOptionId, CatalogOption> {
   const ids = new Set<CatalogOptionId>();
@@ -2499,6 +2486,15 @@ export function duplicateChip(
  * one transaction with the write, so what was read is what is made or nothing
  * is.
  *
+ * AND ONLY WHAT WAS SEEN IS MADE. `fingerprint` is the plan the preview showed
+ * (flow-file-fingerprint.ts). A recipe corrected between the two makes another
+ * plan of the same text, and then nothing is made and the dialog shows the new
+ * one.
+ *
+ * READ ONCE BEFORE THE LOCK AS WELL. `immediate` takes the write lock for the
+ * whole read, and a text of two hundred wrong steps held every other write in
+ * the lab for half a second before it was turned away.
+ *
  * EVERY STEP GOES IN THROUGH `setStep`, the editor's own save. The file's reader
  * holds the same rules in order to say them in words, and this is what keeps a
  * rule added to the save from being one a file can walk past. No machine is
@@ -2507,14 +2503,24 @@ export function duplicateChip(
  */
 export function createChipFromFile(
   caller: ActiveCaller,
-  file: { readonly text: string; readonly name: string; readonly layoutId: LayoutId | null },
+  file: {
+    readonly text: string;
+    readonly name: string;
+    readonly layoutId: LayoutId | null;
+    readonly fingerprint: string;
+  },
 ): Chip {
   const db = getDb();
 
-  const apply = db.transaction(() => {
+  function seenPlan(): FlowFilePlan {
     const read = checkFlowFile(file.text, flowFileListsFor(caller, listChipTags(caller)), "ko");
     if (!read.ok) throw new AccountError("flow_file_invalid", { problems: read.problems.length + read.more });
-    const { plan } = read;
+    if (planFingerprint(read.plan) !== file.fingerprint) throw new AccountError("flow_file_changed");
+    return read.plan;
+  }
+
+  const apply = db.transaction(() => {
+    const plan = seenPlan();
     const chip = createChip(caller, {
       name: file.name,
       layoutId: file.layoutId,
@@ -2538,6 +2544,7 @@ export function createChipFromFile(
     return chip;
   });
 
+  seenPlan();
   return apply.immediate();
 }
 
@@ -3069,6 +3076,8 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
     text: z.string(),
     name: chipNameSchema,
     layoutId: layoutIdSchema.nullable(),
+    // The check's own answer. Required, so a command sent without a check makes nothing.
+    fingerprint: z.string().min(1).max(128),
   }),
   // `seen` is optional here and required by the two deletes, which refuse its
   // absence as an out-of-date page. A 400 would tell the reader of one to check

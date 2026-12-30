@@ -1,5 +1,6 @@
 import { listEquipmentByGroup } from "./equipment";
 import { etchTargetMaterials } from "./etch-target-film";
+import { layerKey } from "./exposure-layer-pick";
 import type { FlowFileLists } from "./flow-file-names";
 import { listLayouts } from "./layouts";
 import type { ActiveCaller } from "./session";
@@ -20,7 +21,8 @@ export function flowFileListsFor(caller: ActiveCaller, tags: readonly string[]):
     layouts: listLayouts(caller).map((layout) => ({
       id: layout.id,
       name: layout.originalFilename,
-      ready: layout.analysis === "ready",
+      analysis: layout.analysis,
+      layers: layout.analysis === "ready" ? layout.layers.map(layerKey) : [],
     })),
     tags,
   };

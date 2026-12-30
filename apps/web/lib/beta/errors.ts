@@ -51,6 +51,10 @@ export type AccountErrorCode =
   | "chip_mode_locked"
   /** The text no longer reads as a flow file, which after a clean check means the lists moved under it. */
   | "flow_file_invalid"
+  /** It reads, and as another flow than the one the dialog showed. */
+  | "flow_file_changed"
+  /** A body past what its route takes, turned away before it is parsed. */
+  | "body_too_large"
   // Unit 45, the document a dicing request goes out with. Appended as one block
   // so a parallel unit's codes merge beside these rather than through them.
   //
@@ -223,6 +227,8 @@ export const STATUS_FOR: Readonly<Record<AccountErrorCode, number>> = {
   chip_not_commissioned: 409,
   chip_mode_locked: 409,
   flow_file_invalid: 400,
+  flow_file_changed: 409,
+  body_too_large: 413,
   step_file_unreadable: 400,
   step_file_too_large: 413,
   step_file_wrong_step: 409,
@@ -294,6 +300,8 @@ export const ACCOUNT_ERROR_KEYS: Readonly<Record<AccountErrorCode, DictKey>> = {
   chip_not_commissioned: "betaErrChipNotCommissioned",
   chip_mode_locked: "betaErrChipModeLocked",
   flow_file_invalid: "betaErrFlowFileInvalid",
+  flow_file_changed: "betaErrFlowFileChanged",
+  body_too_large: "betaErrBodyTooLarge",
   step_file_unreadable: "betaErrStepFileUnreadable",
   step_file_too_large: "betaErrStepFileTooLarge",
   step_file_wrong_step: "betaErrStepFileWrongStep",

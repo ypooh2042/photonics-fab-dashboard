@@ -1,7 +1,8 @@
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
-import { conditionsOf, type Condition, type FlowFileShape } from "./flow-file-format";
+import type { Condition, FlowFileShape } from "./flow-file-format";
+import { MAX_TYPED_CHOICE } from "./choice";
+import { UnreadNumber } from "./flow-file-json";
 import type { FieldPick } from "./flow-fields";
-import type { CatalogKey, StepType } from "./step-registry";
 
 /**
  * What the flow file says to a reader, in one place, because two readers get the
@@ -28,10 +29,17 @@ export function say(key: DictKey, lang: Lang, values: Readonly<Record<string, st
   );
 }
 
+/** A letter of Korean is three. */
+export function flowFileBytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
 const MAX_SHOWN = 80;
 
 /** A value of the file's own, cut so a pasted megabyte does not come back as one line of an answer. */
 export function shown(value: unknown): string {
+  // As it was written: what it would be read as is the thing being refused.
+  if (value instanceof UnreadNumber) return cut(value.source);
   const text = typeof value === "object" && value !== null ? shallow(value) : JSON.stringify(value);
   return cut(text);
 }
@@ -52,6 +60,27 @@ export function quoted(names: readonly string[]): string {
   return names.map((name) => JSON.stringify(name)).join(", ");
 }
 
+/** One of the things a name could mean. `name` is null for one that no spelling singles out. */
+export interface Candidate {
+  readonly name: string | null;
+  readonly shown: string;
+  /** What else it is called, so that the reader can tell which of the two they meant. */
+  readonly also?: string | null;
+}
+
+/** A name that means more than one thing, with what to write for each, and what to do about one that has no name of its own. */
+export function candidatesSaid(candidates: readonly Candidate[], lang: Lang): string {
+  const named = candidates.flatMap(({ name, also }) =>
+    name === null ? [] : [`${quoted([name])}${also == null || also === name ? "" : ` (${also})`}`],
+  );
+  const unnamed = candidates.flatMap(({ name, shown: called }) => (name === null ? [called] : []));
+  return [
+    translate("betaFlowFileSeveral", lang),
+    ...(named.length === 0 ? [] : [say("betaFlowFileSeveralNames", lang, { names: named.join(", ") })]),
+    ...(unnamed.length === 0 ? [] : [say("betaFlowFileSeveralUnnamed", lang, { names: quoted([...new Set(unnamed)]) })]),
+  ].join(". ");
+}
+
 /** `"yes"(예), "no"(아니오)`: what is typed, with what it means after it. */
 export function pickList(values: readonly string[], picks: readonly FieldPick[] | undefined, lang: Lang): string {
   return values
@@ -69,6 +98,8 @@ export function boundsSaid(shape: FlowFileShape, lang: Lang): string | null {
     return shape.max === null ? null : say("betaFlowFileBoundLetters", lang, { max: shape.max });
   }
   if (shape.kind === "list") return say("betaFlowFileBoundItems", lang, { min: shape.min, max: shape.max });
+  if (shape.kind === "layer") return say("betaFlowFileBoundLayer", lang, { max: shape.max });
+  if (shape.kind === "name" && !shape.onList) return say("betaFlowFileBoundLetters", lang, { max: MAX_TYPED_CHOICE });
   if (shape.kind !== "figure") return null;
   const said = [
     shape.low === null
@@ -131,15 +162,4 @@ export function conditionsSaid(conditions: readonly Condition[], lang: Lang): st
   return conditions
     .map(({ key, values }) => `"${key}": ${values.map((value) => `"${value}"`).join(translate("betaFlowFileOr", lang))}`)
     .join(translate("betaFlowFileAnd", lang));
-}
-
-export function gateSaid(
-  stepType: StepType,
-  slot: { readonly param: string } | { readonly material: CatalogKey },
-  lang: Lang,
-): string | null {
-  const conditions = conditionsOf(stepType, slot);
-  return conditions.length === 0
-    ? null
-    : say("betaFlowFileGated", lang, { conditions: conditionsSaid(conditions, lang) });
 }

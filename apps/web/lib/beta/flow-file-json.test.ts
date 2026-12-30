@@ -20,7 +20,7 @@ describe("what is taken off before reading", () => {
     ["an answer that talks around its fence", `고친 파일입니다.\n\n${FENCE}json\n{"a": 1}\n${FENCE}\n\n도즈를 바꿨습니다.`],
     ["a second fence that holds no file", `${FENCE}json\n{"a": 1}\n${FENCE}\n바꾼 곳:\n${FENCE}\n"a": 1\n${FENCE}`],
   ])("reads through %s", (_what, text) => {
-    expect(readJsonText(text)).toEqual({ ok: true, value: { a: 1 }, repeated: [] });
+    expect(readJsonText(text)).toEqual({ ok: true, value: { a: 1 }, repeated: [], moreRepeated: 0 });
   });
 
   it("counts lines from the pasted text's own first line, fence included", () => {

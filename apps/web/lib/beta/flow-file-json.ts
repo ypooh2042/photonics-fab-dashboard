@@ -2,10 +2,11 @@
  * The first half of reading a flow file: from pasted text to a JSON value, or to
  * the line where the text stops being JSON.
  *
- * ITS OWN SCANNER BESIDE `JSON.parse`, for three things that function does not
+ * ITS OWN SCANNER BESIDE `JSON.parse`, for four things that function does not
  * say. It does not always say where a text broke, and where it does the words
  * change between Node versions. It keeps the last of two equal keys in silence,
- * so a file that writes `params` twice loses one without a word. And its
+ * so a file that writes `params` twice loses one without a word. It rounds a
+ * number it cannot hold, 1e-400 to 0, and hands back the rounded one. And its
  * recursion has no floor, so a megabyte of `[` is a stack the caller has to
  * survive. The scanner walks the text once, bounded in depth, and `JSON.parse`
  * still builds the value, so there is one reading of what the text means.
@@ -45,8 +46,24 @@ export interface RepeatedKey {
   readonly line: number;
 }
 
+/**
+ * A number that is another one once it is read: more digits than a double
+ * keeps, too small to be anything but 0, or past the largest. It takes the
+ * number's place in the value, so the box it was written in can say what was
+ * written rather than what became of it.
+ */
+export class UnreadNumber {
+  constructor(readonly source: string) {}
+}
+
 export type JsonReading =
-  | { readonly ok: true; readonly value: unknown; readonly repeated: readonly RepeatedKey[] }
+  | {
+      readonly ok: true;
+      readonly value: unknown;
+      readonly repeated: readonly RepeatedKey[];
+      /** How many more keys are repeated than `repeated` holds. */
+      readonly moreRepeated: number;
+    }
   | { readonly ok: false; readonly fault: JsonFault; readonly line: number };
 
 const OPENING_FENCE = /^\uFEFF?\s*```[^\n`]*(?:\n|$)/;
@@ -58,6 +75,34 @@ const CLOSING_FENCE = /^[ \t]*```/gm;
 const MAX_REPEATED = 20;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const WRONG_QUOTES = "'‘’“”`";
+
+/** `90.10` as `901e-1`: the digits that count and the power of ten under the last of them. */
+function plainDecimal(literal: string): string {
+  const [, whole, fraction = "", power = "0"] = /^-?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal) ?? [];
+  if (whole === undefined) return literal;
+  const digits = `${whole}${fraction}`.replace(/^0+/, "");
+  if (digits === "") return "0";
+  let end = digits.length;
+  while (digits[end - 1] === "0") end -= 1;
+  return `${digits.slice(0, end)}e${Number(power) - fraction.length + digits.length - end}`;
+}
+
+/** Whether the double a literal is read as is the number it says. */
+function keepsNumber(literal: string): boolean {
+  return plainDecimal(literal) === plainDecimal(String(Number(literal)));
+}
+
+interface Scanned {
+  readonly repeated: readonly RepeatedKey[];
+  readonly moreRepeated: number;
+  readonly keepsNumbers: boolean;
+}
+
+/** `JSON.parse` with the literal beside each number, which TypeScript's own library does not type yet. */
+type SourceReviver = (key: string, value: unknown, context: { readonly source?: string }) => unknown;
+
+const withUnreadNumbers: SourceReviver = (_key, value, { source }) =>
+  typeof value === "number" && source !== undefined && !keepsNumber(source) ? new UnreadNumber(source) : value;
 
 class Fault extends Error {
   constructor(
@@ -94,8 +139,10 @@ function lineOf(text: string, at: number): number {
   return line;
 }
 
-function scan(text: string, from: number, to: number): readonly RepeatedKey[] {
+function scan(text: string, from: number, to: number): Scanned {
   const repeated: RepeatedKey[] = [];
+  let repeats = 0;
+  let keepsNumbers = true;
   let at = from;
 
   const peek = (): string | undefined => (at < to ? text[at] : undefined);
@@ -139,6 +186,7 @@ function scan(text: string, from: number, to: number): readonly RepeatedKey[] {
     at += taken.length;
     /* `015`, `1.`, `10nm`: the figure ends where a figure may not. */
     if (/[\w.+-]/.test(peek() ?? "")) throw new Fault("badNumber", at);
+    keepsNumbers &&= keepsNumber(taken);
   }
 
   function value(depth: number): void {
@@ -193,7 +241,10 @@ function scan(text: string, from: number, to: number): readonly RepeatedKey[] {
       skipSpace();
       const start = at;
       const key = string();
-      if (seen.has(key) && repeated.length < MAX_REPEATED) repeated.push({ key, line: lineOf(text, start) });
+      if (seen.has(key)) {
+        repeats += 1;
+        if (repeated.length < MAX_REPEATED) repeated.push({ key, line: lineOf(text, start) });
+      }
       seen.add(key);
       skipSpace();
       if (peek() !== ":") refuse("missingColon");
@@ -214,14 +265,16 @@ function scan(text: string, from: number, to: number): readonly RepeatedKey[] {
   value(0);
   skipSpace();
   if (peek() !== undefined) throw new Fault("afterEnd", at);
-  return repeated;
+  return { repeated, moreRepeated: repeats - repeated.length, keepsNumbers };
 }
 
 export function readJsonText(text: string): JsonReading {
   try {
     const { from, to } = bounds(text);
-    const repeated = scan(text, from, to);
-    return { ok: true, value: JSON.parse(text.slice(from, to)) as unknown, repeated };
+    const { repeated, moreRepeated, keepsNumbers } = scan(text, from, to);
+    const file = text.slice(from, to);
+    const value: unknown = keepsNumbers ? JSON.parse(file) : JSON.parse(file, withUnreadNumbers as never);
+    return { ok: true, value, repeated, moreRepeated };
   } catch (error) {
     if (error instanceof Fault) return { ok: false, fault: error.fault, line: lineOf(text, error.at) };
     /* The scanner let through a text `JSON.parse` does not take, which

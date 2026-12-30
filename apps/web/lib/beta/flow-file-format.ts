@@ -59,6 +59,13 @@ export const FLOW_FILE_VERSION = 1;
 /** Two hundred full steps are about a quarter of this. */
 export const MAX_FLOW_FILE_BYTES = 1_000_000;
 
+/**
+ * The most a request that carries a file may be. The text arrives as one JSON
+ * string, where a quote or a line break is two bytes, so a file inside its own
+ * limit is well inside this and one far outside is not read at all.
+ */
+export const MAX_FLOW_FILE_BODY_BYTES = 4 * MAX_FLOW_FILE_BYTES;
+
 /** `chipNameSchema`'s and `noteSchema`'s caps, which flows.ts keeps to itself. flow-file-command.test.ts holds them equal. */
 export const MAX_FLOW_NAME = 120;
 export const MAX_STEP_NOTE = 500;
@@ -81,7 +88,8 @@ export type FlowFileShape =
   | { readonly kind: "flag" }
   /** An entry of a list by name. `onList` is false for the one box that keeps the words themselves, 식각 대상 막. */
   | { readonly kind: "name"; readonly catalog: CatalogKey; readonly onList: boolean }
-  | { readonly kind: "layer"; readonly schema: ZodType }
+  /** `max` is the highest number either half takes. Both run from 0. */
+  | { readonly kind: "layer"; readonly schema: ZodType; readonly max: number }
   | { readonly kind: "list"; readonly item: FlowFileShape; readonly min: number; readonly max: number }
   | { readonly kind: "group"; readonly entries: readonly FlowFileEntry[] };
 
@@ -172,7 +180,14 @@ function shapeOf(schema: ZodType, key: string, stepType: StepType, names: Names)
   }
   if (schema instanceof z.ZodObject) {
     const inside = schema.shape as Readonly<Record<string, ZodType>>;
-    if (Object.keys(inside).sort().join() === "datatype,layer") return { kind: "layer", schema };
+    if (Object.keys(inside).sort().join() === "datatype,layer") {
+      const highest = Object.values(inside).map(
+        (half) => (z.toJSONSchema(half, { unrepresentable: "any" }) as JsonBounds).maximum,
+      );
+      const [max] = highest;
+      if (max === undefined || highest.some((one) => one !== max)) throw new Error(`${at} is a layer of two ranges`);
+      return { kind: "layer", schema, max };
+    }
     return { kind: "group", entries: entriesOf(inside, stepType, names) };
   }
   if (schema instanceof z.ZodArray) {
@@ -293,6 +308,25 @@ export function conditionsOf(
     key,
     values: values.filter((value) => open.some((answers) => answers[key] === value)),
   }));
+}
+
+/**
+ * The answer a figure inside a stage waits for: a deposition's `powerW` is read
+ * only while `method` is `"sputter"`, and none of its figures without one.
+ */
+export function stageConditionsOf(stepType: StepType, key: string): readonly Condition[] {
+  const variantKey = stageVariantKeyOf(stepType);
+  const variants = stageVariantsOf(stepType);
+  const draws = (variant: string | null) => stageFieldsOf(stepType, variant).some((field) => field.key === key);
+  if (variantKey === null || variants.every(draws) || !variants.some(draws)) return [];
+  return [{ key: variantKey, values: variants.flatMap((variant) => (variant !== null && draws(variant) ? [variant] : [])) }];
+}
+
+/** Whether a figure inside a stage has a box only while the stage is not a protectant. */
+export function hiddenOnProtectant(stepType: StepType, key: string): boolean {
+  const draws = (coatClass?: string) =>
+    stageFieldsOf(stepType, null, { resist: { coatClass } }).some((field) => field.key === key);
+  return draws() && !draws("protectant");
 }
 
 /** Where a key belongs on this step, for a file that wrote it somewhere else. */

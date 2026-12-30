@@ -1,10 +1,19 @@
 import { fixedThicknessForStep, CVD_THICKNESS_KEY } from "./catalog-details";
 import { listedIdOf, type Choice } from "./choice";
-import { defaultedParams, offersCatalog, offersParam } from "./flow-fields";
-import { entryNamed, pickListsFor, type FlowFileLists } from "./flow-file-names";
+import { defaultedParams, offersCatalog, offersParam, stageFieldsOf } from "./flow-fields";
+import { pickListsFor, type FlowFileLists } from "./flow-file-names";
 import { pickMaterial, type PickedStep } from "./material-pick";
 import { holdsValue, recipeOwnershipOf, type RecipeSlot } from "./recipe-ownership";
-import { CATALOG_ROLES, catalogsOf, isCatalogKey, type CatalogKey, type StepType } from "./step-registry";
+import {
+  CATALOG_ROLES,
+  RECIPE_STAGES_KEY,
+  catalogsOf,
+  isCatalogKey,
+  stageMaterialsOf,
+  stageVariantOf,
+  type CatalogKey,
+  type StepType,
+} from "./step-registry";
 
 /**
  * What a step written in a flow file ends up holding, once the recipe it names
@@ -60,19 +69,58 @@ export function filledStep(
     : { ...picked, params: { ...picked.params, [CVD_THICKNESS_KEY]: fixed } };
 }
 
+export function detailsOf(choice: unknown, catalog: CatalogKey, lists: FlowFileLists) {
+  const id = listedIdOf(choice as Choice | undefined);
+  return lists.offered[catalog].find((option) => option.id === id)?.details ?? {};
+}
+
+type Stage = Readonly<Record<string, unknown>>;
+
+/** The figures one stage has boxes for: a deposition's turn on its method, a coat's on whether the stage is a protectant. */
+export function stageBoxesOf(
+  stepType: StepType,
+  params: PickedStep["params"],
+  stage: Stage,
+  lists: FlowFileLists,
+): readonly string[] {
+  const details = stageMaterialsOf(stepType).map((catalog) => [catalog, detailsOf(stage[catalog], catalog, lists)]);
+  return stageFieldsOf(stepType, stageVariantOf(stepType, params), Object.fromEntries(details)).map((field) => field.key);
+}
+
+/** The parameters with every stage holding only what its card draws. */
+function withDrawnStages(stepType: StepType, params: PickedStep["params"], lists: FlowFileLists): PickedStep["params"] {
+  const stages = params[RECIPE_STAGES_KEY];
+  if (!Array.isArray(stages)) return params;
+  const materials: readonly string[] = stageMaterialsOf(stepType);
+  return {
+    ...params,
+    [RECIPE_STAGES_KEY]: (stages as readonly Stage[]).map((stage) => {
+      const drawn = stageBoxesOf(stepType, params, stage, lists);
+      return Object.fromEntries(Object.entries(stage).filter(([key]) => materials.includes(key) || drawn.includes(key)));
+    }),
+  };
+}
+
 /**
  * The step as the editor would save it: its yes-or-no questions answered, and
  * nothing kept that their answers put away. A step that says nothing at all
  * stays saying nothing, which is what the editor leaves an untouched one as.
+ *
+ * ONLY WHAT THE SCREEN SHOWS IS IN A FLOW FILE, and the PDF is held to the same
+ * rule. A row can still hold a hard bake from before its mask was changed, or a
+ * sputter's power under an e-beam method. The editor draws neither, so neither
+ * is written, and nothing is said about it: the coordinator decided this on
+ * 2026-12-30, after a review asked for a notice. The other way round is refused
+ * in flow-file-step.ts, since a file that writes such a box means it.
  */
-export function settledStep(stepType: StepType, step: PickedStep): PickedStep {
+export function settledStep(stepType: StepType, step: PickedStep, lists: FlowFileLists): PickedStep {
   const answered = defaultedParams(stepType, step.params);
   const params =
     Object.keys(step.params).length === 0
       ? {}
       : Object.fromEntries(Object.entries(answered).filter(([key]) => offersParam(stepType, key, answered)));
   return {
-    params,
+    params: withDrawnStages(stepType, params, lists),
     materials: Object.fromEntries(
       Object.entries(step.materials).filter(([key]) => isCatalogKey(key) && offersCatalog(stepType, key, answered)),
     ),
@@ -80,20 +128,14 @@ export function settledStep(stepType: StepType, step: PickedStep): PickedStep {
   };
 }
 
-/** A value with its choices read as what they name, so a typed name and the list's own entry of that name are one answer. */
-function comparable(value: unknown, key: string, lists: FlowFileLists): unknown {
-  if (Array.isArray(value)) return value.map((entry) => comparable(entry, key, lists));
+/** A value with nothing in it that is only order or an absent answer. A typed name is not the list's entry of that name: only one of them has the entry's figures. */
+function comparable(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(comparable);
   if (typeof value !== "object" || value === null) return value;
-  const choice = value as Partial<Record<"kind" | "text" | "optionId", unknown>>;
-  if (choice.kind === "typed" && typeof choice.text === "string") {
-    const listed = isCatalogKey(key) ? entryNamed(lists.offered[key], choice.text) : null;
-    return listed === null ? choice.text : listed.id;
-  }
-  if (choice.kind === "listed") return choice.optionId;
   return Object.entries(value)
     .filter(([, held]) => held !== undefined && held !== false)
     .sort(([left], [right]) => (left < right ? -1 : 1))
-    .map(([inner, held]) => [inner, comparable(held, inner, lists)]);
+    .map(([inner, held]) => [inner, comparable(held)]);
 }
 
 /**
@@ -120,14 +162,12 @@ export function slotsUnlikeRecipe(
     recipe,
     pickListsFor(lists, stepType),
   );
+  const figures = withDrawnStages(stepType, published.params, lists);
   return ownership.owns.filter((slot) => {
-    const [key, theirs, ours] =
+    const [theirs, ours] =
       slot.kind === "param"
-        ? [slot.key, published.params[slot.key], step.params[slot.key]]
-        : [slot.catalogKey, published.materials[slot.catalogKey], step.materials[slot.catalogKey]];
-    return (
-      holdsValue(theirs) &&
-      JSON.stringify(comparable(theirs, key, lists)) !== JSON.stringify(comparable(ours, key, lists))
-    );
+        ? [figures[slot.key], step.params[slot.key]]
+        : [published.materials[slot.catalogKey], step.materials[slot.catalogKey]];
+    return holdsValue(theirs) && JSON.stringify(comparable(theirs)) !== JSON.stringify(comparable(ours));
   });
 }

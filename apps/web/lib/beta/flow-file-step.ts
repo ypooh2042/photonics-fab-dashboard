@@ -1,8 +1,8 @@
 import { translate, type DictKey } from "@/lib/i18n";
-import { fixedThicknessForStep, listedSubstrateForStep } from "./catalog-details";
+import { CVD_THICKNESS_KEY, fixedThicknessForStep, listedSubstrateForStep } from "./catalog-details";
 import { listedIdOf, type Choice } from "./choice";
 import { isCommissionable, type EbeamMode } from "./commissions";
-import { defaultedParams, fieldsOf, offersCatalog, offersParam, stageFieldsOf } from "./flow-fields";
+import { defaultedParams, fieldsOf, offersCatalog, offersParam } from "./flow-fields";
 import {
   choiceNamed,
   decodedEntries,
@@ -16,23 +16,31 @@ import {
   type Place,
   type Reader,
 } from "./flow-file-decode";
-import { filledStep, settledStep, slotsUnlikeRecipe } from "./flow-file-fill";
-import { MAX_STEP_NOTE, paramEntriesOf } from "./flow-file-format";
-import { machineName, machinesFor, machinesNamed, type FlowFileLists } from "./flow-file-names";
-import { gateSaid, mustBeA, quoted, say } from "./flow-file-says";
+import { filledStep, settledStep, slotsUnlikeRecipe, stageBoxesOf } from "./flow-file-fill";
+import {
+  MAX_STEP_NOTE,
+  conditionsOf,
+  hiddenOnProtectant,
+  paramEntriesOf,
+  stageConditionsOf,
+  type Condition,
+  type FlowFileEntry,
+} from "./flow-file-format";
+import { entriesNamed, machineName, machineShown, machinesFor, machinesNamed } from "./flow-file-names";
+import { candidatesSaid, conditionsSaid, mustBeA, quoted, say } from "./flow-file-says";
 import type { PickedStep } from "./material-pick";
+import { holdsValue } from "./recipe-ownership";
 import { forcedParams, lockedKeys, stepLocks } from "./step-locks";
 import {
+  CATALOG_ROLES,
   PLANNED_STEP_PARAMS,
   RECIPE_STAGES_KEY,
   catalogLabelFor,
   catalogsOf,
   paramChoicesOf,
-  quantityProblemOf,
   recipeChoiceCatalogOf,
   stageMaterialsOf,
-  stageVariantOf,
-  type CatalogKey,
+  stageVariantKeyOf,
   type StepType,
 } from "./step-registry";
 
@@ -44,6 +52,14 @@ import {
 export interface PlannedStep extends PickedStep {
   readonly stepType: StepType;
   readonly note: string | null;
+  /** The boxes the file left out and the step has all the same, by their names, for the preview to say so. */
+  readonly filled: FilledBoxes;
+}
+
+export interface FilledBoxes {
+  readonly recipe: readonly DictKey[];
+  /** A film of fixed thickness puts its own in. */
+  readonly list: readonly DictKey[];
 }
 
 export interface PlacedStep {
@@ -60,6 +76,26 @@ export interface StepReading {
   readonly reader: Reader;
 }
 
+/** The three groups of a step as the file wrote them, before anything in them was read. */
+interface WrittenStep {
+  readonly held: ReadonlyMap<string, unknown>;
+  readonly materials: ReadonlyMap<string, unknown>;
+  readonly params: ReadonlyMap<string, unknown>;
+}
+
+/**
+ * Whether the answer a rule turns on is not to be had, because it was refused
+ * itself or would have come from a recipe that was. What waits on such an answer
+ * is not judged: it may be right once that one is.
+ */
+type Unsure = (param: string) => boolean;
+
+/**
+ * EVERY RULE IS ASKED EVEN WHERE A VALUE WAS REFUSED, all but the ones that
+ * turn on that value. They used to wait for a step whose every value read, and
+ * then `"developS": "90"` beside a `pebC` with no `peb` took two rounds to hear
+ * about two faults that have nothing to do with each other.
+ */
 export function stepRead(reading: StepReading): PlacedStep | null {
   const { stepType, held, place, substrate, reader } = reading;
   const { lang, lists, problems } = reader;
@@ -68,34 +104,77 @@ export function stepRead(reading: StepReading): PlacedStep | null {
   const note = textAt(held.get("note") === "" ? null : held.get("note"), notePlace, MAX_STEP_NOTE, reader);
   const machinePlace = under(place, "equipment", translate("betaFlowFileKeyEquipment", lang));
   const equipmentId = equipmentAt(held.get("equipment"), machinePlace, stepType, reader);
-  const materials = groupAt(held.get("materials"), under(place, "materials", null), "betaFlowFileKeyMaterials", reader);
-  const params = groupAt(held.get("params"), under(place, "params", null), "betaFlowFileKeyParams", reader);
-  const stated: PickedStep = {
-    params: decodedEntries(
-      params,
-      // A step's own parameters are asked for at the machine and never by the save.
-      paramEntriesOf(stepType).map((entry) => ({ ...entry, required: false })),
-      stepType,
-      under(place, "params"),
-      reader,
-    ),
-    materials: materialsAt(materials, under(place, "materials"), stepType, reader),
-    equipmentId,
-  };
-  // What follows reads one value against another, and one that was refused is neither there nor missing.
-  if (problems.count() > before) return null;
+  const materialGroup = groupAt(held.get("materials"), under(place, "materials", null), "betaFlowFileKeyMaterials", reader);
+  const paramGroup = groupAt(held.get("params"), under(place, "params", null), "betaFlowFileKeyParams", reader);
+  const written: WrittenStep = { held, materials: materialGroup ?? NOTHING, params: paramGroup ?? NOTHING };
+  const params = paramsAt(written.params, under(place, "params"), stepType, reader);
+  const materials = materialsAt(written.materials, under(place, "materials"), stepType, reader);
+  const stated: PickedStep = { params: params.read, materials: materials.read, equipmentId };
 
-  const filled = withBlanks(filledStep(stepType, stated, lists, substrate), { held, materials, params });
-  refuseGated(stepType, stated, filled, place, reader);
-  const settled = lockedStep(reading, stated, withoutFalseRecipe(stepType, settledStep(stepType, filled), place, reader));
-  sayHiddenStageBoxes(stepType, stated, settled, place, reader);
-  refuseLeftovers(stepType, settled, place, reader);
-  return problems.count() > before ? null : { planned: { stepType, note, ...settled }, place };
+  const recipeLost =
+    materialGroup === null || catalogsOf(stepType).some((key) => CATALOG_ROLES[key] === "recipe" && materials.refused.has(key));
+  const unsure: Unsure = (key) =>
+    paramGroup === null || params.refused.has(key) || (recipeLost && !written.params.has(key));
+
+  const filled = withBlanks(filledStep(stepType, stated, lists, substrate), written);
+  refuseGated(stepType, written, filled, unsure, place, reader);
+  const settled = lockedStep(
+    reading,
+    stated,
+    withoutFalseRecipe(stepType, settledStep(stepType, filled, lists), place, reader),
+  );
+  refuseHiddenStageBoxes(stepType, written, filled, unsure, place, reader);
+  refuseLeftovers(stepType, written, settled, params.refused, place, reader);
+  sayOpenDoses(settled, place, reader);
+  return problems.count() > before
+    ? null
+    : { planned: { stepType, note, ...settled, filled: filledBoxesOf(stepType, stated, filled, settled, reader) }, place };
+}
+
+/** What a group's own boxes hold, and the keys of those that were refused. */
+interface ReadBoxes<T> {
+  readonly read: Readonly<Record<string, T>>;
+  readonly refused: ReadonlySet<string>;
+}
+
+/** Each box read apart, so that which of them was refused is known. */
+function boxesRead<T>(keys: readonly string[], reader: Reader, readOne: (key: string) => T | undefined): ReadBoxes<T> {
+  const boxes = keys.map((key) => {
+    const before = reader.problems.count();
+    const value = readOne(key);
+    return { key, value, refused: reader.problems.count() > before };
+  });
+  return {
+    read: Object.fromEntries(boxes.flatMap(({ key, value }) => (value === undefined ? [] : [[key, value]]))),
+    refused: new Set(boxes.flatMap(({ key, refused }) => (refused ? [key] : []))),
+  };
+}
+
+function paramsAt(
+  written: ReadonlyMap<string, unknown>,
+  place: Place,
+  stepType: StepType,
+  reader: Reader,
+): ReadBoxes<unknown> {
+  const entries = paramEntriesOf(stepType);
+  const keys = entries.map((entry) => entry.key);
+  refuseUnknownKeys(written, keys, place, reader, stepType);
+  return boxesRead(keys, reader, (key) =>
+    // A step's own parameters are asked for at the machine and never by the save.
+    decodedEntries(
+      new Map([[key, written.get(key)]]),
+      entries.flatMap((entry) => (entry.key === key ? [{ ...entry, required: false }] : [])),
+      stepType,
+      place,
+      reader,
+    )[key],
+  );
 }
 
 const NOTHING: ReadonlyMap<string, unknown> = new Map();
 
-function groupAt(value: unknown, place: Place, label: DictKey, reader: Reader): ReadonlyMap<string, unknown> {
+/** Null for what is there and is no group. */
+function groupAt(value: unknown, place: Place, label: DictKey, reader: Reader): ReadonlyMap<string, unknown> | null {
   if (isBlank(value)) return NOTHING;
   const held = groupOf(value);
   if (held !== null) return held;
@@ -104,7 +183,7 @@ function groupAt(value: unknown, place: Place, label: DictKey, reader: Reader): 
     mustBeA("group", reader.lang),
     value,
   );
-  return NOTHING;
+  return null;
 }
 
 function equipmentAt(value: unknown, place: Place, stepType: StepType, reader: Reader): number | null {
@@ -119,11 +198,14 @@ function equipmentAt(value: unknown, place: Place, stepType: StepType, reader: R
   if (name === null) return null;
   const meant = machinesNamed(machines, name);
   if (meant.length === 1) return meant[0].id;
-  const names = quoted((meant.length === 0 ? machines : meant).map((machine) => machineName(machine, machines)));
+  const names = quoted(machines.flatMap((machine) => machineName(machine, machines) ?? []));
   problems.add(
     place,
     meant.length > 1
-      ? say("betaFlowFileSharedEquipment", lang, { names })
+      ? candidatesSaid(
+          meant.map((machine) => ({ name: machineName(machine, machines), shown: machineShown(machine, machines) })),
+          lang,
+        )
       : machines.length === 0
         ? translate("betaFlowFileNoneListed", lang)
         : say("betaFlowFileNotListed", lang, { names }),
@@ -137,54 +219,63 @@ function materialsAt(
   place: Place,
   stepType: StepType,
   reader: Reader,
-): Readonly<Record<string, Choice>> {
+): ReadBoxes<Choice> {
   const catalogs = catalogsOf(stepType);
   refuseUnknownKeys(written, catalogs, place, reader, stepType);
-  return Object.fromEntries(
-    catalogs.flatMap((catalog) => {
-      const name = written.get(catalog);
-      if (isBlank(name)) return [];
-      const here = under(place, catalog, translate(catalogLabelFor(stepType, catalog), reader.lang));
-      const choice = choiceNamed(name, catalog, offeredHere(stepType, catalog, reader.lists), here, reader);
-      return choice === undefined ? [] : [[catalog, choice]];
-    }),
-  );
+  return boxesRead(catalogs, reader, (key) => {
+    const catalog = catalogs.find((one) => one === key);
+    const name = written.get(key);
+    if (catalog === undefined || isBlank(name)) return undefined;
+    const here = under(place, catalog, translate(catalogLabelFor(stepType, catalog), reader.lang));
+    return choiceNamed(name, catalog, offeredHere(stepType, catalog, reader.lists), here, reader);
+  });
 }
 
-/** The step with every box the file wrote `null` in empty again, whatever a recipe put there. */
-function withBlanks(
-  step: PickedStep,
-  written: {
-    readonly held: ReadonlyMap<string, unknown>;
-    readonly materials: ReadonlyMap<string, unknown>;
-    readonly params: ReadonlyMap<string, unknown>;
-  },
-): PickedStep {
-  const kept = <T>(held: Readonly<Record<string, T>>, said: ReadonlyMap<string, unknown>): Record<string, T> =>
-    Object.fromEntries(Object.entries(held).filter(([key]) => said.get(key) !== null));
+/**
+ * The step with every box the file wrote `null` in empty again, whatever a
+ * recipe put there. `null` in place of a whole group is every box in it, so the
+ * word means one thing wherever it is written: 채우지 않는다.
+ */
+function withBlanks(step: PickedStep, { held, materials, params }: WrittenStep): PickedStep {
+  const kept = <T>(group: string, boxes: Readonly<Record<string, T>>, said: ReadonlyMap<string, unknown>) =>
+    held.get(group) === null ? {} : Object.fromEntries(Object.entries(boxes).filter(([key]) => said.get(key) !== null));
   return {
-    params: kept(step.params, written.params),
-    materials: kept(step.materials, written.materials),
-    equipmentId: written.held.get("equipment") === null ? null : step.equipmentId,
+    params: kept("params", step.params, params),
+    materials: kept("materials", step.materials, materials),
+    equipmentId: held.get("equipment") === null ? null : step.equipmentId,
   };
 }
 
+function gatedBy(conditions: readonly Condition[], reader: Reader): string {
+  return conditions.length === 0
+    ? translate("betaFlowFileRuleOther", reader.lang)
+    : say("betaFlowFileGated", reader.lang, { conditions: conditionsSaid(conditions, reader.lang) });
+}
+
 /** What the file wrote in a box this step's own answers put away, `pebC` beside a `peb` that is not `"yes"`. */
-function refuseGated(stepType: StepType, stated: PickedStep, filled: PickedStep, place: Place, reader: Reader): void {
+function refuseGated(
+  stepType: StepType,
+  written: WrittenStep,
+  filled: PickedStep,
+  unsure: Unsure,
+  place: Place,
+  reader: Reader,
+): void {
   const { lang, problems } = reader;
   const answers = defaultedParams(stepType, filled.params);
   for (const entry of paramEntriesOf(stepType)) {
-    if (stated.params[entry.key] === undefined || offersParam(stepType, entry.key, answers)) continue;
-    problems.add(
-      under(under(place, "params"), entry.key, translate(entry.label, lang)),
-      gateSaid(stepType, { param: entry.key }, lang) ?? translate("betaFlowFileRuleOther", lang),
-    );
+    if (isBlank(written.params.get(entry.key)) || offersParam(stepType, entry.key, answers)) continue;
+    const conditions = conditionsOf(stepType, { param: entry.key });
+    if (conditions.some(({ key }) => unsure(key))) continue;
+    problems.add(under(under(place, "params"), entry.key, translate(entry.label, lang)), gatedBy(conditions, reader));
   }
   for (const catalog of catalogsOf(stepType)) {
-    if (stated.materials[catalog] === undefined || offersCatalog(stepType, catalog, answers)) continue;
+    if (isBlank(written.materials.get(catalog)) || offersCatalog(stepType, catalog, answers)) continue;
+    const conditions = conditionsOf(stepType, { material: catalog });
+    if (conditions.some(({ key }) => unsure(key))) continue;
     problems.add(
       under(under(place, "materials"), catalog, translate(catalogLabelFor(stepType, catalog), lang)),
-      gateSaid(stepType, { material: catalog }, lang) ?? translate("betaFlowFileRuleOther", lang),
+      gatedBy(conditions, reader),
     );
   }
 }
@@ -253,50 +344,67 @@ function lockedStep(reading: StepReading, stated: PickedStep, step: PickedStep):
   };
 }
 
-export function detailsOf(choice: unknown, catalog: CatalogKey, lists: FlowFileLists) {
-  const id = listedIdOf(choice as Choice | undefined);
-  return lists.offered[catalog].find((option) => option.id === id)?.details ?? {};
+/** The entry of `stages`, and what one stage of it holds. */
+function stagesEntryOf(stepType: StepType): { readonly label: DictKey; readonly inside: readonly FlowFileEntry[] } | null {
+  const entry = paramEntriesOf(stepType).find((one) => one.key === RECIPE_STAGES_KEY);
+  return entry?.shape.kind === "list" && entry.shape.item.kind === "group"
+    ? { label: entry.label, inside: entry.shape.item.entries }
+    : null;
 }
 
-/** A figure in a stage whose box the method or the material does not draw. The editor keeps such a figure too, when the method is changed over it. */
-function sayHiddenStageBoxes(
+/**
+ * A figure in a stage whose box the method or the material does not draw, which
+ * is the same fault as a `pebC` with no `peb` and refused in the same words. It
+ * used to go in with a line saying so, and an assistant's Ti 5 nm with no
+ * `method` made a flow whose screen showed no thickness anywhere.
+ *
+ * Read off what was written and not off what was understood, so a stage with
+ * another fault in it is still told of this one.
+ */
+function refuseHiddenStageBoxes(
   stepType: StepType,
-  stated: PickedStep,
+  written: WrittenStep,
   step: PickedStep,
+  unsure: Unsure,
   place: Place,
   reader: Reader,
 ): void {
-  const stages = stated.params[RECIPE_STAGES_KEY];
-  if (!Array.isArray(stages)) return;
-  const { lang, lists, notices } = reader;
-  const catalogs = stageMaterialsOf(stepType);
-  const stagesEntry = paramEntriesOf(stepType).find((entry) => entry.key === RECIPE_STAGES_KEY);
-  const stage = stagesEntry?.shape.kind === "list" ? stagesEntry.shape.item : null;
-  const inside = stage?.kind === "group" ? stage.entries : [];
-  const stagesAt = under(
-    under(place, "params"),
-    RECIPE_STAGES_KEY,
-    translate(stagesEntry?.label ?? "betaFlowFileKeyParams", lang),
-  );
-  (stages as readonly Readonly<Record<string, unknown>>[]).forEach((stage, index) => {
-    const drawn = stageFieldsOf(
-      stepType,
-      stageVariantOf(stepType, step.params),
-      Object.fromEntries(catalogs.map((catalog) => [catalog, detailsOf(stage[catalog], catalog, lists)])),
-    ).map((field) => field.key);
-    for (const entry of inside) {
-      if (entry.shape.kind === "name" || stage[entry.key] === undefined || drawn.includes(entry.key)) continue;
-      notices.add(
-        under(nth(stagesAt, index), entry.key, translate(entry.label, lang)),
-        translate("betaFlowFileHidden", lang),
-        stage[entry.key],
+  const stages = written.params.get(RECIPE_STAGES_KEY);
+  const entry = stagesEntryOf(stepType);
+  const variantKey = stageVariantKeyOf(stepType);
+  if (!Array.isArray(stages) || entry === null || (variantKey !== null && unsure(variantKey))) return;
+  const { lang, lists, problems } = reader;
+  const stagesAt = under(under(place, "params"), RECIPE_STAGES_KEY, translate(entry.label, lang));
+  stages.forEach((value: unknown, index) => {
+    const stage = groupOf(value);
+    if (stage === null) return;
+    const named = stageMaterialsOf(stepType).flatMap((catalog) => {
+      const name = stage.get(catalog);
+      const meant = typeof name === "string" ? entriesNamed(lists.offered[catalog], name) : [];
+      return meant.length === 1 ? [[catalog, { kind: "listed", optionId: meant[0].id }] as const] : [];
+    });
+    const drawn = stageBoxesOf(stepType, step.params, Object.fromEntries(named), lists);
+    for (const { key, label, shape } of entry.inside) {
+      if (shape.kind === "name" || isBlank(stage.get(key)) || drawn.includes(key)) continue;
+      const conditions = stageConditionsOf(stepType, key);
+      problems.add(
+        under(nth(stagesAt, index), key, translate(label, lang)),
+        hiddenOnProtectant(stepType, key) ? translate("betaFlowFileProtectantStage", lang) : gatedBy(conditions, reader),
+        stage.get(key),
       );
     }
   });
 }
 
 /** What only the finished step can be wrong about, held to the guard the editor's own save goes through. */
-function refuseLeftovers(stepType: StepType, step: PickedStep, place: Place, reader: Reader): void {
+function refuseLeftovers(
+  stepType: StepType,
+  written: WrittenStep,
+  step: PickedStep,
+  refused: ReadonlySet<string>,
+  place: Place,
+  reader: Reader,
+): void {
   const { lang, lists, problems } = reader;
   const withdrawn = paramChoicesOf(stepType, step.params).some(({ catalogKey, value }) => {
     const id = listedIdOf(value as Choice | undefined);
@@ -304,24 +412,84 @@ function refuseLeftovers(stepType: StepType, step: PickedStep, place: Place, rea
   });
   if (withdrawn) problems.add(under(place, "materials"), translate("betaFlowFileRecipeRetired", lang));
 
+  const labelled = (key: string) => {
+    const label = paramEntriesOf(stepType).find((one) => one.key === key)?.label ?? "betaFlowFileKeyParams";
+    return under(under(place, "params"), key, translate(label, lang));
+  };
+  const before = problems.count();
+  refuseQuantities(written.params.get(QUANTITIES_KEY), labelled(QUANTITIES_KEY), reader);
   const read = PLANNED_STEP_PARAMS[stepType].safeParse(step.params);
   if (read.success) return;
-  for (const issue of read.error.issues) {
-    const [key] = issue.path;
-    const entry = paramEntriesOf(stepType).find((one) => one.key === key);
-    const at = under(under(place, "params"), String(key), translate(entry?.label ?? "betaFlowFileKeyParams", lang));
-    const index = issue.path.at(1);
+  for (const { path } of read.error.issues) {
+    const key = String(path[0]);
+    if (refused.has(key) || (key === QUANTITIES_KEY && problems.count() > before)) continue;
+    const index = path.at(1);
     problems.add(
-      typeof index === "number" ? nth(at, index) : at,
-      translate(key === "quantities" ? quantityFault(step.params.quantities, index) : "betaFlowFileRuleOther", lang),
+      typeof index === "number" ? nth(labelled(key), index) : labelled(key),
+      translate("betaFlowFileRuleOther", lang),
     );
   }
 }
 
-function quantityFault(quantities: unknown, index: PropertyKey | undefined): DictKey {
-  if (index !== undefined) return "betaFlowFilePrefixAlone";
-  return Array.isArray(quantities) && quantityProblemOf(quantities as readonly { name?: string }[]) === "repeated"
-    ? "betaFlowFileQuantityRepeated"
-    : "betaFlowFileRuleOther";
+const QUANTITIES_KEY = "quantities";
+
+/** The two rules a custom step's figures are under together (step-registry.ts), asked of what was written. */
+function refuseQuantities(value: unknown, place: Place, reader: Reader): void {
+  if (!Array.isArray(value)) return;
+  const { lang, problems } = reader;
+  const rows = value.map(groupOf);
+  const names = rows.map((row) => {
+    const name = row?.get("name");
+    return typeof name === "string" ? name.trim().toLowerCase() : "";
+  });
+  rows.forEach((row, index) => {
+    if (names[index] !== "" && names.indexOf(names[index]) < index) {
+      problems.add(nth(place, index), translate("betaFlowFileQuantityRepeated", lang), row?.get("name"));
+    }
+    if (!isBlank(row?.get("prefix")) && isBlank(row?.get("unit"))) {
+      problems.add(nth(place, index), translate("betaFlowFilePrefixAlone", lang), row?.get("prefix"));
+    }
+  });
 }
 
+/**
+ * A dose that names no layer, in a step of several. It is every pattern layer,
+ * the ones the other doses name with the rest, and a file that left the key out
+ * for being undecided reads just the same.
+ */
+function sayOpenDoses(step: PickedStep, place: Place, reader: Reader): void {
+  const doses = step.params[DOSES_KEY];
+  if (!Array.isArray(doses) || doses.length < 2) return;
+  const at = under(under(place, "params"), DOSES_KEY, translate("betaFlowFieldExposures", reader.lang));
+  (doses as readonly { readonly layers?: unknown }[]).forEach((dose, index) => {
+    if (dose.layers === undefined) reader.notices.add(nth(at, index), translate("betaFlowFileDoseOpen", reader.lang));
+  });
+}
+
+export const DOSES_KEY = "exposures";
+
+function filledBoxesOf(
+  stepType: StepType,
+  stated: PickedStep,
+  filled: PickedStep,
+  settled: PickedStep,
+  { lists }: Reader,
+): FilledBoxes {
+  const params = paramEntriesOf(stepType).filter(
+    ({ key }) => stated.params[key] === undefined && holdsValue(filled.params[key]) && holdsValue(settled.params[key]),
+  );
+  const fixed = fixedThicknessForStep(stepType, lists.offered.film, listedIdOf(settled.materials.film)) !== null;
+  const byList = (key: string) => fixed && key === CVD_THICKNESS_KEY;
+  // A prep step's substrate is the flow's own and in the line over the steps.
+  const materials = catalogsOf(stepType).filter(
+    (key) => key !== "substrate" && stated.materials[key] === undefined && settled.materials[key] !== undefined,
+  );
+  return {
+    recipe: [
+      ...(stated.equipmentId === null && settled.equipmentId !== null ? (["betaFlowFileKeyEquipment"] as const) : []),
+      ...materials.map((key) => catalogLabelFor(stepType, key)),
+      ...params.flatMap(({ key, label }) => (byList(key) ? [] : [label])),
+    ],
+    list: params.flatMap(({ key, label }) => (byList(key) ? [label] : [])),
+  };
+}

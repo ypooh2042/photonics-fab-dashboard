@@ -27,8 +27,8 @@ const LISTS = listsOf(
     },
     targetMaterials: ["Si3N4"],
     layouts: [
-      { id: 11, name: "보기.gds", ready: true },
-      { id: 12, name: "분석중.gds", ready: false },
+      { id: 11, name: "보기.gds", analysis: "ready", layers: ["1/0"] },
+      { id: 12, name: "분석중.gds", analysis: "analyzing", layers: [] },
     ],
     tags: ["Photon"],
   },
@@ -123,6 +123,66 @@ describe("what is said about a file that is wrong", () => {
     expect(problems('{"format":"fab-flow","version":1,"name":"a","name":"b"}')[0]).toContain('"name" 열쇠가');
   });
 
+  it("names the independent faults of one step together, and not one that waits on another's answer", () => {
+    expect(problems(file([{ type: "photolitho", params: { developS: "90", pebC: 90 } }]))).toEqual([
+      expect.stringContaining("현상 시간 (s): 정수여야"),
+      expect.stringContaining('PEB (°C): "peb": "yes"일 때만'),
+    ]);
+    // A `peb` nobody can read yet may well turn out to be "yes".
+    expect(problems(file([{ type: "photolitho", params: { peb: true, pebC: 90 } }]))).toEqual([
+      expect.stringContaining("PEB 여부: 다음 중 하나여야"),
+    ]);
+    // So may the answer a recipe with a misspelled name would have filled in.
+    expect(
+      problems(file([{ type: "photolitho", materials: { photo_recipe: "없는 레시피" }, params: { pebC: 90 } }])),
+    ).toEqual([expect.stringContaining("포토리소그래피 레시피: ")]);
+    expect(
+      problems(file([{ type: "custom", params: { quantities: [{ name: "온도", value: "x" }, { name: "온도", prefix: "k" }] } }])),
+    ).toEqual([
+      expect.stringContaining("숫자여야"),
+      expect.stringContaining("같은 파라미터 이름이 두 번"),
+      expect.stringContaining("단위를 적을 때만"),
+    ]);
+  });
+
+  it("refuses a figure in a stage whose box the method or the material does not draw", () => {
+    const stage = { metal: "금", thicknessNm: 5 };
+    const deposit = (params: object) => file([{ type: "metal_deposition", params }]);
+    expect(problems(deposit({ stages: [stage] }))).toEqual([
+      '1번째 스텝(금속 증착)\u00a0· 증착 단계 1\u00a0· 목표 두께 (nm): "method": "ebeam" 또는 "sputter"일 때만 적습니다',
+    ]);
+    expect(problems(deposit({ method: "ebeam", stages: [{ metal: "금", powerW: 100 }] }))[0]).toContain(
+      '"method": "sputter"일 때만',
+    );
+    expect(made(deposit({ method: "ebeam", stages: [stage] })).plan.blocks[0].steps[0].params).toMatchObject({
+      stages: [{ thicknessNm: 5 }],
+    });
+    const lists = listsOf([
+      entry("substrate", 1, "보기 기판"),
+      entry("resist", 2, "보기 보호제", { details: { coatClass: "protectant" } }),
+    ]);
+    const coat = file([{ type: "resist_coating", params: { stages: [{ resist: "보기 보호제", thicknessNm: 300 }] } }]);
+    expect(problems(coat, lists)).toEqual([expect.stringContaining("보호제를 올리는 단계에는 적지 않는")]);
+  });
+
+  it("refuses a number that is another one once read, and half a letter, with what was written", () => {
+    const step = (figure: string) =>
+      file([{ type: "cleaning", params: { stages: [{ cleaning_chemistry: "보기 용액", temperatureC: "@" }] } }]).replace(
+        '"@"',
+        figure,
+      );
+    for (const figure of ["90.00000000000000001", "1.2345678901234567890123", "1e-400", "1e400"]) {
+      const read = checkFlowFile(step(figure), LISTS, "ko");
+      expect(read).toMatchObject({ ok: false, problems: [{ says: expect.stringContaining("그대로 담을 수 없는"), value: figure }] });
+    }
+    for (const figure of ["90", "90.0", "90.10", "9e1", "-0", "0.1", "1e-7"]) {
+      expect(checkFlowFile(step(figure), LISTS, "ko").ok, figure).toBe(true);
+    }
+    const half = checkFlowFile(file([{ type: "dicing", note: "A@B" }]).replace("@", "\\ud800"), LISTS, "ko");
+    expect(half).toMatchObject({ ok: false, problems: [{ says: expect.stringContaining("깨진 글자"), value: '"A\\ud800B"' }] });
+    expect(checkFlowFile(file([{ type: "dicing", note: "😀" }]), LISTS, "ko").ok).toBe(true);
+  });
+
   it("refuses a value whose question was answered the other way", () => {
     expect(problems(file([{ type: "photolitho", params: { pebC: 110 } }]))).toEqual([
       '1번째 스텝(포토리소그래피)\u00a0· PEB (°C): "peb": "yes"일 때만 적습니다',
@@ -198,6 +258,13 @@ describe("what goes in differently from how it was written", () => {
     expect(firstStep(file([{ ...named, params: { stages: null } }])).params).toEqual({});
   });
 
+  it("reads null as empty wherever it is written, over a whole group as over one box", () => {
+    const named = { type: "cleaning", materials: { cleaning_recipe: "보기 세정" } };
+    expect(firstStep(file([{ ...named, params: null }])).params).toEqual({});
+    expect(firstStep(file([{ type: "chip_prep", materials: null }])).materials).toEqual({});
+    expect(firstStep(file([{ type: "etch", params: null, equipment: null }]))).toMatchObject({ params: {}, equipmentId: null });
+  });
+
   it("puts a film's fixed thickness in over another", () => {
     const step = (params: object) => made(file([{ type: "cvd", materials: { film: "두께 정한 박막" }, params }]));
     expect(step({}).plan.blocks[0].steps[0].params).toEqual({ thicknessNm: 300 });
@@ -209,13 +276,13 @@ describe("what goes in differently from how it was written", () => {
     expect(firstStep(file([{ type: "chip_prep" }])).materials).toEqual({ substrate: listedChoice(1) });
   });
 
-  it("says a slot decides, a lone exposure, an unpaired developer and a box the method hides", () => {
+  it("says a slot decides, a lone exposure and an unpaired developer, and the names no list has after them", () => {
     const { notices } = made(
       file(
         [
           { type: "chip_prep", params: { chipWidthMm: 20 } },
           { type: "ebeam_litho", materials: { resist: "전자빔 레지스트", developer: "포토 현상액" } },
-          { type: "metal_deposition", params: { method: "ebeam", stages: [{ metal: "금", powerW: 100 }] } },
+          { type: "metal_deposition", params: { method: "sputter", stages: [{ metal: "금", powerW: 100 }] } },
         ],
         { ebeam: "commissioned" },
       ),
@@ -223,9 +290,8 @@ describe("what goes in differently from how it was written", () => {
     expect(notices).toEqual([
       expect.stringContaining("칩 가로 (mm): 전자빔을 의뢰한 플로우라"),
       expect.stringContaining("의뢰 묶음 밖에 있습니다"),
-      expect.stringContaining("금속: 목록에 없는 이름이라"),
-      expect.stringContaining("파워 (W): 이 스텝에서 고른 답으로는"),
       expect.stringContaining("짝이 아닌 현상액"),
+      expect.stringContaining("금속: 목록에 없는 이름이라"),
     ]);
   });
 
@@ -239,6 +305,41 @@ describe("what goes in differently from how it was written", () => {
 
   it("spells a tag as this designer already does", () => {
     expect(made(file([], { tags: ["photon", " photon ", "새 과제"] })).plan.tags).toEqual(["Photon", "새 과제"]);
+  });
+});
+
+describe("a notice that a value goes in otherwise", () => {
+  const solvents = Array.from({ length: 26 }, (_, step) => ({
+    type: "cleaning",
+    params: { stages: Array.from({ length: 8 }, (_, stage) => ({ cleaning_chemistry: `새 용액 ${step}-${stage}` })) },
+  }));
+
+  it("comes first and is never cut, and the names that are cut are counted", () => {
+    const read = checkFlowFile(
+      file([
+        ...solvents,
+        { type: "cvd", materials: { film: "두께 정한 박막" }, params: { thicknessNm: 31 } },
+        { type: "cleaning", materials: { cleaning_recipe: "보기 세정" }, params: { stages: [{ cleaning_chemistry: "보기 용액" }] } },
+      ]),
+      LISTS,
+      "ko",
+    );
+    if (!read.ok) throw new Error(JSON.stringify(read.problems));
+    expect(read.notices.slice(0, 2).map((notice) => notice.says)).toEqual([
+      expect.stringContaining("목록에 정해진 값(300)"),
+      expect.stringContaining("레시피 이름 없이"),
+    ]);
+    expect([read.notices.length, read.more]).toEqual([202, 8]);
+  });
+
+  it("is given for every changed value of the longest flow", () => {
+    const steps = Array.from({ length: 200 }, () => ({
+      type: "cvd",
+      materials: { film: "두께 정한 박막" },
+      params: { thicknessNm: 31 },
+    }));
+    const { notices } = made(file([...steps.slice(0, 199), { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 1 }, { doseUcCm2: 2 }] } }]));
+    expect(notices).toHaveLength(201);
   });
 });
 
@@ -269,5 +370,9 @@ describe("a text built to be a nuisance", () => {
     expect(read).toMatchObject({ ok: false, more: 4_800 });
     expect(read.ok ? [] : read.problems).toHaveLength(200);
     expect(JSON.stringify(read).length).toBeLessThan(200_000);
+
+    const repeated = `{${Array.from({ length: 50 }, () => '"name":"a"').join(",")},"format":"fab-flow","version":1}`;
+    // 20 of the 49 repeats are listed, and the rest are in the count.
+    expect(checkFlowFile(repeated, LISTS, "ko")).toMatchObject({ ok: false, more: 29 });
   });
 });

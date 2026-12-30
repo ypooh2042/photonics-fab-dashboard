@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
+import { noticeGroups } from "@/lib/beta/flow-file-report";
+import type { Remark } from "@/lib/beta/flow-file-says";
+import type { FlowFileText } from "@/lib/beta/flow-file-write";
 import type { DictKey } from "@/lib/i18n";
 
 /**
@@ -16,7 +19,8 @@ import type { DictKey } from "@/lib/i18n";
  * hold another value than the screen.
  *
  * Fetched rather than followed as a link, so a session that has ended says so
- * here and does not take the designer off the page they were typing on.
+ * here and does not take the designer off the page they were typing on, and so
+ * what the file could not hold can be said beside the button that made it.
  */
 export default function FlowFileDownload({
   chipId,
@@ -31,10 +35,12 @@ export default function FlowFileDownload({
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<DictKey | null>(null);
+  const [unwritten, setUnwritten] = useState<readonly Remark[]>([]);
 
   async function download() {
     if (busy) return;
     setBusy(true);
+    setUnwritten([]);
     setFailure(await downloadFailure());
     setBusy(false);
   }
@@ -44,12 +50,14 @@ export default function FlowFileDownload({
     try {
       const response = await fetch(`/api/beta/flows/file/${chipId}`);
       if (!response.ok) return ACCOUNT_ERROR_KEYS[response.status === 401 ? "unauthorized" : "internal"];
-      const url = URL.createObjectURL(await response.blob());
+      const { text, notices } = (await response.json()) as FlowFileText;
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
       link.download = `${name}.json`;
       link.click();
       URL.revokeObjectURL(url);
+      setUnwritten(notices);
       return null;
     } catch {
       return ACCOUNT_ERROR_KEYS.internal;
@@ -70,6 +78,23 @@ export default function FlowFileDownload({
         <p className="notice notice-error" role="alert">
           {t(failure)}
         </p>
+      )}
+      {unwritten.length === 0 ? null : (
+        <div role="status">
+          <p className="notice notice-warn">{t("betaFlowFileDownloadNotices")}</p>
+          <ul className="completion-owed">
+            {noticeGroups(unwritten).map(({ says, places }) => (
+              <li key={says}>
+                <p className="caption-strong">{says}</p>
+                {places.map((place, at) => (
+                  <p className="step-sum" key={at}>
+                    {place}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );

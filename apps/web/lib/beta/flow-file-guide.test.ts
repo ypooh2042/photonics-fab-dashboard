@@ -57,6 +57,22 @@ describe("the guide", () => {
     expect(guide).not.toMatch(/\{(max|date|version|letters|names)\}|undefined|NaN/);
   });
 
+  it("says beside a key what the key waits for and how far its value goes", () => {
+    const guide = flowFileGuide(lists, "ko", "2026-01-01");
+    const row = (path: string, nth = 0) => guide.split("\n").filter((line) => line.startsWith(`| \`${path}\` |`))[nth];
+    expect(row("params.exposures[].layers")).toContain("두 수 모두 0~255");
+    expect(row("params.exposures[].layers")).toContain("빼면 전체 패턴 레이어");
+    expect(row("params.stages[].powerW")).toContain('"method": "sputter"');
+    expect(row("params.stages[].rateAPerS")).toContain('"method": "ebeam"');
+    expect(row("params.stages[].softBakeC")).not.toContain('"method"');
+    expect(row("params.quantities[].prefix")).toContain('"unit"을 적을 때');
+    expect(row("params.quantities[].name")).toContain("겹치지 않게");
+    expect(row("materials.developer")).toContain("64자까지");
+    expect(row("materials.photo_recipe")).not.toContain("64자");
+    expect(guide).toContain('"100/0"은 적지 않습니다');
+    expect(guide).toContain('{"typed": "이름"}');
+  });
+
   it("holds the example whole, which reads as it stands in the document", () => {
     const guide = flowFileGuide(lists, "ko", "2026-01-01");
     const blocks = [...guide.matchAll(/```json\n[\s\S]*?\n```/g)].map(([block]) => block);
@@ -65,21 +81,34 @@ describe("the guide", () => {
 });
 
 describe("the example", () => {
-  /** A catalog that holds every name the example uses, each on an entry its step would not offer. */
+  /** A catalog of entries near the example's names and none of them its own. */
   const awkward = listsOf([
     entry("substrate", 1, "다른 기판"),
     entry("film", 2, "예시 막", { details: { fixedThicknessNm: 10 } }),
     entry("etch_chemistry", 3, "다른 조건", { details: { etches: "Si" } }),
     entry("cleaning_recipe", 4, "다른 세정"),
   ]);
+  /** Every name of the example on a list, the resist as a protectant no exposure takes. */
+  const taken = listsOf(
+    (["ko", "en"] as const).flatMap((lang, at) => [
+      entry("resist", 10 + at, translate("betaFlowFileExampleResist", lang), { details: { coatClass: "protectant" } }),
+      entry("resist", 20 + at, `${translate("betaFlowFileExampleResist", lang)} 2`, { details: { coatClass: "protectant" } }),
+      entry("substrate", 30 + at, translate("betaFlowFileExampleSubstrate", lang)),
+      entry("developer", 40 + at, translate("betaFlowFileExampleDeveloper", lang)),
+      entry("cleaning_chemistry", 50 + at, translate("betaFlowFileExampleSolvent", lang)),
+      entry("etch_chemistry", 60 + at, translate("betaFlowFileExampleChemistry", lang)),
+    ]),
+  );
 
   it.each([
     ["ko", "nothing on any list", listsOf()],
     ["en", "nothing on any list", listsOf()],
     ["ko", "other names on the lists", awkward],
     ["en", "other names on the lists", awkward],
+    ["ko", "its own names on the lists", taken],
+    ["en", "its own names on the lists", taken],
   ] as const)("goes in without a problem in %s with %s", (lang, _what, lists) => {
-    const read = checkFlowFile(exampleFlowFile(lang), lists, lang);
+    const read = checkFlowFile(exampleFlowFile(lang, lists), lists, lang);
     expect(read).toMatchObject({ ok: true });
     expect(read.ok && read.plan.blocks.some((block) => block.commission)).toBe(true);
   });

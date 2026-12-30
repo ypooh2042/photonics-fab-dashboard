@@ -38,6 +38,8 @@ export type RouteHandler = (request: Request, context: RouteContext) => Promise<
 interface SpecBase<I, P> {
   readonly params?: ZodType<P>;
   readonly input: ZodType<I>;
+  /** The most bytes of body this route reads. For a route that takes a file as text, where a body has no size of its own. */
+  readonly maxBodyBytes?: number;
 }
 
 export type RouteSpec<I, P, O> =
@@ -87,8 +89,33 @@ export function toErrorResponse(error: unknown): NextResponse {
   return errorResponse("internal", {});
 }
 
-async function readBody(request: Request): Promise<unknown> {
-  const raw = await request.text();
+/**
+ * The body as text, given up on past `max` bytes. The header is asked first and
+ * the bytes are counted all the same, because the header is the sender's word.
+ */
+async function bodyText(request: Request, max: number): Promise<string> {
+  const tooLarge = () => new AccountError("body_too_large", { max });
+  if (Number(request.headers.get("content-length") ?? 0) > max) throw tooLarge();
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > max) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    parts.push(decoder.decode(value, { stream: true }));
+  }
+  return parts.join("") + decoder.decode();
+}
+
+async function readBody(request: Request, max: number | undefined): Promise<unknown> {
+  const raw = max === undefined ? await request.text() : await bodyText(request, max);
   // An empty body means "no fields", which is what a logout posts. Anything
   // else that is not JSON is a client bug and gets a 400, where the old
   // surface's uncaught request.json() answers 500.
@@ -113,7 +140,7 @@ async function parseRequest<I, P>(
 ): Promise<{ input: I; params: P }> {
   const rawParams = await context.params;
   const params = spec.params ? parseWith(spec.params, rawParams) : (undefined as unknown as P);
-  return { input: parseWith(spec.input, await readBody(request)), params };
+  return { input: parseWith(spec.input, await readBody(request, spec.maxBodyBytes)), params };
 }
 
 async function resolveAnySession(): Promise<Caller> {

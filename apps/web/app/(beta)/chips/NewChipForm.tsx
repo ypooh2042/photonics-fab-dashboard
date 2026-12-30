@@ -163,7 +163,7 @@ export default function NewChipForm({
         )}
         <GuideButton />
         {/* After the +, which `returning` above finds as the heading's first button. */}
-        <FlowFileImport layouts={layouts} />
+        <FlowFileImport />
       </div>
       {empty && !adding ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       {adding ? (
