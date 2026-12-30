@@ -107,6 +107,7 @@ await put(
     { type: "etch", equipment: "Solo", params: { pebC: 100 } },
     { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 200, layers: ["1/0", "1/0", "100/0"] }] } },
     { type: "metal_deposition", params: { stages: [{ metal: "보기 금속", thicknessNm: 5 }] } },
+    { type: "photolitho", materials: { photo_recipe: "보기 옛 노광" } },
   ]),
 );
 await button("오류 복사").waitFor();
@@ -115,9 +116,12 @@ check("one name at two places is asked about", await says("Solo · Fab B"));
 check("a layer named twice is refused", await says("같은 레이어를 두 번"));
 check("the field block is refused", await says("필드 블록 레이어라"));
 check("a stage's hidden box says what it waits for", await says('"method"'));
+check("a recipe that fills in what the step does not offer is refused", await says('레지스트 이름("보기 옛 레지스트")을 이 스텝에서는'));
 check("no flow can be made of it", (await button("공정 플로우 추가").count()) === 0);
 await button("오류 복사").scrollIntoViewIfNeeded();
 await shot("problems");
+await dialog.getByText("보기 옛 레지스트").evaluate((line) => line.scrollIntoView({ block: "center" }));
+await shot("problems-recipe-material");
 check("nothing spills sideways", (await spill()) <= 0, await spill());
 
 // 2b. A file in another encoding. The two letters in the note are CP949.
@@ -137,6 +141,8 @@ await put(
       { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 200, layers: ["99/0"] }, { doseUcCm2: 240 }] } },
       { type: "cvd", materials: { film: "보기 고정 막" }, params: { thicknessNm: null } },
       { type: "photolitho", materials: { resist: { typed: "새 레지스트" } }, params: { exposureMjCm2: 220 } },
+      { type: "resist_coating", params: { stages: [{ resist: "보기 레지스트", thicknessNm: 300 }] } },
+      { type: "etch", materials: { resist: "보기 레지스트" }, params: { hardBakeC: null, resistThicknessNm: null } },
     ],
     { layout: "no-markers.gds" },
   ),
@@ -148,6 +154,9 @@ check("and is pointed out beside one that names some", await says("다른 도즈
 check("a photo step without layers does too", await says("노광할 레이어 전체 레이어"));
 check("a thickness the list fixes is shown", (await says("두께 77 nm")) && (await says("목록이 정한 값: 두께 (nm)")));
 check("and the null in its box is answered", await says("비울 수 없는 칸이라 목록에 정해진 값(77)"));
+const opens = "비워 둔 칸에 편집기가 채울 값: 하드 베이크 여부 예 · 하드 베이크 110 °C · 하드 베이크 시간 60 s · 레지스트 두께 300 nm";
+check("what the editor will fill an etch in with is said", await says(opens));
+check("a typed name is called typed", (await says("새 레지스트 · 직접 입력")) && !(await says("새 레지스트 · 목록에 없음")));
 const missing = "레이아웃에 없는 레이어";
 check("the file's own layout is chosen", (await dialog.locator('[aria-pressed="true"]').innerText()).includes("no-markers.gds"));
 check("a layer that layout does not draw is warned of", await says(missing));
@@ -155,6 +164,8 @@ await shot("preview-top");
 const [warned, firstStep] = await Promise.all(
   [dialog.getByText(missing).first(), dialog.locator(".flow-readout")].map((part) => part.boundingBox()),
 );
+await dialog.getByText("비워 둔 칸에 편집기가").evaluate((line) => line.scrollIntoView({ block: "center" }));
+await shot("preview-etch-defaults");
 check("above the steps, where a long flow cannot hide it", warned.y < firstStep.y);
 await dialog.getByText(missing).last().scrollIntoViewIfNeeded();
 await shot("preview-layer-warning");
@@ -221,6 +232,9 @@ check(
   sql(`SELECT json_extract(planned_params, '$.thicknessNm') FROM flow_steps WHERE chip_id = ${made} AND step_type = 'cvd'`) === "77",
 );
 
+const etched = () => sql(`SELECT planned_params FROM flow_steps WHERE chip_id = ${made} AND step_type = 'etch'`);
+check("the etch the file emptied is made empty", etched() === "{}", etched());
+
 // 5. Down again, in again, down again.
 const once = await saved(() => button("파일로 받기").click());
 check("a typed name goes out as one", JSON.parse(once).steps[3].materials.resist.typed === "새 레지스트");
@@ -231,6 +245,19 @@ await button("공정 플로우 추가").click();
 await page.waitForURL(/\/chips\/\d+$/);
 await page.waitForLoadState("networkidle");
 check("a download put back in downloads the same", (await saved(() => button("파일로 받기").click())) === once);
+
+// 5b. The editor fills the etch as the preview said it would, at a save of nothing but a note.
+await page.goto(`${BASE}/chips/${made}`, { waitUntil: "networkidle" });
+await page.getByText("식각", { exact: true }).filter({ visible: true }).last().click();
+await page.getByLabel(/메모/).last().fill("메모만");
+for (let tries = 0; tries < 20 && etched() === "{}"; tries += 1) await page.waitForTimeout(250);
+const filled = JSON.parse(etched());
+check(
+  "a note on the etch saves what the preview said",
+  filled.hardBake === "yes" && filled.hardBakeC === 110 && filled.hardBakeS === 60 && filled.resistThicknessNm === 300,
+  filled,
+);
+await shot("editor-etch-defaults");
 
 // 6. A machine no name picks out.
 await page.goto(`${BASE}/chips/${sql("SELECT id FROM chips WHERE name = '쌍둥이 장비'")}`, { waitUntil: "networkidle" });
