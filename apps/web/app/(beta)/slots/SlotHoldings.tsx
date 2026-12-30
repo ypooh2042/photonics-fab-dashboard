@@ -7,6 +7,7 @@ import { displayNameFor, type PersonNames } from "@/lib/beta/person-name";
 import { RECORD, RECORD_FACTS, RECORD_LIST, RECORD_NAME } from "@/lib/beta/record-shape";
 import { SLOT_ROLE_LABEL } from "@/lib/beta/slot-people";
 import OpenJobMakerButton from "../loadings/OpenJobMakerButton";
+import PdfDownloadButton from "../PdfDownloadButton";
 
 /**
  * WHAT A 공정 슬롯 IS HOLDING, AT THE TIER ITS READER IS ALLOWED, ONE CARD EACH.
@@ -45,6 +46,7 @@ import OpenJobMakerButton from "../loadings/OpenJobMakerButton";
 export default function SlotHoldings({
   contents,
   jobBuilderSlotId,
+  hasSavedJobs = false,
   lang,
 }: {
   contents: SlotContents;
@@ -57,6 +59,8 @@ export default function SlotHoldings({
    * this component is handed the second without the first.
    */
   jobBuilderSlotId: number | null;
+  /** Whether any Batch is saved for that slot, which is whether there is a PDF to offer. */
+  hasSavedJobs?: boolean;
   lang: Lang;
 }) {
   const t = (key: DictKey) => translate(key, lang);
@@ -116,6 +120,15 @@ export default function SlotHoldings({
       {jobBuilderSlotId === null ? null : (
         <div className="record-actions">
           <OpenJobMakerButton from={{ kind: "slot", slotId: jobBuilderSlotId }} />
+          {/* What that builder saved for this slot, as the paper it is typed in
+              from. With nothing saved the sentence points at the button beside
+              it, whose popup is where the suggested Jobs are made: a link of its
+              own would open the builder's empty page, which suggests nothing. */}
+          {hasSavedJobs ? (
+            <PdfDownloadButton path={`/api/beta/slots/${jobBuilderSlotId}/jobs-pdf`} label="betaPdfDownloadJobs" />
+          ) : (
+            <p className="meta">{t("betaPdfSlotNoBatch")}</p>
+          )}
         </div>
       )}
     </>

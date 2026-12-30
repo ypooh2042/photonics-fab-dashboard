@@ -5,7 +5,7 @@ import { etchResultLine } from "./etch-measurement";
 import { measuredEtches } from "./etch-records";
 import { paramsAsRun } from "./exposure-current";
 import { withUnit } from "./fact-run";
-import { describeLines, labelled } from "./flow-fields";
+import { describeLines, labelled, namedValue, type NamedValue } from "./flow-fields";
 import { namedMaterials, ownFlowSteps, slotCurrentsOf, type ChipId, type FlowStep } from "./flows";
 import { materialName, materialViewsOf } from "./material-view";
 import { measuredBoxesOf, offeredMeasurement, resistThicknessesIn } from "./measured-fields";
@@ -91,6 +91,34 @@ export function measuredFactsOf(
       .filter((part) => part !== "")
       .join(" "),
   );
+  return [...figures, ...coats];
+}
+
+/**
+ * The same 실측값 as `measuredFactsOf`, each name apart from its figure, for the
+ * printed flow. A coat's thickness is named by the resist and the speed it was
+ * spun at, which is all that tells two of them apart.
+ */
+export function measuredValuesOf(
+  step: Parameters<typeof measuredFactsOf>[0],
+  nameOf: (optionId: number) => string | undefined,
+  t: Translator,
+): readonly NamedValue[] {
+  const figures = measuredBoxesOf(step.stepType, step.plannedParams).flatMap((box) => {
+    const held = step.actualParams?.[box.key];
+    return held === undefined || held === null ? [] : [namedValue(t(box.label), String(held))];
+  });
+  const coats = resistThicknessesIn(
+    offeredMeasurement(step.stepType, step.plannedParams, step.actualParams),
+  ).map((point) => ({
+    label: [
+      point.resist.kind === "typed" ? point.resist.text : (nameOf(point.resist.optionId) ?? ""),
+      point.rpm === undefined ? "" : withUnit(String(point.rpm), "rpm"),
+    ]
+      .filter((part) => part !== "")
+      .join(" "),
+    value: namedValue(t("betaFlowFieldThicknessNm"), String(point.thicknessNm)).value,
+  }));
   return [...figures, ...coats];
 }
 

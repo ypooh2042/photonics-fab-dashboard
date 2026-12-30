@@ -38,6 +38,25 @@ export interface Release {
  */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.2",
+    date: "2026-12-30",
+    lines: [
+      // PDF downloads: a flow's own, and a slot's e-beam Jobs.
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "내 공정: 공정 플로우를 PDF로 내려받을 수 있습니다. 첫 쪽에 스텝 목록이 있고 스텝마다 파라미터와 실측값이 정리되며, 저장된 전자빔 Job도 함께 넣을 수 있습니다.",
+        en: "My flows: a process flow can now be downloaded as a PDF. The first page lists the steps, each step's parameters and measured values follow, and the saved e-beam Jobs can go in with them.",
+      },
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "공정 슬롯: 담당자가 슬롯에 저장된 전자빔 Job을 PDF로 내려받을 수 있습니다. 윈도우별 칩 배치 그림, 칩과 패턴의 중심 좌표, 도즈, 마커가 들어가고, 아직 배치하지 않은 노광은 첫 쪽에 나옵니다. 모의 JobMaker에서는 보고 있는 Batch 하나만 내려받습니다.",
+        en: "Process slots: a process manager can now download a slot's saved e-beam Jobs as a PDF, with a chip placement drawing for each window, chip and pattern centres, doses and markers. Exposures not placed yet are named on the first page. In the mock JobMaker, the button downloads only the Batch on screen.",
+      },
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-12-23",
     lines: [

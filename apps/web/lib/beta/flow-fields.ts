@@ -23,6 +23,7 @@ import {
   PEB_KEYS,
   RF_ASHING_DEFAULT,
   RF_ASHING_KEYS,
+  catalogLabelFor,
   isProtectant,
   pickedCatalogsOf,
   stageMaterialsOf,
@@ -2694,6 +2695,120 @@ interface Written {
   readonly named: boolean;
   /** Whether the answer is a yes or a no, which a line without names leaves out. */
   readonly yesNo?: boolean;
+  /** The same value taken apart, for a kind that holds rows rather than one figure. `paramReadout` is its one reader. */
+  readonly rows?: ParamRows;
+}
+
+/** A list parameter's rows under the names of their columns, a unit staying in its column's name. */
+interface ParamRows {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** One named value of a step, the unit on the figure and not in the name. */
+export interface NamedValue {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** What one step records, as a page that prints tables takes it. */
+export interface ParamReadout {
+  readonly values: readonly NamedValue[];
+  readonly tables: readonly (ParamRows & { readonly label: string })[];
+}
+
+/** One figure under its own name: `두께 (nm)` and `350` as `두께` and `350 nm`. */
+export function namedValue(label: string, value: string): NamedValue {
+  return { label: splitUnit(label).name, value: figured(label, value) };
+}
+
+/**
+ * A step's parameters as named values and tables, for the printed flow.
+ *
+ * THE SAME WALK AS THE LINES THE SCREEN PRINTS, so what a step is said to hold
+ * cannot differ between the two. What differs is that nothing is joined: a page
+ * has room to give each coat stage a row and each figure a column, and a line
+ * taken apart again afterwards would be a second reading of this file.
+ */
+export function paramReadout(
+  stepType: StepType,
+  params: Record<string, unknown>,
+  t: (key: DictKey) => string,
+  nameChoice: ChoiceNamer,
+): ParamReadout {
+  const entries = written(stepType, params, t, nameChoice);
+  return {
+    values: entries
+      .filter((entry) => entry.rows === undefined)
+      .map((entry) => ({ label: splitUnit(t(entry.label)).name, value: entry.value })),
+    tables: entries.flatMap((entry) =>
+      entry.rows === undefined ? [] : [{ label: t(entry.label), ...entry.rows }],
+    ),
+  };
+}
+
+/** Each dose and the layers it writes, a group that names none writing every layer. */
+function exposureRows(groups: readonly unknown[], t: (key: DictKey) => string): ParamRows {
+  return {
+    columns: [t("betaFlowFieldDoseUcCm2"), t("betaFlowExposureLayersLabel")],
+    rows: groups.map((group) => {
+      const { doseUcCm2, layers } = (group ?? {}) as { doseUcCm2?: unknown; layers?: unknown };
+      return [
+        doseUcCm2 === undefined || doseUcCm2 === null ? "?" : String(doseUcCm2),
+        Array.isArray(layers) && layers.length > 0
+          ? layers.map(gdsLayerText).join(" + ")
+          : t("betaLoadingLayersAll"),
+      ];
+    }),
+  };
+}
+
+function alignMarkRows(params: Record<string, unknown>, t: (key: DictKey) => string): ParamRows {
+  const alignment = alignmentOf(params);
+  return {
+    columns: [t("betaPdfMark"), "X (µm)", "Y (µm)"],
+    rows:
+      alignment.kind === "plain"
+        ? []
+        : MARKER_LETTERS.flatMap((letter) => {
+            const at = alignment.marks[letter];
+            return at === undefined ? [] : [[letter, String(at.xUm), String(at.yUm)]];
+          }),
+  };
+}
+
+/** One row a stage, numbered from 1 as its card numbers it. */
+function stageRows(
+  stepType: StepType,
+  stages: readonly unknown[],
+  boxes: readonly RecordedField[],
+  t: (key: DictKey) => string,
+  nameChoice: ChoiceNamer,
+): ParamRows {
+  const materials = stageMaterialsOf(stepType);
+  return {
+    columns: [
+      t("betaFlowStageNumber"),
+      ...materials.map((catalogKey) => t(catalogLabelFor(stepType, catalogKey))),
+      ...boxes.map((box) => t(box.label)),
+    ],
+    rows: stages.map((stage, at) => {
+      const held = (stage ?? {}) as Readonly<Record<string, unknown>>;
+      return [
+        String(at + 1),
+        ...materials.map((catalogKey) => {
+          const choice = held[catalogKey];
+          return isChoice(choice) ? nameChoice(choice) : "?";
+        }),
+        ...boxes.map((box) => {
+          const figure = held[box.key];
+          if (figure === undefined || figure === null) return "";
+          if (box.kind === "flag") return figure === true ? t(box.label) : "";
+          return String(figure);
+        }),
+      ];
+    }),
+  };
 }
 
 /** The exposure groups as one line, with the caller saying how a dose is written. The rail and the described line print the same one. */
@@ -2849,6 +2964,7 @@ function written(
            takes none. */
         value: exposureLine(value, (dose) => figured(t("betaFlowFieldDoseUcCm2"), dose)),
         named: false,
+        rows: exposureRows(value, t),
       });
       continue;
     }
@@ -2941,6 +3057,7 @@ function written(
         detail: stages.join(" → "),
         stages,
         named: false,
+        rows: stageRows(stepType, value, boxes, t, nameChoice),
       });
       continue;
     }
@@ -2967,7 +3084,7 @@ function written(
     if (field.kind === "alignMarks") {
       const said = alignMarksLine(params);
       if (said === null) continue;
-      parts.push({ label: field.label, value: said, named: false });
+      parts.push({ label: field.label, value: said, named: false, rows: alignMarkRows(params, t) });
       continue;
     }
     if (field.kind === "pick") {

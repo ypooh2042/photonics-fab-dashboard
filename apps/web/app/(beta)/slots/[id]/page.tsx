@@ -7,6 +7,7 @@ import SlotSeats from "../SlotSeats";
 import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey } from "@/lib/i18n";
 import { deferChoicesOf, deferDestinationsOf, slotContentsFor } from "@/lib/beta/bookings";
+import { slotHasLoading } from "@/lib/beta/ebeam-jobs";
 import { FACT_SEPARATOR, factRun, withUnit } from "@/lib/beta/fact-run";
 import { frameClass } from "@/lib/beta/page-frame";
 import { asOperatorCaller, requireActive } from "@/lib/beta/session";
@@ -70,6 +71,10 @@ export default async function BetaSlotPage({ params }: { params: Promise<{ id: s
   const deferDestinations = slot.canDefer
     ? deferDestinationsOf(asOperatorCaller(me), slot.id)
     : { inTurn: null, slots: [] };
+
+  /** Whether this reader runs the slot and its process loads a cassette, which is who is offered the e-beam Jobs. */
+  const buildsJobs =
+    contents?.tier === "readable" && STEP_TYPE_RULES[slot.stepType].loadingCount === "settable";
 
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
@@ -194,12 +199,8 @@ export default async function BetaSlotPage({ params }: { params: Promise<{ id: s
              already taken, and `readSlotLoading` asks the same question again
              at the far end. So a designer is offered no link rather than a
              404, which is the rule a link on this surface obeys. */
-          jobBuilderSlotId={
-            contents.tier === "readable" &&
-            STEP_TYPE_RULES[slot.stepType].loadingCount === "settable"
-              ? slot.id
-              : null
-          }
+          jobBuilderSlotId={buildsJobs ? slot.id : null}
+          hasSavedJobs={buildsJobs && slotHasLoading(slot.id)}
           lang={lang}
         />
       )}

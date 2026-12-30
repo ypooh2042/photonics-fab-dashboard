@@ -85,6 +85,7 @@ import type { MeasuredLayerView } from "./ExposureLayersField";
 import type { RequestFileView } from "./RequestDocumentField";
 import ChipName from "./ChipName";
 import ChipTags from "./ChipTags";
+import FlowPdfButton from "./FlowPdfButton";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
 import StepDetail, { type Draft } from "./StepDetail";
@@ -1897,6 +1898,7 @@ export default function FlowEditor({
             }}
             onFilled={takeFills}
           />
+          <FlowPdfButton chipId={chip.id} hasJobs={steps.some((step) => (step.rehearsals?.length ?? 0) > 0)} flush={flush} />
         </div>
       </div>
 
