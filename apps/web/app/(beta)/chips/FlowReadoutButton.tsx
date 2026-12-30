@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
-import type { StepReadout } from "@/lib/beta/flow-readout";
+import type { StepReadout, StepText } from "@/lib/beta/flow-readout";
 import DismissDialog from "../DismissDialog";
 import { EyeIcon } from "../glyphs";
 
@@ -49,7 +49,7 @@ export default function FlowReadoutButton({
 }
 
 /** The flow itself. Its strings arrive in the reader's language; flow-readout.ts makes them. */
-export function FlowReadout({ steps }: { readonly steps: readonly StepReadout[] }) {
+export function FlowReadout({ steps }: { readonly steps: readonly StepText[] }) {
   const { t } = useLanguage();
   if (steps.length === 0) return <p className="notice">{t("betaChipsNoSteps")}</p>;
   return (
@@ -58,7 +58,7 @@ export function FlowReadout({ steps }: { readonly steps: readonly StepReadout[] 
         const blank =
           step.planned.length === 0 && step.measured.length === 0 && step.etchLine === null && step.note === null;
         return (
-          <li key={step.stepId}>
+          <li key={step.position}>
             <p className="caption-strong">
               {`${step.position}. ${step.process}`}
               {step.done ? (

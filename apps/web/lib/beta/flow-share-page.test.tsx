@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
@@ -8,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE, signSession } from "@/lib/auth";
 import { localPath } from "@/lib/local-path";
 import { proxy } from "@/proxy";
+import nextConfig from "../../next.config";
 import type { LayoutAnalysis } from "./layout-analysis";
 import type { ActiveCaller } from "./session";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
@@ -230,6 +232,25 @@ describe("the two doors in front of a link", () => {
     expect(await redirectOf(token)).toBe(to);
     expect(await statusOf(mod.preview, { token })).toBe(403);
   });
+
+  it.each(["pending", "suspended", "reset_required"])("takes no command from a %s account about its own flow", async (status) => {
+    const { chip, token } = scene();
+    signInAs(owner);
+    fixture.db.prepare("UPDATE users SET status = ? WHERE id = ?").run(status, owner.userId);
+    for (const type of ["read", "share", "stop"]) {
+      expect(await statusOf(mod.shares, {}, { type, ...seenOf(chip), token }), type).toBe(403);
+    }
+    expect(fixture.db.prepare("SELECT token FROM flow_shares").all()).toEqual([{ token }]);
+  });
+
+  it("tells the browser from the first byte not to name the link to anybody, and says so nowhere else", async () => {
+    const policyOf = async (address: string) =>
+      (await unstable_getResponseFromNextConfig({ url: `http://fab.test${address}`, nextConfig })).headers.get("referrer-policy");
+    expect(await policyOf(`/share/${"t".repeat(43)}`)).toBe("no-referrer");
+    for (const other of ["/", "/chips", "/chips/3", "/login", "/signin", "/share", "/shared/x", "/api/beta/flows"]) {
+      expect(await policyOf(other), other).toBeNull();
+    }
+  });
 });
 
 describe("the page", () => {
@@ -298,6 +319,7 @@ describe("what a link holder still cannot have", () => {
     expect(answer.status).toBe(200);
     expect(answer.headers.get("content-type")).toBe("image/png");
     expect(answer.headers.get("cache-control")).toContain("no-store");
+    expect(answer.headers.get("x-content-type-options")).toBe("nosniff");
     expect(Buffer.from(await answer.arrayBuffer()).toString("base64")).toBe(ONE_PIXEL_PNG);
     for (const id of [layout.gdsFileId, layout.patternSvgFileId, layout.previewFileId]) {
       expect(await statusOf(mod.files, { id: String(id) })).toBe(404);

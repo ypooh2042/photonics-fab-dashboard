@@ -112,6 +112,9 @@ export interface StepReadout {
   readonly note: string | null;
 }
 
+/** What is printed of a step, for a reader who is not told which row it is. */
+export type StepText = Omit<StepReadout, "stepId">;
+
 /**
  * Every flow this person owns, by chip. A flow with no steps has no entry.
  *

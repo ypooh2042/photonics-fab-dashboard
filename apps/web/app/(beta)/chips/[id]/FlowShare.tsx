@@ -55,13 +55,25 @@ export default function FlowShare({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  /** The opening whose answers are still wanted. An older one's are dropped. */
+  /** The opening whose answers are still wanted. Closing ends it too, so an older one asks nothing more and its answers are dropped. */
   const opening = useRef(0);
   /** A press still out. The next opening waits for it, or its read could come back older than the write. */
   const writing = useRef<Promise<unknown>>(Promise.resolve());
 
+  /** A press whose own answer did not say what became of it. The next read does. */
+  const unsettled = useRef(false);
+
   const post = (command: { readonly type: "read" | "share" } | { readonly type: "stop"; readonly token: string }) =>
     postBeta<{ share: FlowShareView | null }>("/api/beta/flow-shares", { ...command, chipId, createdAt });
+
+  async function read() {
+    const answer = await post({ type: "read" });
+    if (answer.ok && unsettled.current) {
+      unsettled.current = false;
+      router.refresh();
+    }
+    return answer;
+  }
 
   async function ask() {
     const mine = ++opening.current;
@@ -74,7 +86,7 @@ export default function FlowShare({
     const left = await onBeforeAsk();
     await writing.current;
     if (mine !== opening.current) return;
-    const answer = await post({ type: "read" });
+    const answer = await read();
     if (mine !== opening.current) return;
     setUnsaved(left.length > 0);
     setKnown(answer.ok ? { at: "read", share: answer.data.share } : { at: "unread", failure: answer.failure });
@@ -88,9 +100,13 @@ export default function FlowShare({
     const sent = post(command);
     writing.current = sent;
     const wrote = await sent;
-    // So 내 공정 does not come back out of the browser's cache with the old mark.
+    // A refresh, so 내 공정 does not come back out of the browser's cache with the
+    // old mark. Not before the server has answered something: on a dead network
+    // Next turns a refresh into a full page load, and the page would be lost.
     if (wrote.ok) router.refresh();
-    const now = wrote.ok ? wrote : await post({ type: "read" });
+    else unsettled.current = true;
+    if (mine !== opening.current) return;
+    const now = wrote.ok ? wrote : await read();
     if (mine !== opening.current) return;
     setBusy(false);
     if (!now.ok) {
@@ -104,6 +120,11 @@ export default function FlowShare({
     else if (!wrote.ok && !(command.type === "share" && share !== null)) setFailure(wrote.failure);
   }
 
+  function close() {
+    opening.current += 1;
+    setOpen(false);
+  }
+
   return (
     <>
       <button
@@ -114,7 +135,7 @@ export default function FlowShare({
       >
         {t("betaShareOpen")}
       </button>
-      <DismissDialog open={open} heading={t("betaShareHeading")} onClose={() => setOpen(false)}>
+      <DismissDialog open={open} heading={t("betaShareHeading")} onClose={close}>
         <p className="body">{t("betaShareScope")}</p>
         {unsaved ? <p className="notice">{t("betaShareUnsaved")}</p> : null}
         <div role="status">

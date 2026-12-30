@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
       { source: "/beta/:path*", destination: "/:path*", permanent: false },
     ];
   },
+  // The address of a shared flow is the link itself. Its page says no-referrer
+  // too, but a browser asks for the fonts, styles and scripts before it reads
+  // that, and those requests carried the address.
+  async headers() {
+    return [{ source: "/share/:path+", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }];
+  },
   experimental: {
     // Proxy (this Next.js version's renamed Middleware) buffers the entire
     // request body in memory to allow re-reading it in both proxy.ts and the

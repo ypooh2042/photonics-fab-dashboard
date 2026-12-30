@@ -11,7 +11,7 @@ A designer presses 공유 at the head of a flow's page and makes one read-only l
 - `share-stale` is a tab left open. Its stop does not reach a link made since, and says so; its presses do not reach a flow that took a deleted one's number.
 - `share-doors` sends a visitor with no cookie to `/login`, then to `/signin`, then back to the link.
 - `share-read` shows the flow with nothing to press: planned values, equipment, memos, progress, measured values, and the layout's name and picture.
-- `share-closed` is the one page for an unknown, expired or stopped link and for a flow that was deleted.
+- `share-closed` is the one page for an unknown, expired or stopped link, for a flow that was deleted, and for one whose owner's account was deleted. A suspended owner's link stays open.
 - `share-mark` prints `공유 중` on the flow's row in 내 공정 while its link opens.
 
 ## How to get to it (user POV)
@@ -32,14 +32,14 @@ Steps:
 - **Press everything.** Run `FAB_VERIFY_PLAYWRIGHT=<this skill>/playwright.mjs node fixtures/flow-share-probe.mjs <shot dir>`. It ends `all checks passed` and leaves sixteen pictures at 1440 and 400.
 - **Make one by hand.** Every command says which flow the page showed: `control-fab sql "SELECT created_at FROM chips WHERE id = 1;"`, then `control-fab api POST /api/beta/flow-shares '{"type":"share","chipId":1,"createdAt":"<that>"}'` as the owner answers `{"share":{"token":...,"endsAt":...}}`. `"type":"read"` answers the same and writes nothing. `"type":"stop"` also takes `"token"` and answers `{"share":null}`, or `409 stale_state` when another link is live. A wrong `createdAt` is `404 not_found`.
 - **See it run out.** The harness's own database may be written: `sqlite3 /tmp/fab-verify-$FAB_VERIFY_PORT/data/fab_dashboard.sqlite "UPDATE flow_shares SET created_at = datetime('now','-31 days'), expires_at = datetime('now','-1 days');"`. The link is then the closed page, the mark on 내 공정 is gone, and 공유 offers `링크 만들기`.
-- **Read the trail.** `control-fab sql "SELECT action, after_json FROM audit_log WHERE action LIKE 'flow_share.%';"` has one row for each making and each stopping, and no token in any.
+- **Read the trail.** `control-fab sql "SELECT action, after_json FROM audit_log WHERE action LIKE 'flow_share.%';"` has one row for each making and each stopping, and no token in any. Deleting an account shuts its links without a row here; the deletion's own `account.command` row says it.
 
 ## Gotchas
 
 - The probe changes the scene. Run it once per instance; a second run starts from a flow that already has a link.
 - The space in `공유 중` is a no-break one, so a search for it with a plain space finds nothing.
 - Both cookies are `sameSite: strict`. A link pressed on another website arrives without them and asks for the shared password again even in a browser that is signed in. Typing or pasting the address does not.
-- The page's own scripts and styles carry the address as their referrer, because the browser asks for them before it reads the page's `no-referrer`. They go to this server only. The picture's request carries none.
+- `Referrer-Policy: no-referrer` is on `/share/<token>` as a header and in the page. Without the header the fonts, styles and scripts carried the address, because the browser asks for them before it reads the page.
 - A reader who goes back to a shared page they had already opened may see it again after the link was stopped. The browser drew it from its own memory and asked nobody. It holds only what they had read, and reloading shows the closed page. Left as it is on purpose.
 - Telling two flows with one number apart rests on `chips.created_at`, which counts seconds. One deleted and made again inside the same second is not told apart, which is D364.
 - A flow's preview picture comes from the analyzer, so an instance with no analyzer shows the name and says there is no picture.

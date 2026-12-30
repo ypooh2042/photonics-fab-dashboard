@@ -17,7 +17,8 @@ import TagPill from "../../TagPill";
 /**
  * NO TITLE AND NO DESCRIPTION, so a tab, a history entry and a messenger's card
  * say the site's and never the flow's. `no-referrer`, because the address is the
- * link itself.
+ * link itself. next.config.ts sends it as a header as well, for what the browser
+ * asks for before it reads this.
  */
 export const metadata: Metadata = { referrer: "no-referrer" };
 

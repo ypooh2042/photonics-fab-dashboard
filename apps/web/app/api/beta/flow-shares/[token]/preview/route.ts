@@ -32,6 +32,7 @@ export const GET = defineFileRoute({
         // no-store, so a stopped link's picture does not come back out of a cache.
         "cache-control": "private, no-store",
         "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
       },
     });
   },

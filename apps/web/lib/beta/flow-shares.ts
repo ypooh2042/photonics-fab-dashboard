@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import type { Lang } from "@/lib/i18n";
 import { recordFlowShareAudit } from "./audit";
 import { AccountError } from "./errors";
-import { flowReadoutOf, substrateNameOf, type StepReadout } from "./flow-readout";
+import { flowReadoutOf, substrateNameOf, type StepText } from "./flow-readout";
 import {
   assertChipSeen,
   chipIdSchema,
@@ -15,6 +15,7 @@ import {
   type ChipSeen,
 } from "./flows";
 import { FLOW_SHARE_DAYS, type FlowShareView } from "./flow-shares-link";
+import type { UserId } from "./ids";
 import { formatLabTime } from "./lab-time";
 import { layoutAsReader, type SharedLayout } from "./layouts";
 import type { PersonNames } from "./person-name";
@@ -29,7 +30,7 @@ import { findPreviewFileAsReader, type LayoutFile } from "./storage";
  * A link has two states and no third: it opens, or it does not. Which of the
  * reasons it does not open for is never said, so every reader here answers null
  * for a token nobody made, one that ran out, one that was stopped and one whose
- * flow is gone.
+ * flow or whose owner's account is gone.
  */
 
 declare const flowReaderBrand: unique symbol;
@@ -134,6 +135,16 @@ export function stopSharingFlow(caller: ActiveCaller, seen: ChipSeen, token: str
   apply.immediate();
 }
 
+/**
+ * Shuts every link this person made, for retireAccount to run inside its own
+ * transaction: the flows stay as the lab's record, and nobody else can press
+ * 공유 중단 on them. Not recorded as stopped, because the retirement is the row
+ * that says why. A suspended account keeps its links, since it may come back.
+ */
+export function deleteSharesOf(db: Database.Database, ownerUserId: UserId): void {
+  db.prepare("DELETE FROM flow_shares WHERE chip_id IN (SELECT id FROM chips WHERE owner_user_id = ?)").run(ownerUserId);
+}
+
 const chipSeenShape = { chipId: chipIdSchema, createdAt: z.string().max(64) };
 
 /** `read` writes nothing. It is here because a page already open cannot ask a server component again. */
@@ -189,7 +200,7 @@ function underLink<T>(_caller: ActiveCaller, token: string, read: (reader: FlowR
 export interface SharedFlow {
   readonly flow: ChipFlow;
   /** Every step in words, in the reader's language. */
-  readonly readout: readonly StepReadout[];
+  readonly readout: readonly StepText[];
   readonly substrate: string | null;
   readonly owner: PersonNames;
   readonly layout: SharedLayout | null;
@@ -209,7 +220,16 @@ export function readSharedFlow(caller: ActiveCaller, token: string, lang: Lang):
     const { flow, substrate } = readChipFlowAsReader(reader);
     return {
       flow,
-      readout: flowReadoutOf(flow, lang),
+      // The page sends these to the browser as they are, so the row's id stays here.
+      readout: flowReadoutOf(flow, lang).map(({ position, process, done, planned, measured, etchLine, note }) => ({
+        position,
+        process,
+        done,
+        planned,
+        measured,
+        etchLine,
+        note,
+      })),
       substrate: substrateNameOf(flow, substrate, lang),
       owner: { displayName: display_name, displayNameEn: display_name_en },
       layout: layoutAsReader(reader),

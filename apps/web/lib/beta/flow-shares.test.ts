@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FLOW_SHARE_DAYS } from "./flow-shares-link";
 import type { LayoutAnalysis } from "./layout-analysis";
-import type { ActiveCaller, EquipmentEditorCaller } from "./session";
+import type { ActiveCaller, AdminCaller, EquipmentEditorCaller } from "./session";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /** Who can make, stop and open a flow's read-only link, and for how long. */
 
 type Modules = typeof import("./flows") &
+  typeof import("./account-removal") &
   typeof import("./flow-shares") &
   typeof import("./flow-readout") &
   typeof import("./equipment") &
@@ -109,6 +110,7 @@ beforeEach(async () => {
   vi.resetModules();
   mod = {
     ...(await import("./flows")),
+    ...(await import("./account-removal")),
     ...(await import("./flow-shares")),
     ...(await import("./flow-readout")),
     ...(await import("./equipment")),
@@ -361,6 +363,25 @@ describe("how long a link opens", () => {
     expect(linkNow(reader, next)).toBeNull();
   });
 
+  it("closes with its owner's account, which nobody could stop it from, and leaves everybody else's", () => {
+    const chip = chipOf(owner, "run A3");
+    const { token } = share(owner, chip);
+    const kept = share(reader, chipOf(reader, "run B1"));
+    const admin = insertPerson("admin_one") as AdminCaller;
+    mod.retireAccount(admin, owner.userId, "active", "Delete Person owner_one.");
+
+    expect(mod.readSharedFlow(reader, token, "ko")).toBeNull();
+    expect(mod.readSharedPreview(reader, token)).toBeNull();
+    expect(fixture.db.prepare("SELECT token FROM flow_shares").all()).toEqual([{ token: kept.token }]);
+    expect(fixture.db.prepare("SELECT name FROM chips WHERE id = ?").get(chip)).toEqual({ name: "run A3" });
+  });
+
+  it("stays open while its owner is only suspended", () => {
+    const { token } = share(owner, chipOf(owner, "run A3"));
+    fixture.db.prepare("UPDATE users SET status = 'suspended' WHERE id = ?").run(owner.userId);
+    expect(mod.readSharedFlow(reader, token, "ko")).not.toBeNull();
+  });
+
   it("answers null for text that is no token", () => {
     for (const token of ["", "x", "a".repeat(43), `${"a".repeat(42)}/`, "' OR 1=1 --"]) {
       expect(mod.readSharedFlow(reader, token, "ko")).toBeNull();
@@ -413,7 +434,10 @@ describe("what a link shows", () => {
     const shared = mod.readSharedFlow(reader, share(owner, chip).token, "ko");
     if (shared === null) throw new Error("the link did not open");
     const { readout } = shared;
-    expect(readout).toEqual(mod.flowReadouts(owner, "ko").get(chip));
+    const listed = mod.flowReadouts(owner, "ko").get(chip) ?? [];
+    expect(listed.map((step) => ({ ...step, stepId: undefined }))).toEqual(readout);
+    // The page hands these to the browser, which has no use for a row's id.
+    expect(readout[0]).not.toHaveProperty("stepId");
     expect(readout[0].etchLine).toContain("91");
     expect(JSON.stringify(readout)).not.toContain("memo 1");
   });
@@ -455,6 +479,22 @@ describe("what a link shows", () => {
     const bareToken = share(owner, bare).token;
     expect(mod.readSharedPreview(reader, bareToken)).toBeNull();
     expect(mod.readSharedFlow(reader, bareToken, "ko")?.layout).toBeNull();
+  });
+
+  it("serves no file but a PNG, whatever the layout calls its preview", () => {
+    const mine = upload(owner, "mine.gds");
+    const { token } = share(owner, chipOf(owner, "run A3", mine.id));
+    fixture.db.prepare("UPDATE layout_files SET kind = 'svg' WHERE id = ?").run(mine.previewFileId);
+    expect(mod.readSharedPreview(reader, token)).toBeNull();
+  });
+
+  it("neither names nor draws a layout that is not the flow's owner's", () => {
+    const theirs = upload(reader, "theirs.gds");
+    const chip = chipOf(owner, "run A3");
+    const { token } = share(owner, chip);
+    fixture.db.prepare("UPDATE chips SET layout_id = ? WHERE id = ?").run(theirs.id, chip);
+    expect(mod.readSharedPreview(reader, token)).toBeNull();
+    expect(mod.readSharedFlow(reader, token, "ko")?.layout).toBeNull();
   });
 
   it("says a layout has no picture, or was deleted, and serves none", () => {

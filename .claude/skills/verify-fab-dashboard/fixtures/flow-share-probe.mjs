@@ -5,8 +5,8 @@
 // asks for its picture without naming its own address, and that a tab left open
 // reaches neither the link nor the flow made since.
 //
-// It CHANGES the scene and ends with one link that opens. Run it once, after
-// flow-share-scene.sh.
+// It CHANGES the scene, deletes its reader and ends with one link that opens. Run
+// it once, after flow-share-scene.sh.
 //
 // Usage:
 //   FAB_VERIFY_PORT=<port> FAB_VERIFY_PLAYWRIGHT=<this skill>/playwright.mjs \
@@ -120,8 +120,9 @@ check("the page is not kept by any cache", /no-store/.test(answer.headers()["cac
 check("the picture is drawn", await picture.evaluate((image) => image.complete && image.naturalWidth > 0));
 const pictures = asked.filter((request) => request.url().endsWith("/preview"));
 check("the picture's request names no referrer", pictures.length > 0 && (await pictures[0].allHeaders()).referer === undefined);
-// The page's own scripts and styles start before the referrer tag is read, so they
-// do carry it, to this server. What matters is that nothing else is asked.
+const told = await Promise.all(asked.map(async (request) => (await request.allHeaders()).referer ?? ""));
+check("no request the page makes names the link as its referrer", asked.length > 10 && !told.some((from) => from.includes("/share/")), asked.length);
+check("the page carries no row's id to the browser", !/stepId|chipId|layoutId/.test(await answer.text()));
 check("the page asks no other site for anything", asked.every((request) => request.url().startsWith(BASE)));
 check("the tab says the site and not the flow", (await reader.page.title()) === "KIMGROUP PDK", await reader.page.title());
 const text = await reader.page.locator("main").innerText();
@@ -244,6 +245,35 @@ await press(old, "다시 확인");
 await oldBox.waitFor();
 check("reading again shows it", (await oldBox.inputValue()) === (await box.inputValue()));
 
+// The making reaches the server and its answer does not come back, first with the
+// popup open and then with it closed before the loss.
+const sent = [];
+const lose = async (route) => {
+  const { type } = route.request().postDataJSON();
+  sent.push(type);
+  if (type !== "share") return route.continue();
+  await route.fetch();
+  await new Promise((go) => setTimeout(go, 400));
+  return route.abort();
+};
+await press(old, "공유 중단");
+await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
+await old.route("**/api/beta/flow-shares", lose);
+await press(old, "링크 만들기");
+await oldBox.waitFor();
+check("a making whose answer was lost shows its link and no error", (await oldDialog.getByRole("alert").count()) === 0 && sent.join() === "share,read", sent);
+await press(old, "공유 중단");
+await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
+sent.length = 0;
+await press(old, "링크 만들기");
+await press(old, "닫기");
+await old.waitForTimeout(1200);
+check("a closed popup asks nothing more", sent.join() === "share", sent);
+await old.unroute("**/api/beta/flow-shares");
+await press(old, "공유");
+await oldBox.waitFor();
+check("and opening it again finds the link", (await oldBox.inputValue()).endsWith(sql("SELECT token FROM flow_shares")));
+
 // A flow deleted under an open tab, and its number given to the next one.
 const make = (name) =>
   send(owner.page, "/api/beta/flows", [
@@ -264,6 +294,20 @@ await oldDialog.getByRole("alert").waitFor();
 check("a tab left open on a deleted flow does not share the next one", sql(`SELECT COUNT(*) FROM flow_shares WHERE chip_id = ${doomed}`) === "0");
 await shoot(old, "dialog-gone-1440");
 await send(owner.page, "/api/beta/flows", [{ type: "delete_chip", chipId: doomed, confirmName: "다음 공정" }]);
+
+// The owner's account deleted by the admin. The scene's owner is the admin, so the
+// reader makes a flow, shares it and is the one who goes.
+await send(reader.page, "/api/beta/flows", [
+  { type: "create_chip", name: "떠날 공정", layoutId: null, ebeamMode: "self_run", substrate: { kind: "typed", text: "SiN300" } },
+]);
+const [left, madeAt] = sql("SELECT id, created_at FROM chips WHERE name = '떠날 공정'").split("|");
+const [{ share: leaving }] = await send(reader.page, "/api/beta/flow-shares", [{ type: "share", chipId: Number(left), createdAt: madeAt }]);
+await owner.page.goto(`${BASE}/share/${leaving.token}`, { waitUntil: "networkidle" });
+check("another person's link opens for the admin", (await owner.page.locator("h1").innerText()) === "떠날 공정");
+const goer = sql("SELECT id FROM users WHERE username = 'reader_fs'");
+await send(owner.page, `/api/beta/admin/accounts/${goer}/command`, [{ type: "delete", confirmPhrase: "Delete Reader.", expectedFrom: "active" }]);
+await owner.page.reload({ waitUntil: "networkidle" });
+check("and is shut once that account is deleted", sql(`SELECT status FROM users WHERE id = ${goer}`) === "deleted" && (await owner.page.locator("h1").innerText()) === "열 수 없는 링크입니다");
 // The browser logs each refusal this part asked for.
 const unasked = problems.filter((text) => !text.startsWith("Failed to load resource"));
 check("nothing else in the console", unasked.length === 0, unasked);

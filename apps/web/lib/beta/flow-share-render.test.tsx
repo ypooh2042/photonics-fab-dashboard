@@ -131,6 +131,21 @@ describe("a flow with no link", () => {
     expect(button("링크 만들기")?.getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("shows the link that was made and no error when only the answer was lost", async () => {
+    answer = (sent) => {
+      if (sent.type !== "share") return undefined;
+      serve(sent);
+      return refusal("internal", 500);
+    };
+    await show();
+    await press("공유");
+    await press("링크 만들기");
+    expect(asked()).toEqual(["read", "share", "read"]);
+    expect(address()?.value).toBe(addressOf(NEXT));
+    expect(alert()).toBeUndefined();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("sends one request for two presses", async () => {
     const making = held<undefined>();
     answer = (sent) => (sent.type === "share" ? (making.promise as never) : undefined);
@@ -228,6 +243,34 @@ describe("opening the popup", () => {
     expect(asked()).toEqual(["read", "stop", "read"]);
     expect(address()).toBeNull();
     expect(button("링크 만들기")?.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("asks nothing more once it is closed, and learns what became of a lost press when it opens again", async () => {
+    const making = held<Response>();
+    answer = (sent) => (sent.type === "share" ? making.promise : undefined);
+    await show();
+    await press("공유");
+    await press("링크 만들기");
+    await press("닫기");
+    link = NEXT;
+    await act(async () => making.settle(refusal("internal", 500)));
+    expect(asked()).toEqual(["read", "share"]);
+    expect(refresh).not.toHaveBeenCalled();
+
+    await press("공유");
+    expect(asked()).toEqual(["read", "share", "read"]);
+    expect(address()?.value).toBe(addressOf(NEXT));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("reads nothing when it is closed while the page is still saving", async () => {
+    const saving = held<readonly unknown[]>();
+    before = () => saving.promise;
+    await show();
+    await press("공유");
+    await press("닫기");
+    await act(async () => saving.settle([]));
+    expect(posts).toEqual([]);
   });
 
   it("says the link leaves out a value that could not be saved", async () => {
