@@ -17,9 +17,11 @@ const facts = (over: Partial<ShownFacts> = {}): ShownFacts => ({
   fixedChipSizeMm: null,
   slotBeamCurrentNa: null,
   named: new Map([FILM, OLD_FILM, WAFER, PROTECTANT].map((one) => [one.id, one])),
+  flow: [],
   ...over,
 });
 const step = (stepType: StoredStep["stepType"], over: Partial<StoredStep> = {}): StoredStep => ({
+  position: 1,
   stepType,
   plannedParams: {},
   plannedMaterials: {},

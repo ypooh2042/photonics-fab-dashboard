@@ -4932,6 +4932,16 @@ export const dictionary = {
     ko: "지금 이 슬롯의 의뢰가 아닌 패턴이 놓여 있습니다: {letters}. 노광하기 전에 확인해 주세요.",
     en: "Patterns placed here that are not requests of this slot now: {letters}. Check before exposing them.",
   },
+  betaPdfOffWindowPlacing: { ko: "window 밖", en: "outside the window" },
+  betaPdfOffChipPlacing: { ko: "칩 밖", en: "off the chips" },
+  betaPdfOffWindowPlacements: {
+    ko: "window 밖에 놓인 패턴이 있습니다: {placements}. 노광하기 전에 확인해 주세요.",
+    en: "Patterns are placed outside the window: {placements}. Check before exposing them.",
+  },
+  betaPdfOffChipPlacements: {
+    ko: "칩 밖에 놓인 패턴이 있습니다: {placements}. 노광하기 전에 확인해 주세요.",
+    en: "Patterns are placed off every chip in the window: {placements}. Check before exposing them.",
+  },
   betaPdfPatternNotInFile: {
     ko: "패턴 {letter}: 지금 파일에 없는 레이어를 고르고 있습니다({layers}). 파일에 없는 레이어는 노광되지 않습니다.",
     en: "Pattern {letter} chooses layers that are not in the file now ({layers}). A layer that is not in the file is not exposed.",
@@ -4972,6 +4982,8 @@ export const dictionary = {
     ko: "불러온 영역이 이 레이어를 다 담지 않음",
     en: "the loaded region does not hold all of this layer",
   },
+  betaPdfDoubtOffWindow: { ko: "패턴이 window 밖에 놓임", en: "the pattern is placed outside the window" },
+  betaPdfDoubtOffChip: { ko: "패턴이 칩 밖에 놓임", en: "the pattern is placed off every chip in the window" },
   betaPdfDoubtUnmeasured: { ko: "레이아웃의 레이어를 알 수 없음", en: "the layout's layers are not known" },
   betaPdfDoubtNoLayer: { ko: "파일에 노광할 레이어가 없음", en: "the file holds no layer to expose" },
   betaPdfDoubtNoDose: { ko: "의뢰에 도즈가 없음", en: "the request names no dose" },

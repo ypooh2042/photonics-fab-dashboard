@@ -47,6 +47,8 @@ interface Check {
 const DOUBTS: Readonly<Record<Doubt, DictKey>> = {
   whose: "betaPdfDoubtWhose",
   region: "betaPdfDoubtRegion",
+  off_window: "betaPdfDoubtOffWindow",
+  off_chip: "betaPdfDoubtOffChip",
   unmeasured: "betaPdfDoubtUnmeasured",
   no_layer: "betaPdfDoubtNoLayer",
   no_dose: "betaPdfDoubtNoDose",

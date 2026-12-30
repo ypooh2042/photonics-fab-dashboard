@@ -139,6 +139,27 @@ function book(stepId: number, slotId: number, person: ActiveCaller): void {
     .run(stepId, slotId, person.userId);
 }
 
+/** Makes this exposure a body of its own and books it, which is the only way a slot takes one. */
+function commission(stepId: number, slotId: number): void {
+  const { chip_id: chipId } = fixture.db.prepare("SELECT chip_id FROM flow_steps WHERE id = ?").get(stepId) as { chip_id: number };
+  const id = idOf(fixture.db.prepare("INSERT INTO commissions (chip_id) VALUES (?)").run(chipId));
+  fixture.db.prepare("UPDATE flow_steps SET commission_id = ? WHERE id = ?").run(id, stepId);
+  fixture.db
+    .prepare("INSERT INTO bookings (commission_id, slot_id, booked_by, reserved_minutes) VALUES (?, ?, ?, 30)")
+    .run(id, slotId, owner.userId);
+}
+
+/** A commissioned chip exposed twice, for the case where its two bodies are in two slots. */
+function twoBodies(size?: Planned["size"]) {
+  const second = insertExposure({ name: "two bodies", mode: "commissioned", size });
+  const bookedFirst = idOf(
+    fixture.db
+      .prepare("INSERT INTO flow_steps (chip_id, position, step_type, planned_params, planned_materials) VALUES (?, 3, 'ebeam_litho', ?, '{}')")
+      .run(second.chipId, JSON.stringify(ONE_DOSE)),
+  );
+  return { bookedFirst, second };
+}
+
 const onStep = (stepId: number) => ({ kind: "step", stepId });
 const onSlot = (slotId: number) => ({ kind: "slot", slotId });
 
@@ -287,6 +308,27 @@ describe("from one step of the person's own flow", () => {
     expect(booked.recommendation.loadings[0].jobs[0].currentNa).toBe(20);
   });
 
+  it("cuts a booked chip to the size its editor shows, whichever of its slots settled it", async () => {
+    const { bookedFirst, second } = twoBodies({ chipWidthMm: 30, chipHeightMm: 30 });
+    const runner = insertPerson("runner");
+    commission(bookedFirst, insertSlot(runner, "kanc_ebeam_v1"));
+    commission(second.stepId, insertSlot(runner, null));
+
+    const loading = await made(onStep(second.stepId));
+    expect(loading.chips.map((chip) => chip.widthUm)).toEqual([22_000]);
+  });
+
+  it("asks nobody for the size of a chip one of its slots settled", async () => {
+    const { bookedFirst, second } = twoBodies();
+    const runner = insertPerson("runner");
+    commission(bookedFirst, insertSlot(runner, "kanc_ebeam_v1"));
+    commission(second.stepId, insertSlot(runner, null));
+
+    const answer = await ask("preview", onStep(second.stepId), [{ chipId: second.chipId, widthMm: 32, heightMm: 32 }]);
+    expect(answer.unsized).toEqual([]);
+    expect(answer.recommendation.loadings[0].chips[0].widthUm).toBe(22_000);
+  });
+
   it("refuses to create when there is nothing to make", async () => {
     const { stepId } = insertExposure({ params: {} });
     expect(reasonsOf(await ask("preview", onStep(stepId)))).toEqual(["no_dose", "no_current"]);
@@ -324,6 +366,21 @@ describe("from a slot, for the person running it", () => {
       ["two", "D", 22_000, 11_000],
     ]);
     expect(loading.jobs.map((job) => [job.currentNa, job.placements.length])).toEqual([[20, 2]]);
+  });
+
+  it("cuts a chip to the size another of its slots settled where this one states none", async () => {
+    const { bookedFirst, second } = twoBodies({ chipWidthMm: 30, chipHeightMm: 30 });
+    commission(bookedFirst, insertSlot(insertPerson("runner"), "kanc_ebeam_v1"));
+    const slotId = insertSlot(owner, null);
+    commission(second.stepId, slotId);
+    const own = insertExposure({ name: "own size", mode: "commissioned", size: { chipWidthMm: 24, chipHeightMm: 24 } });
+    commission(own.stepId, slotId);
+
+    const loading = await made(onSlot(slotId));
+    expect(loading.chips.map((chip) => [chip.name, chip.widthUm]).sort()).toEqual([
+      ["own size", 24_000],
+      ["two bodies", 22_000],
+    ]);
   });
 
   it("makes every Batch the slot needs and answers the first", async () => {

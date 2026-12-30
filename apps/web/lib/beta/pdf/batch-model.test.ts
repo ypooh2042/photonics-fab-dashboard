@@ -135,6 +135,26 @@ describe("what the builder warns of", () => {
   });
 });
 
+describe("a placing off the window or off every chip", () => {
+  const loading = loadingOf({
+    patterns: [a],
+    chips: [seatedChip("시험칩", "B")],
+    jobs: [job("Job1", "B", [placed(a, 42_000, 0), placed(a, 20_000, 0), placed(a, 10_500, 0)])],
+  });
+
+  it("is warned of and marked in its own row, and one hanging over an edge is not", () => {
+    const blocks = blocksOf(sheet(loading));
+    expect(warnings(blocks)).toEqual(
+      expect.arrayContaining([
+        "window 밖에 놓인 패턴이 있습니다: Job1 a. 노광하기 전에 확인해 주세요.",
+        "칩 밖에 놓인 패턴이 있습니다: Job1 a. 노광하기 전에 확인해 주세요.",
+      ]),
+    );
+    const rows = tableUnder(blocks, "패턴 배치");
+    expect(rows.slice(1).map((row) => row.at(-1))).toEqual(["window 밖", "칩 밖", ""]);
+  });
+});
+
 describe("an empty Batch", () => {
   it("says so instead of printing empty tables", () => {
     const blocks = blocksOf(sheet(loadingOf({})));

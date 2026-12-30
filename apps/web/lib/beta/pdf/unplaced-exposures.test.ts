@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { job, layer, loadingOf, placed, stepPattern } from "./loading-fixture";
+import { job, layer, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
 import { findingsOf, type RequestedExposure } from "./unplaced-exposures";
 
 /** What the saved Batches leave open of a request. No finding is the claim that it is placed, and a wrong one is a chip that comes back unexposed. */
@@ -94,6 +94,52 @@ describe("one layer asked for several times", () => {
   it("takes an array in one Job for one dose, and does not know it from two of that dose", () => {
     expect(findingsOf(waveguidesAt(300, 400), [once(300, 2)], null)).toEqual([missing(400)]);
     expect(findingsOf(waveguidesAt(300, 300), [once(300, 2)], null)).toEqual([whose(300)]);
+  });
+});
+
+describe("a placing that lands on nothing", () => {
+  /* Window B is 50 mm by 18 mm, the chip 20 mm wide and the waveguides 4 mm by 2 mm. */
+  const at = (x: number, y: number, over: { doseUcCm2?: number; name?: string } = {}) =>
+    job(over.name ?? "Job1", "B", [placed(waveguides, x, y)], { doseUcCm2: over.doseUcCm2 ?? 300 });
+  const read = (jobs: ReturnType<typeof at>[], chips: ReturnType<typeof seatedChip>[] = [], ...doses: readonly number[]) =>
+    findingsOf(waveguidesAt(...(doses.length === 0 ? [300] : doses)), [loadingOf({ patterns: [waveguides], jobs, chips })], null);
+  const off = (doubt: "off_window" | "off_chip", ...doses: readonly number[]) => [
+    { ...missing(...(doses.length === 0 ? [300] : doses)), kind: "unsure", doubt },
+  ];
+  const chip = seatedChip("시험칩", "B");
+
+  it("does not answer its request, off the window or off every chip in it", () => {
+    for (const [x, y] of [[42_000, 0], [27_000, 0], [-27_000, 0], [0, 10_000], [0, -10_000]]) {
+      expect(read([at(x, y)]), `${x}, ${y}`).toEqual(off("off_window"));
+    }
+    expect(read([at(20_000, 0)], [chip])).toEqual(off("off_chip"));
+    // Its dose was moved as well, and there is still nothing else the Job could be for.
+    expect(read([at(20_000, 0, { doseUcCm2: 310 })], [chip])).toEqual(off("off_chip"));
+    expect(read([at(12_000, 0)], [chip])).toEqual(off("off_chip"));
+  });
+
+  it("answers it where any of it is on the window and on a chip, and where no chip is written down", () => {
+    expect(read([at(26_999, 0)])).toEqual([]);
+    expect(read([at(11_999, 0)], [chip])).toEqual([]);
+    expect(read([at(20_000, 0)])).toEqual([]);
+    // A chip in another window says nothing of this one.
+    expect(read([at(20_000, 0)], [seatedChip("다른 칩", "A")])).toEqual([]);
+    expect(read([at(20_000, 0)], [chip, seatedChip("둘째 칩", "B", { widthUm: 8_000, centerXUm: 20_000 })])).toEqual([]);
+  });
+
+  it("is no matter where another placing of the request is on the chip, in its Job or another, at its dose or a moved one", () => {
+    const both = job("Job1", "B", [placed(waveguides, 42_000, 0), placed(waveguides, 0, 0)], { doseUcCm2: 300 });
+    expect(read([both], [chip])).toEqual([]);
+    expect(read([at(42_000, 0), at(0, 0, { name: "Job2" })], [chip])).toEqual([]);
+    expect(read([at(42_000, 0), at(0, 0, { name: "Job2", doseUcCm2: 310 })], [chip])).toEqual([]);
+  });
+
+  it("leaves open only the request it would have answered, and is not a second placing of the one that is placed", () => {
+    expect(read([at(0, 0), at(42_000, 0, { name: "Job2", doseUcCm2: 400 })], [chip], 300, 400)).toEqual(off("off_window", 400));
+    expect(read([at(42_000, 0, { doseUcCm2: 400 })], [chip], 300, 400)).toEqual([missing(300), ...off("off_window", 400)]);
+    const both = job("Job1", "B", [placed(waveguides, 42_000, 0), placed(waveguides, 0, 0)], { doseUcCm2: 300 });
+    expect(read([both], [chip], 300, 300)).toEqual(off("off_window"));
+    expect(read([both], [chip], 300, 400)).toEqual([missing(400)]);
   });
 });
 

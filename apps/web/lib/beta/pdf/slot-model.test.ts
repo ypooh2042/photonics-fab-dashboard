@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flatBlocks, type PdfDocument } from "./doc-model";
 import { BODY_HEIGHT, pagesOf, PAGE } from "./layout";
-import { job, layer, loadingOf, placed, stepPattern } from "./loading-fixture";
+import { job, layer, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
 import type { PageOp } from "./page-ops";
 import { openDocument } from "./pdf-fonts";
 import { batchDocument, slotDocument, type SlotRequest, type SlotSheet } from "./slot-model";
@@ -65,6 +65,35 @@ const waveguides = { ...a, exposedLayers: [WAVEGUIDES] };
 const at = (dose: number, name = "Job1", places = 1) =>
   job(name, "B", Array.from({ length: places }, (_, index) => placed(a, index * 1000, 0)), { doseUcCm2: dose });
 const doses = (...asked: readonly number[]) => asked.map((doseUcCm2) => ({ doseUcCm2, layers: [WAVEGUIDES] }));
+
+describe("a placing off the window or off every chip", () => {
+  const chip = seatedChip("시험칩", "B");
+  const one = (x: number, more: ReturnType<typeof placed>[] = []) =>
+    said({
+      requests: [request({ groups: doses(240) })],
+      loadings: [
+        loadingOf({ patterns: [waveguides], chips: [chip], jobs: [job("Job1", "B", [placed(a, x, 0), ...more], { doseUcCm2: 240 })] }),
+      ],
+    });
+
+  it("is a thing to check on the first page, with the reason, and never everything placed", () => {
+    for (const [x, reason] of [
+      [42_000, "패턴이 window 밖에 놓임"],
+      [20_000, "패턴이 칩 밖에 놓임"],
+    ] as const) {
+      const document = one(x);
+      expect(verdicts(document)).toEqual([["확인 필요", `240 µC/cm² · 1/0\n${reason}`]]);
+      expect(textsOf(document)).not.toContain(ALL_PLACED);
+    }
+  });
+
+  it("is said in its Batch alone where the request is placed elsewhere", () => {
+    const document = one(42_000, [placed(a, 0, 0)]);
+    expect(tablesOf(document).filter((table) => table[0].includes("상태") && table[0].includes("의뢰자"))).toEqual([]);
+    expect(textsOf(document)).toContain(ALL_PLACED);
+    expect(textsOf(document)).toContain("window 밖에 놓인 패턴이 있습니다: Job1 a. 노광하기 전에 확인해 주세요.");
+  });
+});
 
 describe("one layer asked for more than once", () => {
   const answered = (asked: readonly number[], jobs: ReturnType<typeof at>[]) =>

@@ -41,6 +41,13 @@ export const RELEASES: readonly Release[] = [
     version: "1.2",
     date: "2026-12-30",
     lines: [
+      // The flow summaries and the recommended Jobs read a step as its editor shows it.
+      {
+        kind: "fixed",
+        date: "2026-12-30",
+        ko: "공정 요약: 내 공정 목록, 공유 링크, 의뢰받은 플로우의 요약이 공정 편집 화면과 같은 값을 보여 줍니다. 슬롯을 예약한 의뢰 칩의 크기처럼 슬롯이나 재료가 정하는 값은 정해진 값으로 나옵니다. 식각의 하드 베이크와 레지스트 두께처럼 편집 화면이 미리 채워 주는 값도 나오고, 편집 화면에 없는 칸의 예전 값은 나오지 않습니다. 추천 Job도 슬롯이 정한 칩 크기로 배치합니다.",
+        en: "Flow summaries: the My process list, share links and the flows commissioned to you now show the same values as the flow's own page. A value a slot or a material settles, such as the size of a commissioned chip with a reserved slot, reads as settled. Values that page fills in for you, such as an etch's hard bake and resist thickness, are shown too, and old values of boxes it no longer shows are left out. Recommended Jobs also place the chip at the size the slot settles.",
+      },
       // PDF downloads: a flow's own, and a slot's e-beam Jobs.
       {
         kind: "added",

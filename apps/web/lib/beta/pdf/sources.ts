@@ -281,12 +281,14 @@ export function flowSheetFor(
         fixedChipSizeMm,
         slotBeamCurrentNa: bookingOf(step, booked)?.slot.beamCurrentNa ?? null,
         named,
+        flow: steps,
       }),
     }),
   );
   const exposures = steps.filter((step) => step.stepType === EXPOSURE_STEP).map((step): FlowStepId => step.id);
   const saved = savedLoadingsForSteps(caller, exposures);
-  const review = completionReviewOf(steps, {
+  // Off the steps as they are printed, or a figure on the page is also called an empty box.
+  const review = completionReviewOf(shownSteps.map((step) => step.shown), {
     commissionedChip,
     named,
     machinesByGroup: {},

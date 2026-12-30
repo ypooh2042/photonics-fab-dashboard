@@ -292,6 +292,35 @@ describe("a read that another connection cuts into", () => {
     expect(seen.at(-1)?.cut).not.toBeNull();
   });
 
+  it("shows a booked chip at the size and current of the slot it was in, or no flow", () => {
+    const seen = cutIntoEach(() => {
+      const chip = chipOf(owner, "run A3");
+      fixture.db.prepare("UPDATE chips SET ebeam_mode = 'commissioned' WHERE id = ?").run(chip);
+      const insert = (sql: string, ...values: unknown[]) => Number(fixture.db.prepare(sql).run(...values).lastInsertRowid);
+      const body = insert("INSERT INTO commissions (chip_id) VALUES (?)", chip);
+      const step = "INSERT INTO flow_steps (chip_id, commission_id, position, step_type, planned_params) VALUES (?, ?, ?, ?, ?)";
+      insert(step, chip, null, 1, "chip_prep", JSON.stringify({ chipWidthMm: 20, chipHeightMm: 20 }));
+      insert(step, chip, body, 2, "ebeam_litho", JSON.stringify({ beamCurrentNa: 2 }));
+      const slot = insert(
+        `INSERT INTO slots (opened_by, step_type, duration_minutes, on_date, beam_current_na, requirement_set)
+         VALUES (?, 'ebeam_litho', 240, '2026-12-01', 5, 'kanc_ebeam_v1')`,
+        owner.userId,
+      );
+      insert("INSERT INTO bookings (commission_id, slot_id, booked_by, reserved_minutes) VALUES (?, ?, ?, 20)", body, slot, owner.userId);
+      const { token } = share(owner, chip);
+      return {
+        read: () => mod.readSharedFlow(reader, token, "ko")?.readout ?? null,
+        write: () => {
+          fixture.db.prepare("DELETE FROM flow_shares WHERE chip_id = ?").run(chip);
+          fixture.db.prepare("UPDATE slots SET beam_current_na = 10, requirement_set = NULL WHERE id = ?").run(slot);
+        },
+      };
+    });
+    expect(JSON.stringify(seen[0].whole)).toMatch(/22\u00a0mm.*5\u00a0nA/);
+    for (const { whole, cut } of seen) if (cut !== null) expect(cut).toEqual(whole);
+    expect(seen.at(-1)?.cut).not.toBeNull();
+  });
+
   it("serves the shared picture, or none", () => {
     const seen = cutIntoEach(() => {
       const chip = chipOf(owner, "run A3", upload(owner, "mine.gds").id);

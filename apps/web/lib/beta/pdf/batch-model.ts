@@ -1,8 +1,9 @@
-import { countPhrase } from "@/lib/i18n";
+import { countPhrase, type DictKey } from "@/lib/i18n";
 import { shownMarkers, type AlignmentMarkers } from "../alignment-markers";
 import type { CassetteWindow } from "../cassette";
 import type { Job, Loading, PatternSlot, Placement } from "../ebeam-jobs";
 import { layerKey } from "../exposure-layer-pick";
+import { patternKey } from "../loading-pattern-list";
 import { factRun, NBSP, withUnit } from "../fact-run";
 import { patternFrame } from "../pattern-frame";
 import { displayNameFor, type PersonNames } from "../person-name";
@@ -11,6 +12,7 @@ import type { RequirementSetName } from "../slot-requirements";
 import { mixedWindows } from "../substrate-thickness";
 import { factsBlock, tableBlock, type DocBlock, type Fact } from "./doc-model";
 import { filled, point, type Voice } from "./voice";
+import { offTargetOf, offTargetsIn, type OffTarget } from "./off-target";
 import { placementsOffTheFigure, windowFigure } from "./window-figure";
 import { layersText, readLayers, RULES_WITHOUT_A_SLOT } from "./written-layers";
 
@@ -97,6 +99,23 @@ const isNotRequested = (placement: Placement, slot: BatchSlot | null) =>
 
 const rulesOf = (slot: BatchSlot | null) => (slot === null ? RULES_WITHOUT_A_SLOT : slot.requirementSet);
 
+const OFF_TARGET_KEYS = {
+  off_window: { warning: "betaPdfOffWindowPlacements", row: "betaPdfOffWindowPlacing" },
+  off_chip: { warning: "betaPdfOffChipPlacements", row: "betaPdfOffChipPlacing" },
+} as const satisfies Readonly<Record<OffTarget, Readonly<Record<string, DictKey>>>>;
+const OFF_TARGETS = Object.keys(OFF_TARGET_KEYS) as readonly OffTarget[];
+
+/** What a placing's own row says to check: that nobody asked for it now, and that it lands on nothing. */
+function placementChecks(placement: Placement, job: Job, { loading, slot }: BatchSheet, { t }: Voice): string {
+  const key = placement.pattern === null ? null : patternKey(placement.pattern);
+  const pattern = loading.patterns.find((one) => patternKey(one) === key);
+  const off = pattern === undefined ? null : offTargetOf(loading, job, placement, pattern);
+  return factRun([
+    ...(isNotRequested(placement, slot) ? [t("betaPdfNotRequestedPlacing")] : []),
+    ...(off === null ? [] : [t(OFF_TARGET_KEYS[off].row)]),
+  ]);
+}
+
 /** Everything the builder warns of about the whole Batch, and what the figures under it cannot show. */
 function batchWarnings({ loading, slot }: BatchSheet, { t, lang }: Voice): readonly DocBlock[] {
   const placements = loading.jobs.flatMap((job) => job.placements);
@@ -104,6 +123,7 @@ function batchWarnings({ loading, slot }: BatchSheet, { t, lang }: Voice): reado
   const letters = [
     ...new Set(placements.flatMap((one) => (one.letter !== null && isNotRequested(one, slot) ? [one.letter] : []))),
   ];
+  const off = offTargetsIn(loading);
   const placed = new Set(placements.map((one) => one.letter));
   const gone = loading.patterns.flatMap((pattern) => {
     if (!placed.has(pattern.letter)) return [];
@@ -122,6 +142,11 @@ function batchWarnings({ loading, slot }: BatchSheet, { t, lang }: Voice): reado
     ),
     ...gone.map((one) => filled(t("betaPdfPatternNotInFile"), one)),
     ...(letters.length === 0 ? [] : [filled(t("betaPdfNotRequestedLetters"), { letters: letters.join(", ") })]),
+    ...OFF_TARGETS.flatMap((where) =>
+      off[where].length === 0
+        ? []
+        : [filled(t(OFF_TARGET_KEYS[where].warning), { placements: off[where].join(", ") })],
+    ),
     ...(unnamed === 0 ? [] : [filled(t("betaPdfUnnamedPlacements"), { count: unnamed })]),
   ].map((text) => ({ kind: "warning", text }));
 }
@@ -242,7 +267,7 @@ function placementName(placement: Placement, { t }: Voice): string {
   return t(placement.pattern === null ? "betaLoadingMissingPattern" : "betaPdfUnnamedPattern");
 }
 
-function jobBlock(job: Job, { slot }: BatchSheet, voice: Voice): DocBlock {
+function jobBlock(job: Job, sheet: BatchSheet, voice: Voice): DocBlock {
   const { t } = voice;
   const floor = filled(t("betaLoadingScanStepFloor"), { min: job.minScanStep });
   return {
@@ -299,7 +324,7 @@ function jobBlock(job: Job, { slot }: BatchSheet, voice: Voice): DocBlock {
           plainNumber(placement.centerXUm),
           plainNumber(placement.centerYUm),
           chipMarkText(placement.chipMarks, voice),
-          isNotRequested(placement, slot) ? t("betaPdfNotRequestedPlacing") : "",
+          placementChecks(placement, job, sheet, voice),
         ]),
       }),
     ],
