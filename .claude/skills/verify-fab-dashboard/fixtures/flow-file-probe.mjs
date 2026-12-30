@@ -1,0 +1,215 @@
+// What only a browser can say about a flow file: that nothing goes in differently
+// from what the file said without being on the screen first, that a preview which
+// went stale is replaced and not acted on, that the layer warning follows the
+// layout, and that a download says what it could not write. What was stored is
+// read out of the database.
+//
+// It CHANGES the scene: run it once at each width, after flow-file-scene.sh.
+//
+// Usage:
+//   FAB_VERIFY_PORT=<port> FAB_VERIFY_PLAYWRIGHT=<this skill>/playwright.mjs \
+//     node .claude/skills/verify-fab-dashboard/fixtures/flow-file-probe.mjs <width> [shot dir]
+//
+// Exits 1 when any check fails.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const pkg = await import(process.env.FAB_VERIFY_PLAYWRIGHT ?? "playwright-core");
+const { chromium } = pkg.default ?? pkg;
+
+const PORT = process.env.FAB_VERIFY_PORT ?? "8099";
+const DIR = process.env.FAB_VERIFY_DIR ?? `/tmp/fab-verify${process.env.FAB_VERIFY_PORT ? `-${PORT}` : ""}`;
+const BASE = `http://127.0.0.1:${PORT}`;
+const width = Number(process.argv[2] ?? 1440);
+const shots = process.argv[3];
+if (shots) fs.mkdirSync(shots, { recursive: true });
+
+const cookies = fs
+  .readFileSync(path.join(DIR, "jar.txt"), "utf8")
+  .split("\n")
+  .map((line) => line.replace(/^#HttpOnly_/, ""))
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => line.split("\t"))
+  .filter((f) => f.length >= 7)
+  .map(([, , cookiePath, , , name, value]) => ({ name, value, domain: "127.0.0.1", path: cookiePath }));
+
+const sql = (query) =>
+  execFileSync("sqlite3", [`file:${DIR}/data/fab_dashboard.sqlite?mode=ro`, query], { encoding: "utf8" }).trim();
+const chips = () => Number(sql("SELECT COUNT(*) FROM chips"));
+
+const failed = [];
+function check(what, ok, seen) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${seen === undefined ? "" : `  ${JSON.stringify(seen)}`}`);
+  if (!ok) failed.push(what);
+}
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width, height: 900 }, acceptDownloads: true });
+await context.addCookies([...cookies, { name: "lang", value: "ko", domain: "127.0.0.1", path: "/" }]);
+const page = await context.newPage();
+page.setDefaultTimeout(8000);
+const problems = [];
+page.on("console", (m) => ["error", "warning"].includes(m.type()) && problems.push(m.text()));
+page.on("pageerror", (e) => problems.push(String(e)));
+
+const button = (name) => page.getByRole("button", { name, exact: true });
+const dialog = page.locator("dialog[open]");
+// A figure and its unit are held together by a no-break space, which is not what is asked about here.
+const says = async (text) => (await dialog.innerText()).replaceAll("\u00a0", " ").includes(text);
+async function shot(name) {
+  if (shots) await page.screenshot({ path: path.join(shots, `${name}-${width}.png`) });
+}
+async function open() {
+  await page.goto(`${BASE}/chips`, { waitUntil: "networkidle" });
+  await button("파일로 만들기").click();
+}
+const put = (file) =>
+  dialog.locator('input[type="file"]').setInputFiles({
+    name: "flow.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(typeof file === "string" ? file : JSON.stringify(file, null, 2)),
+  });
+async function saved(press) {
+  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
+  return fs.readFileSync(await download.path(), "utf8");
+}
+const flow = (steps, more = {}) => ({
+  format: "fab-flow",
+  version: 1,
+  name: `파일 플로우 ${width}`,
+  ebeam: "self_run",
+  substrate: "보기 기판",
+  ...more,
+  steps,
+});
+const spill = () =>
+  page.evaluate(() => {
+    const open = document.querySelector("dialog[open]");
+    return document.documentElement.scrollWidth - innerWidth + (open ? open.scrollWidth - open.clientWidth : 0);
+  });
+
+// 1. The guide and the example, and the example as it came.
+await open();
+const guide = await saved(() => page.getByRole("link", { name: "설명서 받기", exact: true }).click());
+check("the guide says what leaving out the layers does", guide.includes("전체 패턴 레이어"));
+const example = await saved(() => page.getByRole("link", { name: "예시 받기", exact: true }).click());
+await put(example);
+await button("공정 플로우 추가").waitFor();
+check("the example reads clean as it came", true);
+
+// 2. Everything wrong with a file, at once, with the names it could have meant.
+await button("다른 파일 넣기").click();
+await put(
+  flow([
+    { type: "cleaning", params: { stages: [{ cleaning_chemistry: "겹친 이름" }] } },
+    { type: "etch", equipment: "Solo", params: { pebC: 100 } },
+    { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 200, layers: ["1/0", "1/0", "100/0"] }] } },
+    { type: "metal_deposition", params: { stages: [{ metal: "보기 금속", thicknessNm: 5 }] } },
+  ]),
+);
+await button("오류 복사").waitFor();
+check("two languages' one name is asked about", await says('"First"'));
+check("one name at two places is asked about", await says("Solo · Fab B"));
+check("a layer named twice is refused", await says("같은 레이어를 두 번"));
+check("the field block is refused", await says("필드 블록 레이어라"));
+check("a stage's hidden box says what it waits for", await says('"method"'));
+check("no flow can be made of it", (await button("공정 플로우 추가").count()) === 0);
+await button("오류 복사").scrollIntoViewIfNeeded();
+await shot("problems");
+check("nothing spills sideways", (await spill()) <= 0, await spill());
+
+// 3. The preview: the recipe's figures, the open dose, and the layer that follows the layout.
+await put(
+  flow(
+    [
+      { type: "cleaning", materials: { cleaning_recipe: "보기 표준 세정" } },
+      { type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 200, layers: ["99/0"] }, { doseUcCm2: 240 }] } },
+    ],
+    { layout: "no-markers.gds" },
+  ),
+);
+await button("공정 플로우 추가").waitFor();
+check("what the recipe filled is said", await says("레시피에서 채운 칸"));
+check("a dose without layers reads as every layer", await says("전체 레이어"));
+check("and is pointed out beside one that names some", await says("다른 도즈에 적은 레이어에도"));
+const missing = "레이아웃에 없는 레이어";
+check("the file's own layout is chosen", (await dialog.locator('[aria-pressed="true"]').innerText()).includes("no-markers.gds"));
+check("a layer that layout does not draw is warned of", await says(missing));
+await shot("preview-top");
+const [warned, firstStep] = await Promise.all(
+  [dialog.getByText(missing).first(), dialog.locator(".flow-readout")].map((part) => part.boundingBox()),
+);
+check("above the steps, where a long flow cannot hide it", warned.y < firstStep.y);
+await dialog.getByText(missing).last().scrollIntoViewIfNeeded();
+await shot("preview-layer-warning");
+await dialog.getByRole("button", { name: /^fits\.gds/ }).click();
+check("the warning goes with a layout that draws it", !(await says(missing)));
+await dialog.getByRole("button", { name: /^레이아웃 없음/ }).click();
+check("and there is none with no layout", !(await says(missing)));
+await dialog.getByRole("button", { name: /^no-markers\.gds/ }).click();
+check("and it is back with the first", await says(missing));
+check("nothing spills sideways", (await spill()) <= 0, await spill());
+
+// 4. The recipe is corrected behind an open preview.
+await dialog.locator('input[type="text"]').fill(`고친 이름 ${width}`);
+const recipe = JSON.parse(
+  sql("SELECT json_object('id', id, 'details', json(details_json)) FROM step_catalog_options WHERE label = '보기 표준 세정'"),
+);
+const [stage] = recipe.details.stages;
+const minutes = stage.durationMin + 5;
+const patched = await context.request.patch(`${BASE}/api/beta/admin/catalog/${recipe.id}`, {
+  data: { label: "보기 표준 세정", labelEn: "Example clean", details: { stages: [{ ...stage, durationMin: minutes }] } },
+});
+check("the recipe was corrected", patched.ok(), patched.status());
+const before = chips();
+problems.length = 0;
+await button("공정 플로우 추가").click();
+await dialog.getByRole("alert").waitFor();
+check("nothing was made", chips() === before);
+check("the preview says it changed", await says("달라"), await dialog.getByRole("alert").innerText());
+check("and shows the new figure", await says(`${minutes} 분`));
+check("the name typed here stayed", (await dialog.locator('input[type="text"]').inputValue()) === `고친 이름 ${width}`);
+check("and so did the layout", (await dialog.locator('[aria-pressed="true"]').innerText()).includes("no-markers.gds"));
+await shot("preview-changed");
+// The refusal is a 409, which the browser itself writes to the console.
+check("the 409 is the only thing the console holds", problems.every((said) => said.includes("409")), problems);
+problems.length = 0;
+
+await button("공정 플로우 추가").click();
+await page.waitForURL(/\/chips\/\d+$/);
+await page.waitForLoadState("networkidle");
+const made = Number(new URL(page.url()).pathname.split("/").pop());
+check("the second press makes it", chips() === before + 1);
+check(
+  "with what the second preview showed",
+  sql(`SELECT json_extract(planned_params, '$.stages[0].durationMin') FROM flow_steps WHERE chip_id = ${made} ORDER BY position LIMIT 1`) === String(minutes),
+);
+
+// 5. Down again, in again, down again.
+const once = await saved(() => button("파일로 받기").click());
+await open();
+await put(once);
+await button("공정 플로우 추가").waitFor();
+await button("공정 플로우 추가").click();
+await page.waitForURL(/\/chips\/\d+$/);
+await page.waitForLoadState("networkidle");
+check("a download put back in downloads the same", (await saved(() => button("파일로 받기").click())) === once);
+
+// 6. A machine no name picks out.
+await page.goto(`${BASE}/chips/${sql("SELECT id FROM chips WHERE name = '쌍둥이 장비'")}`, { waitUntil: "networkidle" });
+const twin = await saved(() => button("파일로 받기").click());
+check("the file leaves the machine out", !twin.includes("Twin"));
+const told = page.getByRole("status").filter({ hasText: "Twin" });
+await told.waitFor();
+check("and the page says so", true, (await told.innerText()).replace(/\n+/g, " | "));
+await told.scrollIntoViewIfNeeded();
+await shot("download-notice");
+check("nothing spills sideways", (await spill()) <= 0, await spill());
+
+check("no console errors", problems.length === 0, problems);
+await browser.close();
+if (failed.length > 0) {
+  console.log(`\n${failed.length} failed`);
+  process.exit(1);
+}
