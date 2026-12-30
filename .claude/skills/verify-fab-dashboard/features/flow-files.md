@@ -4,13 +4,13 @@ A designer takes a flow out as a JSON file, has an assistant edit it with the gu
 
 ## Sub-features
 
-- `file-download` is `파일로 받기` on `/chips/<id>`. It waits for the editor to save, asks `GET /api/beta/flows/file/<id>` for `{text, notices}` and saves the text. The file holds what the screen shows, so a figure in a hidden box is left out and nothing is said of it. A machine no spelling picks out is left out and named under the button. A typed name that a list also has is written `{"typed": "…"}`.
+- `file-download` is `파일로 받기` on `/chips/<id>`. It waits for the editor to save, asks `GET /api/beta/flows/file/<id>` for `{text, notices}` and saves the text. The file holds what the screen shows, so a figure in a hidden box is left out and nothing is said of it. A machine no spelling picks out is left out and named under the button. A typed name is always written `{"typed": "…"}`, so it stays one if a list gets the name later; a withdrawn material keeps its plain name and comes back typed, with a notice. A thickness the list fixes is written as the screen has it, whatever the row holds.
 - `file-guide` is `설명서 받기` and `예시 받기` in the dialog. The guide is Markdown made from the lists of that moment. The example names nothing on a list, taking a number where somebody has registered its name, so it always goes in.
 - `file-check` is `POST /api/beta/flows/file/check`, which writes nothing. It answers either every problem in the file, each with its place, its path and what was written, or a preview.
-- `file-problems` is the refused half. Two entries under one name list the spellings that mean one each. A box the page would not show is refused with the answer it waits for, a stage's as well as a step's. A layer named twice in a dose, the field block, and a number the site cannot keep as written are refused. `오류 복사` copies all of it for the assistant.
-- `file-preview` is the accepted half. Changes to what was written come first and are never cut short, and only the unlisted names stop at a limit, with a count of the rest. A step says which boxes its recipe filled. A dose without `layers` reads `전체 레이어`, and is pointed out when the step has another dose.
+- `file-problems` is the refused half. Two entries under one name list the spellings that mean one each. A box the page would not show is refused with the answer it waits for, a stage's as well as a step's. A layer named twice in a dose, the field block, and a number the site cannot keep as written are refused. A picked file that is not UTF-8 is refused in the browser, before the check. `오류 복사` copies all of it for the assistant.
+- `file-preview` is the accepted half. Changes to what was written come first and are never cut short, and only the unlisted names stop at a limit, with a count of the rest. A step says which boxes its recipe filled (`레시피에서 채운 칸`) and which the list fixes (`목록이 정한 값`), and a `null` in one of those is answered with the figure. A dose without `layers` reads `전체 레이어`, as does a photo step without `exposedLayers`, and is pointed out when the step has another dose.
 - `file-layout` offers the layouts as they were at the check. The layers a dose names and the chosen layout does not draw are listed above the steps, and the warning follows the choice. It stops nothing.
-- `file-create` is `create_chip_from_file` with `fingerprint`, the plan the preview showed. Another plan is a 409 `flow_file_changed` and makes nothing; the dialog asks again, says `검사한 뒤 목록이 바뀌어 내용이 달라졌습니다`, and keeps the name and the layout chosen in it. A command without a fingerprint is a 400.
+- `file-create` is `create_chip_from_file` with `fingerprint`, the plan and everything the preview showed of it, names in both languages with the rest. Anything else is a 409 `flow_file_changed` and makes nothing; the dialog asks again, says `검사한 뒤 목록이 바뀌어 내용이 달라졌습니다`, and keeps the name and the layout chosen in it. A command without a fingerprint is a 400.
 
 ## How to get to it (user POV)
 
@@ -28,7 +28,7 @@ node .claude/skills/verify-fab-dashboard/fixtures/flow-file-probe.mjs 400 <shots
 control-fab api POST /api/beta/flows/file/check '{"text":"{}"}'
 ```
 
-The scene signs in `admin_ff`, who also owns the flows, because the probe corrects a recipe between the check and the press. Each run adds five minutes to that recipe and makes two flows. It prints one `ok` or `FAIL` line per check and exits 1 on any failure.
+The scene signs in `admin_ff`, who also owns the flows, because the probe corrects a recipe between the check and the press. Each run adds five minutes to that recipe, renames the solution in it, and makes two flows. It prints one `ok` or `FAIL` line per check and exits 1 on any failure.
 
 ## Gotchas
 

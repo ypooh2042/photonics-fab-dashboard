@@ -1,4 +1,3 @@
-import { fixedThicknessForStep, CVD_THICKNESS_KEY } from "./catalog-details";
 import { listedIdOf, type Choice } from "./choice";
 import { defaultedParams, offersCatalog, offersParam, stageFieldsOf } from "./flow-fields";
 import { pickListsFor, type FlowFileLists } from "./flow-file-names";
@@ -41,8 +40,9 @@ function recipesNamed(stepType: StepType, materials: PickedStep["materials"]): r
  *
  * A prep step that names no substrate takes the flow's own, which is what adding
  * one in the editor does (`chipSubstrate`, flows.ts). Beyond that only a recipe
- * and a film of fixed thickness fill. The editor also fills a hard bake from the resist an etch
- * names, and does it as a box is drawn, so a step made here gets that one there.
+ * fills; what a list fixes is put in afterwards (flow-file-locks.ts). The editor
+ * also fills a hard bake from the resist an etch names, and does it as a box is
+ * drawn, so a step made here gets that one there.
  */
 export function filledStep(
   stepType: StepType,
@@ -55,7 +55,7 @@ export function filledStep(
       ? { ...written, materials: { ...written.materials, substrate } }
       : written;
   const picks = pickListsFor(lists, stepType);
-  const picked = recipesNamed(stepType, stated.materials).reduce<PickedStep>((held, [catalogKey, choice]) => {
+  return recipesNamed(stepType, stated.materials).reduce<PickedStep>((held, [catalogKey, choice]) => {
     const next = pickMaterial(stepType, held, catalogKey, choice, picks);
     return {
       params: { ...next.params, ...stated.params },
@@ -63,10 +63,6 @@ export function filledStep(
       equipmentId: stated.equipmentId ?? next.equipmentId,
     };
   }, stated);
-  const fixed = fixedThicknessForStep(stepType, lists.offered.film, listedIdOf(picked.materials.film));
-  return fixed === null || holdsValue(picked.params[CVD_THICKNESS_KEY])
-    ? picked
-    : { ...picked, params: { ...picked.params, [CVD_THICKNESS_KEY]: fixed } };
 }
 
 export function detailsOf(choice: unknown, catalog: CatalogKey, lists: FlowFileLists) {
@@ -112,6 +108,11 @@ function withDrawnStages(stepType: StepType, params: PickedStep["params"], lists
  * is written, and nothing is said about it: the coordinator decided this on
  * 2026-12-30, after a review asked for a notice. The other way round is refused
  * in flow-file-step.ts, since a file that writes such a box means it.
+ *
+ * WHAT IS SHOWN TURNS ON WHAT THE STEP NAMES AND NOT ON WHAT IS STILL OFFERED.
+ * `lists` has to hold every entry the step names, the withdrawn ones with the
+ * rest: a protectant the lab had withdrawn was a plain resist here, and the
+ * thickness its stage had put away came back out in the file.
  */
 export function settledStep(stepType: StepType, step: PickedStep, lists: FlowFileLists): PickedStep {
   const answered = defaultedParams(stepType, step.params);

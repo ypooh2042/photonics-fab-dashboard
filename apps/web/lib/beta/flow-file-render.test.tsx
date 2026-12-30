@@ -240,11 +240,17 @@ describe("파일로 만들기", () => {
       Object.defineProperty(input, "files", { configurable: true, value: [file] });
       await act(async () => input.dispatchEvent(new view.Event("change", { bubbles: true })));
     };
-    const text = vi.fn();
-    await pick({ size: 1_000_001, text });
-    expect(text).not.toHaveBeenCalled();
+    const read = vi.fn();
+    await pick({ size: 1_000_001, arrayBuffer: read });
+    expect(read).not.toHaveBeenCalled();
     expect(host.textContent).toContain("파일은 1\u00a0MB까지");
-    await pick({ size: 2, text: async () => "{}" });
+    // 세정 in CP949, which is how an older Korean editor saves it.
+    await pick(new Blob([new Uint8Array([0x22, 0xbc, 0xbc, 0xc1, 0xa4, 0x22])]));
+    expect(post).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("UTF-8로 저장해서");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    await pick(new Blob(["\uFEFF{}"]));
+    expect(post).toHaveBeenCalledWith("/api/beta/flows/file/check", { text: "{}" });
     expect(post).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("새 용액 90 °C");
   });

@@ -2344,7 +2344,7 @@ export function describeLines(
   params: Record<string, unknown>,
   t: (key: DictKey) => string,
   nameChoice: ChoiceNamer,
-  /** What a dose with no layers prints after it. Null prints the dose alone, which is the card's own reading; a reader who cannot see the card has to be told. */
+  /** What a dose with no layers prints after it, and a photo step that names none prints as its layers. Null prints neither, which is the card's own reading; a reader who cannot see the card has to be told. */
   everyLayer: string | null = null,
 ): readonly string[] {
   const lines: string[] = [];
@@ -2949,6 +2949,10 @@ function written(
   const parts: Written[] = [];
   for (const field of fieldsOf(stepType)) {
     const value = params[field.key];
+    if (field.kind === "exposureLayers" && everyLayer !== null && (!Array.isArray(value) || value.length === 0)) {
+      parts.push({ label: field.label, value: everyLayer, named: false });
+      continue;
+    }
     if (value === undefined || value === null) continue;
     if (field.kind === "exposureGroups") {
       if (!Array.isArray(value) || value.length === 0) continue;

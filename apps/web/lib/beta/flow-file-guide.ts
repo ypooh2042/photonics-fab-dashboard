@@ -127,6 +127,7 @@ function ruleSection(lang: Lang): readonly string[] {
       t("betaFlowFileGuideRuleDose"),
       say("betaFlowFileGuideRuleLayer", lang, { block: layerKey(requirementSet("kanc_ebeam_v1").fieldBlocks) }),
       t("betaFlowFileGuideRuleSlot"),
+      t("betaFlowFileGuideRuleEncoding"),
       say("betaFlowFileGuideRuleSize", lang, { max: withUnit(String(MAX_FLOW_FILE_BYTES / 1_000_000), "MB") }),
       t("betaFlowFileGuideRuleCommission"),
     ]),

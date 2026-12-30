@@ -71,15 +71,17 @@ export interface FlowFilePlan {
   readonly blocks: readonly PlannedBlock[];
 }
 
+export interface ReadFlowFile {
+  readonly ok: true;
+  readonly plan: FlowFilePlan;
+  /** What goes in otherwise than it was written first and whole, then the names no list has. */
+  readonly notices: readonly Remark[];
+  /** How many more of those names there are than `notices` holds. */
+  readonly more: number;
+}
+
 export type FlowFileCheck =
-  | {
-      readonly ok: true;
-      readonly plan: FlowFilePlan;
-      /** What goes in otherwise than it was written first and whole, then the names no list has. */
-      readonly notices: readonly Remark[];
-      /** How many more of those names there are than `notices` holds. */
-      readonly more: number;
-    }
+  | ReadFlowFile
   | {
       readonly ok: false;
       readonly problems: readonly Remark[];

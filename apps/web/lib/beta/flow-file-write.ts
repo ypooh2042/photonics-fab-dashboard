@@ -6,6 +6,7 @@ import { withUnit } from "./fact-run";
 import { blocksOf } from "./flow-blocks";
 import { TYPED_KEY, nth, remarks, under, type Place, type Remarks } from "./flow-file-decode";
 import { filledStep, settledStep } from "./flow-file-fill";
+import { fileLocks } from "./flow-file-locks";
 import {
   COMMISSION_STEP,
   FLOW_FILE_FORMAT,
@@ -19,6 +20,7 @@ import { entriesNamed, machineName, machineShown, machinesFor, writtenName, type
 import { flowFileBytes, say, type Remark } from "./flow-file-says";
 import type { PickedStep } from "./material-pick";
 import { holdsValue } from "./recipe-ownership";
+import { forcedParams } from "./step-locks";
 import {
   STEP_REGISTRY,
   catalogLabelFor,
@@ -44,10 +46,11 @@ import {
  * from the rest. Put back in, that name is on no list and goes in as typed.
  *
  * A NAME IS WRITTEN ONLY WHERE READING IT BACK FINDS THE SAME THING. A typed name
- * the list has too is written `{"typed": "…"}`, which says so. A machine or a
- * recipe that no spelling singles out is left out, and the download says that:
- * the reader would have to refuse the name, or the flow would come back with
- * another machine.
+ * is always written `{"typed": "…"}`, whether or not a list has it today: as
+ * plain text it became the list's entry, with the entry's thickness, on the day
+ * somebody registered the name. A machine or a recipe that no spelling singles
+ * out is left out, and the download says that: the reader would have to refuse
+ * the name, or the flow would come back with another machine.
  */
 export interface WrittenStep extends PickedStep {
   readonly stepType: StepType;
@@ -69,6 +72,9 @@ interface Writer {
   readonly lists: FlowFileLists;
   /** Every catalog row the flow names, the withdrawn ones with the rest. */
   readonly named: ReadonlyMap<CatalogOptionId, CatalogOption>;
+  /** `lists` with those in it as well, for what a step shows by what it names (settledStep). */
+  readonly known: FlowFileLists;
+  readonly mode: EbeamMode;
   readonly lang: Lang;
   /** What could not be written as it is, for the download to say. */
   readonly notices: Remarks;
@@ -84,8 +90,7 @@ function rowOf(id: number, catalog: CatalogKey, writer: Writer): CatalogOption |
 function nameOf(choice: Choice, catalog: CatalogKey, place: Place, writer: Writer): WrittenName | null {
   const { lists, lang, notices } = writer;
   const all = lists.offered[catalog];
-  const asWords = (words: string): WrittenName => (entriesNamed(all, words).length === 0 ? words : { [TYPED_KEY]: words });
-  if (choice.kind === "typed") return asWords(choice.text);
+  if (choice.kind === "typed") return { [TYPED_KEY]: choice.text };
   const row = rowOf(choice.optionId, catalog, writer);
   if (row === undefined) return null;
   const live = all.some((option) => option.id === row.id);
@@ -98,10 +103,10 @@ function nameOf(choice: Choice, catalog: CatalogKey, place: Place, writer: Write
     return null;
   }
   notices.add(place, translate("betaFlowFileWrittenTyped", lang), called);
-  return asWords(called);
+  return { [TYPED_KEY]: called };
 }
 
-/** The words of 식각 대상 막, which are kept as they are on both sides. */
+/** The words of 식각 대상 막. Plain, because the reader keeps them as words whatever a list has, now or later. */
 function wordsOf(choice: Choice, catalog: CatalogKey, writer: Writer): string | null {
   if (choice.kind === "typed") return choice.text;
   const row = rowOf(choice.optionId, catalog, writer);
@@ -201,7 +206,12 @@ function stepOf(
   const { stepType } = step;
   const { lists, lang, notices } = writer;
   // What the editor would save and the screen shows (settledStep), which the PDF is held to as well.
-  const kept = settledStep(stepType, step, lists);
+  const shown = settledStep(stepType, step, writer.known);
+  const locks = fileLocks(stepType, shown.materials, writer.mode, {
+    films: lists.offered.film,
+    substrates: writer.known.offered.substrate,
+  });
+  const kept = { ...shown, params: { ...shown.params, ...forcedParams(locks) } };
   const filled = filledStep(stepType, asRead(kept, writer), lists, substrate);
   const machines = machinesFor(lists, stepType) ?? [];
   const machine = machines.find((one) => one.id === kept.equipmentId);
@@ -257,6 +267,15 @@ function substrateOf(flow: WrittenFlow): Choice | null {
   );
 }
 
+/** The lists with these entries on them too, each once. */
+function withEntries(lists: FlowFileLists, entries: readonly CatalogOption[]): FlowFileLists {
+  const gone = entries.filter((one) => !lists.offered[one.catalogKey].some((option) => option.id === one.id));
+  const offered = Object.fromEntries(
+    Object.entries(lists.offered).map(([key, options]) => [key, [...options, ...gone.filter((one) => one.catalogKey === key)]]),
+  ) as unknown as FlowFileLists["offered"];
+  return { ...lists, offered };
+}
+
 /** JSON.stringify drops a key holding undefined, which is how everything empty stays out of the file. */
 export function writeFlowFile(
   flow: WrittenFlow,
@@ -264,7 +283,8 @@ export function writeFlowFile(
   named: ReadonlyMap<CatalogOptionId, CatalogOption>,
   lang: Lang,
 ): FlowFileText {
-  const writer: Writer = { lists, named, lang, notices: remarks(lang, Infinity) };
+  const known = withEntries(lists, [...named.values()]);
+  const writer: Writer = { lists, named, known, mode: flow.ebeamMode, lang, notices: remarks(lang, Infinity) };
   const t = (key: DictKey) => translate(key, lang);
   const top: Place = { labels: [], path: "" };
   const substrate = substrateOf(flow);

@@ -5132,6 +5132,7 @@ export const dictionary = {
     en: "This dose names no layers, so it is written on every pattern layer, including those the other doses name",
   },
   betaFlowFileRecipeDropped: { ko: "레시피와 값이 다른 칸이 있어 레시피 이름 없이 값만 들어갑니다: {slots}", en: "Some values differ from the recipe, so only the values go in and not the recipe name: {slots}" },
+  betaFlowFileLockedEmpty: { ko: "비울 수 없는 칸이라 목록에 정해진 값({value})이 들어갑니다", en: "This box cannot be empty: the list fixes it at {value}, so that goes in" },
   betaFlowFileLocked: { ko: "목록에 정해진 값({value})이 들어갑니다", en: "The list fixes this at {value}, so that goes in" },
   betaFlowFileSlotDecides: { ko: "전자빔을 의뢰한 플로우라 슬롯을 예약하면 그 슬롯의 값으로 바뀝니다", en: "The e-beam is commissioned, so booking a slot replaces this with the slot's value" },
   betaFlowFileUnpaired: { ko: "이 스텝의 레지스트와 짝이 아닌 현상액입니다", en: "This developer is not paired with the resist of this step" },
@@ -5202,8 +5203,8 @@ export const dictionary = {
     en: "Write materials, recipes and equipment by name, never by number. The Korean and the English name both work. A name that means two things is refused, so the names as section 4 spells them are the safe ones. Do not make a name up where it says “listed names only”.",
   },
   betaFlowFileGuideRuleTyped: {
-    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 목록에 없는 이름을 적으면 직접 입력으로 들어갑니다. 목록에 있는 이름을 목록의 것이 아니라 직접 입력으로 넣을 때는 {\"typed\": \"이름\"}으로 적습니다.",
-    en: "Where it says “other names are fine”, a name that is not listed goes in as typed. To put in a listed name as typed and not as the list's own entry, write {\"typed\": \"the name\"}.",
+    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 적는 목록에 없는 이름은 {\"typed\": \"이름\"}으로 적습니다. 이렇게 적은 이름은 직접 입력으로 들어가고, 나중에 같은 이름이 목록에 생겨도 바뀌지 않습니다. 목록에 있는 이름은 \"이름\"처럼 글로만 적습니다. {\"typed\": \"이름\"}으로 적으면 목록의 것이 아니라 직접 입력이 됩니다.",
+    en: "Where it says “other names are fine”, write a name that is not listed as {\"typed\": \"the name\"}. It goes in as typed and stays that way even if the list gets the same name later. Write a listed name as plain text, \"the name\". Inside {\"typed\": …} it would go in as typed and not as the list's own entry.",
   },
   betaFlowFileGuideRuleUnits: {
     ko: "단위는 열쇠 이름 끝에 있습니다. 값에는 단위 없이 숫자만 적습니다. 예: \"temperatureC\": 90",
@@ -5214,8 +5215,8 @@ export const dictionary = {
     en: "Leave out the key of anything not decided yet. A step with only a \"type\" is fine. The layers to expose are the one exception: leaving out \"layers\" (\"exposedLayers\" for photo) does not mean undecided, it means every pattern layer is exposed.",
   },
   betaFlowFileGuideRuleNull: {
-    ko: "null은 비워 두고 레시피에서도 채우지 않는다는 뜻입니다. 칸 하나에도, \"params\", \"materials\", \"stages\" 전체에도 적을 수 있고, 전체에 적으면 그 안의 칸을 모두 비웁니다. 예/아니오나 방식을 묻는 칸을 비우면 화면의 기본 답이 됩니다. \"layers\"에 적은 null은 뺀 것과 같습니다.",
-    en: "Write null to keep a box empty and stop a recipe filling it. It works on one box and on the whole of \"params\", \"materials\" or \"stages\", where it empties every box inside. A yes-or-no or a which-way question left empty takes the page's default answer. On \"layers\", null is the same as leaving it out.",
+    ko: "null은 비워 두고 레시피에서도 채우지 않는다는 뜻입니다. 칸 하나에도, \"params\", \"materials\", \"stages\" 전체에도 적을 수 있고, 전체에 적으면 그 안의 칸을 모두 비웁니다. 예/아니오나 방식을 묻는 칸을 비우면 화면의 기본 답이 됩니다. \"layers\"에 적은 null은 뺀 것과 같습니다. 목록이 두께를 정해 둔 박막과 기판의 두께 칸은 비울 수 없어서 null을 적어도 정해진 값이 들어갑니다.",
+    en: "Write null to keep a box empty and stop a recipe filling it. It works on one box and on the whole of \"params\", \"materials\" or \"stages\", where it empties every box inside. A yes-or-no or a which-way question left empty takes the page's default answer. On \"layers\", null is the same as leaving it out. The thickness of a film or a substrate whose list entry fixes it cannot be empty, so null there still gets the fixed value.",
   },
   betaFlowFileGuideRuleRecipe: {
     ko: "레시피 이름을 적고 값을 빼면 그 레시피의 값이 채워집니다. 값을 함께 적으면 적은 값이 들어가고, 그 값이 레시피와 다르면 레시피 이름은 빠집니다. \"stages\"를 적으면 레시피의 단계 전부가 적은 단계로 바뀌고, 적지 않은 단계나 단계 안의 값은 채워지지 않습니다.",
@@ -5237,6 +5238,7 @@ export const dictionary = {
     ko: "의뢰하는 플로우의 칩 크기와 빔 전류는 예약한 슬롯이 정합니다. 적지 않아도 됩니다.",
     en: "In a commissioned flow the booked slot decides the chip size and the beam current, so you can leave them out.",
   },
+  betaFlowFileGuideRuleEncoding: { ko: "파일은 UTF-8로 저장합니다.", en: "Save the file as UTF-8." },
   betaFlowFileGuideRuleSize: { ko: "파일은 {max}까지입니다.", en: "A file is at most {max}." },
   betaFlowFileGuideWrong: { ko: "3. 자주 틀리는 것", en: "3. Common mistakes" },
   betaFlowFileGuideWrongUnit: { ko: "\"90 °C\"처럼 단위를 붙인 글 → 숫자 90", en: "a text with a unit such as \"90 °C\" → the number 90" },
@@ -5307,6 +5309,10 @@ export const dictionary = {
     ko: "설명서와 플로우 파일을 AI에 함께 올려 고친 뒤, 받은 파일을 여기에 넣으세요. 새 플로우가 만들어지고 지금 있는 플로우는 바뀌지 않습니다.",
     en: "Give your AI assistant the guide and a flow file to edit, then put the file it returns here. It becomes a new flow, and your other flows stay as they are.",
   },
+  betaFlowFileNotUtf8: {
+    ko: "UTF-8로 저장한 파일이 아니라 글자를 읽을 수 없습니다. UTF-8로 저장해서 다시 넣어 주세요",
+    en: "The file is not saved as UTF-8, so its letters cannot be read. Save it as UTF-8 and put it in again",
+  },
   betaFlowFileGetGuide: { ko: "설명서 받기", en: "Get the guide" },
   betaFlowFileGetExample: { ko: "예시 받기", en: "Get the example" },
   betaFlowFilePick: { ko: "파일 고르기", en: "Choose a file" },
@@ -5347,7 +5353,7 @@ export const dictionary = {
     en: "The file is over {max}, so it cannot be put back in",
   },
   betaFlowFileFilledRecipe: { ko: "레시피에서 채운 칸: {boxes}", en: "Filled in from the recipe: {boxes}" },
-  betaFlowFileFilledList: { ko: "박막 목록에서 채운 칸: {boxes}", en: "Filled in from the film list: {boxes}" },
+  betaFlowFileFilledList: { ko: "목록이 정한 값: {boxes}", en: "Fixed by the list: {boxes}" },
   betaFlowFileChanged: {
     ko: "검사한 뒤 목록이 바뀌어 내용이 달라졌습니다. 아직 만들지 않았으니 다시 확인해 주세요.",
     en: "The lists changed after the check, and this is what the file makes now. Nothing has been added yet, so look it over again.",

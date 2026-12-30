@@ -70,7 +70,9 @@ describe("the guide", () => {
     expect(row("materials.developer")).toContain("64자까지");
     expect(row("materials.photo_recipe")).not.toContain("64자");
     expect(guide).toContain('"100/0"은 적지 않습니다');
-    expect(guide).toContain('{"typed": "이름"}');
+    expect(guide).toContain('목록에 없는 이름은 {"typed": "이름"}으로 적습니다');
+    expect(guide).toMatch(/비울 수 없/);
+    expect(guide).toContain("UTF-8");
   });
 
   it("holds the example whole, which reads as it stands in the document", () => {
@@ -111,5 +113,7 @@ describe("the example", () => {
     const read = checkFlowFile(exampleFlowFile(lang, lists), lists, lang);
     expect(read).toMatchObject({ ok: true });
     expect(read.ok && read.plan.blocks.some((block) => block.commission)).toBe(true);
+    // Its made-up names say that they are, so none is a surprise to whoever puts it in.
+    expect(read.ok && read.notices.map((notice) => notice.path)).toEqual(["steps[2].steps[2].params.targetFilm"]);
   });
 });

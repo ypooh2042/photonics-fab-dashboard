@@ -78,7 +78,7 @@ export interface Reader {
   readonly problems: Remarks;
   /** What goes in as something other than the file wrote, or that the flow cannot be booked with. All of them are said. */
   readonly notices: Remarks;
-  /** A name no list has, which goes in as it is written. Said up to a number, and past it how many more. */
+  /** A name that goes in as the designer's own words and may not have been meant so. Said up to a number, and past it how many more. */
   readonly asides: Remarks;
 }
 
@@ -154,7 +154,7 @@ export function namesSaid(options: readonly CatalogOption[], catalog: CatalogKey
   return quoted(options.flatMap((option) => writtenName(option, reader.lists.offered[catalog], reader.lang) ?? []));
 }
 
-/** The key that says a name is the designer's own words: `{"typed": "…"}`. Plain, a name on the list is the list's entry. */
+/** The key that says a name is the designer's own words, on a list or not: `{"typed": "…"}`. Plain, a name on the list is the list's entry. */
 export const TYPED_KEY = "typed";
 
 /** The words of a `{"typed": …}`, null for one that is wrong, or undefined for a value that is not one. */
@@ -192,11 +192,8 @@ export function choiceNamed(
       problems.add(place, say("betaFlowFileTypedNotHere", lang, { names: namesSaid(offered, catalog, reader) }), typed);
       return undefined;
     }
-    asides.add(
-      place,
-      translate(entriesNamed(all, typed).length > 0 ? "betaFlowFileTypedListed" : "betaFlowFileTypedIn", lang),
-      typed,
-    );
+    // On no list it is what the file says it is. Only a name a list has too may have been meant as that one.
+    if (entriesNamed(all, typed).length > 0) asides.add(place, translate("betaFlowFileTypedListed", lang), typed);
     return typedChoice(typed);
   }
   if (typeof name !== "string") {
