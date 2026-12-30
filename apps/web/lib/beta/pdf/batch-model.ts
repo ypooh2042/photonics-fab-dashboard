@@ -12,7 +12,7 @@ import type { RequirementSetName } from "../slot-requirements";
 import { mixedWindows } from "../substrate-thickness";
 import { factsBlock, tableBlock, type DocBlock, type Fact } from "./doc-model";
 import { filled, point, type Voice } from "./voice";
-import { offTargetOf, offTargetsIn, type OffTarget } from "./off-target";
+import { missesOf, missingLayers, offTargetsIn, type OffTarget } from "./off-target";
 import { placementsOffTheFigure, windowFigure } from "./window-figure";
 import { layersText, readLayers, RULES_WITHOUT_A_SLOT } from "./written-layers";
 
@@ -109,10 +109,10 @@ const OFF_TARGETS = Object.keys(OFF_TARGET_KEYS) as readonly OffTarget[];
 function placementChecks(placement: Placement, job: Job, { loading, slot }: BatchSheet, { t }: Voice): string {
   const key = placement.pattern === null ? null : patternKey(placement.pattern);
   const pattern = loading.patterns.find((one) => patternKey(one) === key);
-  const off = pattern === undefined ? null : offTargetOf(loading, job, placement, pattern);
+  const misses = pattern === undefined ? [] : missesOf({ loading, job, placement, pattern }, rulesOf(slot));
   return factRun([
     ...(isNotRequested(placement, slot) ? [t("betaPdfNotRequestedPlacing")] : []),
-    ...(off === null ? [] : [t(OFF_TARGET_KEYS[off].row)]),
+    ...misses.map((miss) => `${t(OFF_TARGET_KEYS[miss.off].row)}${missingLayers(miss)}`),
   ]);
 }
 
@@ -123,7 +123,7 @@ function batchWarnings({ loading, slot }: BatchSheet, { t, lang }: Voice): reado
   const letters = [
     ...new Set(placements.flatMap((one) => (one.letter !== null && isNotRequested(one, slot) ? [one.letter] : []))),
   ];
-  const off = offTargetsIn(loading);
+  const off = offTargetsIn(loading, rulesOf(slot));
   const placed = new Set(placements.map((one) => one.letter));
   const gone = loading.patterns.flatMap((pattern) => {
     if (!placed.has(pattern.letter)) return [];

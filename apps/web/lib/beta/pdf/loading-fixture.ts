@@ -20,6 +20,20 @@ export function layer(number: number, half: number) {
   } as unknown as PatternSlot["layoutLayers"][number];
 }
 
+/** A layer that is not centred on the layout's own origin. */
+export function layerAcross(number: number, x: readonly [number, number], y: readonly [number, number]) {
+  return { ...layer(number, 0), bbox: { xmin: x[0], ymin: y[0], xmax: x[1], ymax: y[1] } };
+}
+
+/**
+ * A 14.8 mm square of waveguides, and the region somebody widened round it to
+ * 20 mm by 18 mm. Seventeen up from window B's middle, or twenty beside that of a
+ * 22 mm chip, the empty margin still touches and the waveguides are 0.6 mm or
+ * 1.6 mm clear.
+ */
+export const SQUARE = layerAcross(1, [-7_400, 7_400], [-7_400, 7_400]);
+export const WIDENED = { xminUm: -10_000, yminUm: -9_000, xmaxUm: 10_000, ymaxUm: 9_000 };
+
 export function stepPattern(letter: string, stepId: number, over: Partial<PatternSlot> = {}): PatternSlot {
   return {
     kind: "step",

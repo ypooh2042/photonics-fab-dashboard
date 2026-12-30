@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flatBlocks, type PdfDocument } from "./doc-model";
 import { BODY_HEIGHT, pagesOf, PAGE } from "./layout";
-import { job, layer, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
+import { job, layer, layerAcross, loadingOf, placed, seatedChip, SQUARE, stepPattern, WIDENED } from "./loading-fixture";
 import type { PageOp } from "./page-ops";
 import { openDocument } from "./pdf-fonts";
 import { batchDocument, slotDocument, type SlotRequest, type SlotSheet } from "./slot-model";
@@ -92,6 +92,46 @@ describe("a placing off the window or off every chip", () => {
     expect(tablesOf(document).filter((table) => table[0].includes("상태") && table[0].includes("의뢰자"))).toEqual([]);
     expect(textsOf(document)).toContain(ALL_PLACED);
     expect(textsOf(document)).toContain("window 밖에 놓인 패턴이 있습니다: Job1 a. 노광하기 전에 확인해 주세요.");
+  });
+});
+
+describe("the first page and the Batch under it, of one placing", () => {
+  const chip = seatedChip("시험칩", "B", { widthUm: 22_000 });
+  const apart = [layerAcross(1, [-9_000, -7_000], [-500, 500]), layerAcross(2, [7_000, 9_000], [-500, 500])];
+  const wide = { layoutLayers: [SQUARE], region: WIDENED };
+  const REASONS = [
+    ["패턴이 window 밖에 놓임", "window 밖에 놓인 패턴이 있습니다", "window 밖"],
+    ["패턴이 칩 밖에 놓임", "칩 밖에 놓인 패턴이 있습니다", "칩 밖"],
+  ] as const;
+
+  it("say the same of it, whatever it loads and wherever it is", () => {
+    const placings: readonly (readonly [Parameters<typeof stepPattern>[2], number, number, readonly string[]])[] = [
+      [wide, 0, 0, []],
+      [wide, 0, 17_000, ["window 밖"]],
+      [wide, 20_000, 0, ["칩 밖"]],
+      [wide, 18_000, 0, []],
+      [{ layoutLayers: [SQUARE] }, 0, 17_000, ["window 밖"]],
+      [{ layoutLayers: [], region: WIDENED }, 0, 18_000, ["window 밖"]],
+      [{ layoutLayers: apart }, 0, 0, []],
+      [{ layoutLayers: apart }, 10_000, 0, ["칩 밖"]],
+      [{ layoutLayers: apart }, 20_100, 0, ["window 밖", "칩 밖"]],
+    ];
+    for (const [over, x, y, expected] of placings) {
+      const pattern = stepPattern("a", 11, over);
+      const document = said({
+        requests: [request({ layoutLayers: pattern.layoutLayers })],
+        loadings: [loadingOf({ patterns: [pattern], chips: [chip], jobs: [job("Job1", "B", [placed(pattern, x, y)])] })],
+      });
+      const first = checksOf(document).map((row) => row.at(-1) ?? "").join("\n");
+      const row = tablesOf(document).at(-1)?.at(-1)?.at(-1) ?? "";
+      for (const [asked, warned, marked] of REASONS) {
+        const at = `${pattern.layoutLayers.length} ${x}, ${y} ${marked}`;
+        const is = expected.includes(marked);
+        expect(first.includes(asked), at).toBe(is);
+        expect(textsOf(document).some((text) => text.startsWith(warned)), at).toBe(is);
+        expect(row.includes(marked), at).toBe(is);
+      }
+    }
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TWO_MARKERS } from "../testing/marker-fixtures";
 import { batchBlocks, type BatchSheet } from "./batch-model";
 import { flatBlocks, type DocBlock, type Fact } from "./doc-model";
-import { job, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
+import { job, layerAcross, loadingOf, placed, seatedChip, SQUARE, stepPattern, WIDENED } from "./loading-fixture";
 import { voiceIn } from "./voice";
 
 /** What the page a Batch is typed in from says, in the order it is typed. Every name and figure is made up. */
@@ -39,7 +39,7 @@ describe("the pages of one Batch", () => {
   const loading = loadingOf({
     patterns: [a],
     chips: [seatedChip("시험칩", "B", { widthUm: 20_500, centerXUm: -11_250 })],
-    jobs: [job("Job1", "B", [placed(a, -11_250.5, 3_000, chipMarks), placed(a, 0, 0)], { scanStep: 12 })],
+    jobs: [job("Job1", "B", [placed(a, -11_250.5, 3_000, chipMarks), placed(a, -500, 0)], { scanStep: 12 })],
   });
   const blocks = blocksOf(
     sheet(loading, { slot: { process: "e-beam 노광", onDate: "2026-01-05", currentNa: 5, requirementSet: null, requestedSteps: new Set([11]) } }),
@@ -100,7 +100,7 @@ describe("the pages of one Batch", () => {
     expect(tableUnder(blocks, "패턴 배치")).toEqual([
       ["글자", "중심 X (µm)", "중심 Y (µm)", "칩 마크 (배치 중심 기준, µm)"],
       ["a", "-11250.5", "3000", "P (-700, 0) · Q (700, 12.5) · 길이 60 · 폭 5"],
-      ["a", "0", "0", ""],
+      ["a", "-500", "0", ""],
     ]);
   });
 
@@ -152,6 +152,46 @@ describe("a placing off the window or off every chip", () => {
     );
     const rows = tableUnder(blocks, "패턴 배치");
     expect(rows.slice(1).map((row) => row.at(-1))).toEqual(["window 밖", "칩 밖", ""]);
+  });
+});
+
+describe("a placing whose layers miss and whose region does not", () => {
+  const chip = seatedChip("시험칩", "B", { widthUm: 22_000 });
+  const offOf = (over: Parameters<typeof stepPattern>[2], ...at: readonly (readonly [number, number])[]) => {
+    const pattern = stepPattern("a", 11, over);
+    const jobs = [job("Job1", "B", at.map(([x, y]) => placed(pattern, x, y)))];
+    const blocks = blocksOf(sheet(loadingOf({ patterns: [pattern], chips: [chip], jobs })));
+    const [header, ...rows] = tableUnder(blocks, "패턴 배치");
+    // A column with nothing in it is not printed.
+    const state = header.indexOf("상태");
+    return {
+      warned: warnings(blocks).filter((text) => text.includes("밖에 놓인")),
+      rows: rows.map((row) => (state === -1 ? "" : row[state])),
+    };
+  };
+  const warning = (where: string, placings: string) => `${where} 밖에 놓인 패턴이 있습니다: ${placings}. 노광하기 전에 확인해 주세요.`;
+  const apart = [layerAcross(1, [-9_000, -7_000], [-500, 500]), layerAcross(2, [7_000, 9_000], [-500, 500])];
+
+  it("is warned of where only the empty margin touches, off the window or off the chip", () => {
+    expect(offOf({ layoutLayers: [SQUARE], region: WIDENED }, [0, 17_000], [20_000, 0], [0, 0])).toEqual({
+      warned: [warning("window", "Job1 a"), warning("칩", "Job1 a")],
+      rows: ["window 밖", "칩 밖", ""],
+    });
+  });
+
+  it("names the layer where the others the Job writes land, and says nothing of one it does not write", () => {
+    expect(offOf({ layoutLayers: apart }, [10_000, 0])).toEqual({
+      warned: [warning("칩", "Job1 a (2/0)")],
+      rows: ["칩 밖 (2/0)"],
+    });
+    const onlyFirst = { layoutLayers: apart, exposedLayers: [{ layer: 1, datatype: 0 }], region: WIDENED };
+    expect(offOf(onlyFirst, [10_000, 0])).toEqual({ warned: [], rows: [""] });
+  });
+
+  it("goes by every layer of the file where none it names is there, and only where they all miss", () => {
+    const gone = { layoutLayers: apart, exposedLayers: [{ layer: 7, datatype: 0 }], region: WIDENED };
+    expect(offOf(gone, [10_000, 0]).warned).toEqual([]);
+    expect(offOf(gone, [36_000, 0]).warned).toEqual([warning("window", "Job1 a")]);
   });
 });
 

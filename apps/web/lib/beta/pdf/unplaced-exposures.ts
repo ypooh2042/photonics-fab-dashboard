@@ -5,7 +5,7 @@ import { patternKey } from "../loading-pattern-list";
 import { patternFrame, regionShortfalls } from "../pattern-frame";
 import type { ExposureGroupChoice } from "../slot-fit";
 import type { RequirementSetName } from "../slot-requirements";
-import { offTargetOf, type OffTarget } from "./off-target";
+import { offTargetOf, type OffTarget, type PlacedPattern } from "./off-target";
 import { readLayers } from "./written-layers";
 
 /**
@@ -29,7 +29,8 @@ import { readLayers } from "./written-layers";
  * is the same dose asked for twice and placed twice in one Job, which may be
  * both of them or an array of one.
  *
- * A PLACING THAT LANDS ON NOTHING ANSWERS NO REQUEST (off-target.ts). The ones
+ * A PLACING THAT LANDS ON NOTHING ANSWERS NO REQUEST (off-target.ts), and each
+ * layer is asked about by itself: one can miss beside another that lands. The ones
  * that land are counted first and by themselves, and a request they leave
  * missing is then looked for among the rest, which says where its Job went
  * rather than that there is none.
@@ -78,11 +79,6 @@ interface Stray extends Writing {
 interface Asked {
   readonly group: number;
   readonly doseUcCm2: number;
-}
-
-interface Placing {
-  readonly pattern: PatternSlot;
-  readonly off: OffTarget | null;
 }
 
 /** Stands for every layer of a file nobody has measured. */
@@ -144,15 +140,15 @@ function verdictsFor(
   ]);
 }
 
-/** The step's patterns each Job places, one entry a placing, with where it misses if it does. */
+/** The step's patterns each Job places, one entry a placing. */
 function placingsOf(stepId: number, loadings: readonly Loading[]) {
   return loadings.flatMap((loading) => {
     const listed = new Map(loading.patterns.map((pattern) => [patternKey(pattern), pattern]));
     return loading.jobs.flatMap((job) => {
-      const patterns = job.placements.flatMap((placement): readonly Placing[] => {
+      const patterns = job.placements.flatMap((placement): readonly PlacedPattern[] => {
         const pattern = placement.pattern === null ? undefined : listed.get(patternKey(placement.pattern));
         return pattern?.kind === "step" && pattern.stepId === stepId
-          ? [{ pattern, off: offTargetOf(loading, job, placement, pattern) }]
+          ? [{ loading, job, placement, pattern }]
           : [];
       });
       return patterns.length === 0 ? [] : [{ doseUcCm2: job.doseUcCm2, patterns }];
@@ -208,7 +204,9 @@ export function findingsOf(
   const verdicts = new Map(
     [...new Set(groups.flatMap((group) => group.keys))].map((key) => {
       const writings = jobs.map(({ doseUcCm2, patterns }) => {
-        const writing = patterns.filter(({ pattern }) => writes(pattern, key));
+        const writing = patterns
+          .filter(({ pattern }) => writes(pattern, key))
+          .map((one) => ({ pattern: one.pattern, off: offTargetOf(one, layerOf.get(key) ?? null) }));
         const landed = writing.filter((one) => one.off === null);
         const strays = writing.flatMap((one) => one.off ?? []);
         const whole = !measured || landed.some((one) => holds(one.pattern, layerOf.get(key)));
