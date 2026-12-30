@@ -1,10 +1,10 @@
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listedChoice, typedChoice, type Choice } from "./choice";
-import { offersParam, offersCatalog, stageFieldsOf } from "./flow-fields";
-import { MAX_FLOW_NAME, MAX_STEP_NOTE, paramEntriesOf, type FlowFileShape } from "./flow-file-format";
+import { MAX_FLOW_NAME, MAX_STEP_NOTE, paramEntriesOf } from "./flow-file-format";
+import { fullSteps } from "./flow-file-testing";
 import type { ActiveCaller, AdminCaller } from "./session";
-import { STEP_TYPES, catalogsOf, stageMaterialsOf, stageVariantOf, type CatalogKey, type StepType } from "./step-registry";
+import { STEP_TYPES, type CatalogKey } from "./step-registry";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -85,8 +85,9 @@ function textOf(file: unknown): string {
 
 /** What the check answers for a file now, or a word that is no plan's for one it refuses. */
 function fingerprintOf(caller: ActiveCaller, file: unknown): string {
-  const read = mod.checkFlowFile(textOf(file), mod.flowFileListsFor(caller, mod.listChipTags(caller)), "en");
-  return read.ok ? mod.planFingerprint(read.plan) : "none";
+  const lists = mod.flowFileListsFor(caller, mod.listChipTags(caller));
+  const read = mod.checkFlowFile(textOf(file), lists, "en");
+  return read.ok ? mod.planFingerprint(read, lists) : "none";
 }
 
 function fromFile(
@@ -148,72 +149,6 @@ function publishEverything(): Readonly<Record<CatalogKey, number>> {
     polish_recipe: 0,
   };
   return ids;
-}
-
-/** A value for each shape, built from the shape, so a parameter added to the registry is in the round trip that day. */
-function sampleOf(shape: FlowFileShape, ids: Readonly<Record<CatalogKey, number>>, nth = 0): unknown {
-  switch (shape.kind) {
-    case "figure": {
-      const low = shape.low?.at ?? 0;
-      const value = Math.min(Math.max(low, 0) + (shape.whole ? 3 : 2.5), shape.high ?? Infinity);
-      expect(shape.schema.safeParse(value).success).toBe(true);
-      return value + nth;
-    }
-    case "text":
-      return `글 ${nth + 1}`;
-    case "pick":
-      return shape.values[0];
-    case "flag":
-      return true;
-    case "name":
-      return shape.onList ? listedChoice(ids[shape.catalog]) : typedChoice("Si3N4");
-    case "layer":
-      return { layer: 3 + nth, datatype: 0 };
-    case "list":
-      return [0, 1].map((index) => sampleOf(shape.item, ids, index));
-    case "group":
-      return Object.fromEntries(shape.entries.map((entry) => [entry.key, sampleOf(entry.shape, ids, nth)]));
-  }
-}
-
-interface FullStep {
-  readonly stepType: StepType;
-  readonly params: Readonly<Record<string, unknown>>;
-  readonly materials: Readonly<Record<string, Choice>>;
-}
-
-/** The stages with the figures the answers beside them draw a box for, which is what a flow file holds. */
-function drawnStages(stepType: StepType, all: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
-  if (!Array.isArray(all.stages)) return all;
-  const drawn: readonly string[] = [
-    ...stageMaterialsOf(stepType),
-    ...stageFieldsOf(stepType, stageVariantOf(stepType, all)).map((field) => field.key),
-  ];
-  return {
-    ...all,
-    stages: all.stages.map((stage: object) => Object.fromEntries(Object.entries(stage).filter(([key]) => drawn.includes(key)))),
-  };
-}
-
-/** Every step type with every box filled, twice over where an answer swaps some boxes for others. */
-function fullSteps(ids: Readonly<Record<CatalogKey, number>>): readonly FullStep[] {
-  return STEP_TYPES.flatMap((stepType) => {
-    const entries = paramEntriesOf(stepType);
-    const first = Object.fromEntries(entries.map((entry) => [entry.key, sampleOf(entry.shape, ids)]));
-    const last = Object.fromEntries(
-      entries.flatMap((entry) => (entry.shape.kind === "pick" ? [[entry.key, entry.shape.values.at(-1)]] : [])),
-    );
-    const variants = Object.keys(last).length === 0 ? [first] : [first, { ...first, ...last }];
-    return variants.map((every) => drawnStages(stepType, every)).map((all) => ({
-      stepType,
-      params: Object.fromEntries(Object.entries(all).filter(([key]) => offersParam(stepType, key, all))),
-      materials: Object.fromEntries(
-        catalogsOf(stepType).flatMap((key) =>
-          ids[key] > 0 && offersCatalog(stepType, key, all) ? [[key, listedChoice(ids[key])]] : [],
-        ),
-      ),
-    }));
-  });
 }
 
 beforeEach(async () => {
@@ -337,7 +272,7 @@ describe("a flow downloaded and put back in", () => {
       version: 1,
       name: "원래 플로우",
       ebeam: "self_run",
-      substrate: "보기 기판",
+      substrate: { typed: "보기 기판" },
       steps: [{ type: "dicing" }],
     });
     const done = fixture.db
@@ -427,6 +362,16 @@ describe("what a file cannot make", () => {
     expect(() => fromFile(designer, file, "이름", null, seen)).toThrow(expect.objectContaining({ code: "flow_file_changed" }));
     expect(chipCount()).toBe(0);
     expect(planOf(fromFile(designer, file).id).steps[0].params).toMatchObject({ stages: [{ temperatureC: 135 }] });
+  });
+
+  it("the same plan under a name that was not the one seen", () => {
+    const wash = option("cleaning_chemistry", "보기 용액");
+    option("cleaning_recipe", "보기 세정", { stages: [{ cleaning_chemistry: listedChoice(wash), temperatureC: 90 }] });
+    const file = fileWith([{ type: "cleaning", materials: { cleaning_recipe: "보기 세정" } }]);
+    const seen = fingerprintOf(designer, file);
+    fixture.db.prepare("UPDATE step_catalog_options SET label = '다른 용액' WHERE id = ?").run(wash);
+    expect(() => fromFile(designer, file, "이름", null, seen)).toThrow(expect.objectContaining({ code: "flow_file_changed" }));
+    expect(chipCount()).toBe(0);
   });
 
   it("a command that says nothing of what was seen", () => {

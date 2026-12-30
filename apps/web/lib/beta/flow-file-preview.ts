@@ -48,7 +48,7 @@ export type FlowFileAnswer =
        * line that said there was none.
        */
       readonly layouts: readonly FlowFileLayout[];
-      /** The plan the preview is of (flow-file-fingerprint.ts), which 만들기 sends back. */
+      /** The plan and what is shown of it (flow-file-fingerprint.ts), which 만들기 sends back. */
       readonly fingerprint: string;
     }
   | { readonly ok: false; readonly problems: readonly Remark[]; readonly more: number };

@@ -1,7 +1,6 @@
 import { translate, type DictKey } from "@/lib/i18n";
-import { CVD_THICKNESS_KEY, fixedThicknessForStep, listedSubstrateForStep } from "./catalog-details";
 import { listedIdOf, type Choice } from "./choice";
-import { isCommissionable, type EbeamMode } from "./commissions";
+import type { EbeamMode } from "./commissions";
 import { defaultedParams, fieldsOf, offersCatalog, offersParam } from "./flow-fields";
 import {
   choiceNamed,
@@ -26,11 +25,12 @@ import {
   type Condition,
   type FlowFileEntry,
 } from "./flow-file-format";
+import { fileLocks } from "./flow-file-locks";
 import { entriesNamed, machineName, machineShown, machinesFor, machinesNamed } from "./flow-file-names";
 import { candidatesSaid, conditionsSaid, mustBeA, quoted, say } from "./flow-file-says";
 import type { PickedStep } from "./material-pick";
 import { holdsValue } from "./recipe-ownership";
-import { forcedParams, lockedKeys, stepLocks } from "./step-locks";
+import { forcedParams, lockedKeys, type ParamLocks } from "./step-locks";
 import {
   CATALOG_ROLES,
   PLANNED_STEP_PARAMS,
@@ -52,13 +52,14 @@ import {
 export interface PlannedStep extends PickedStep {
   readonly stepType: StepType;
   readonly note: string | null;
-  /** The boxes the file left out and the step has all the same, by their names, for the preview to say so. */
+  /** The boxes whose values are not the file's own, by their names, for the preview to say so. */
   readonly filled: FilledBoxes;
 }
 
 export interface FilledBoxes {
+  /** What the file left out and a recipe has. */
   readonly recipe: readonly DictKey[];
-  /** A film of fixed thickness puts its own in. */
+  /** What the list fixes, whether or not the file wrote it: it is the list's figure either way. */
   readonly list: readonly DictKey[];
 }
 
@@ -118,17 +119,18 @@ export function stepRead(reading: StepReading): PlacedStep | null {
 
   const filled = withBlanks(filledStep(stepType, stated, lists, substrate), written);
   refuseGated(stepType, written, filled, unsure, place, reader);
-  const settled = lockedStep(
-    reading,
-    stated,
-    withoutFalseRecipe(stepType, settledStep(stepType, filled, lists), place, reader),
-  );
+  const unlocked = withoutFalseRecipe(stepType, settledStep(stepType, filled, lists), place, reader);
+  const locks = fileLocks(stepType, unlocked.materials, reading.mode, {
+    films: lists.offered.film,
+    substrates: lists.offered.substrate,
+  });
+  const settled = lockedStep(reading, written, stated, unlocked, locks);
   refuseHiddenStageBoxes(stepType, written, filled, unsure, place, reader);
   refuseLeftovers(stepType, written, settled, params.refused, place, reader);
   sayOpenDoses(settled, place, reader);
   return problems.count() > before
     ? null
-    : { planned: { stepType, note, ...settled, filled: filledBoxesOf(stepType, stated, filled, settled, reader) }, place };
+    : { planned: { stepType, note, ...settled, filled: filledBoxesOf(stepType, stated, filled, unlocked, locks) }, place };
 }
 
 /** What a group's own boxes hold, and the keys of those that were refused. */
@@ -307,41 +309,36 @@ function withoutFalseRecipe(stepType: StepType, step: PickedStep, place: Place, 
   };
 }
 
-/** A box the film, the substrate or a slot decides (step-locks.ts). */
-function lockedStep(reading: StepReading, stated: PickedStep, step: PickedStep): PickedStep {
-  const { stepType, place, mode, reader } = reading;
-  const { lang, lists, notices } = reader;
-  const locks = stepLocks({
-    stepType,
-    commissionedChip: mode !== null && isCommissionable(mode),
-    fixedChipSizeMm: null,
-    fixedThicknessNm: fixedThicknessForStep(stepType, lists.offered.film, listedIdOf(step.materials.film)),
-    listedSubstrateUm: listedSubstrateForStep(
-      stepType,
-      step.materials.substrate,
-      new Map(lists.offered.substrate.map((option) => [option.id as number, option.details])),
-    ),
-    slotBeamCurrentNa: null,
-  });
+/**
+ * The step with every figure the list fixes in it, whatever the file wrote
+ * there, and a line about each it wrote otherwise. `null` is one of those: it
+ * asks for an empty box, and this one cannot be.
+ */
+function lockedStep(
+  { stepType, place, reader }: StepReading,
+  { held, params }: WrittenStep,
+  stated: PickedStep,
+  step: PickedStep,
+  locks: ParamLocks,
+): PickedStep {
+  const { lang, notices } = reader;
   const forced = forcedParams(locks);
-  const written = lockedKeys(locks).filter((key) => stated.params[key] !== undefined && stated.params[key] !== forced[key]);
-  for (const key of written) {
+  const at = (key: string) => {
     const label = fieldsOf(stepType).find((field) => field.key === key)?.label ?? "betaFlowFileKeyParams";
-    notices.add(
-      under(under(place, "params"), key, translate(label, lang)),
-      forced[key] === undefined
-        ? translate("betaFlowFileSlotDecides", lang)
-        : say("betaFlowFileLocked", lang, { value: forced[key] }),
-      stated.params[key],
-    );
-  }
-  return {
-    ...step,
-    params: {
-      ...step.params,
-      ...Object.fromEntries(written.flatMap((key) => (forced[key] === undefined ? [] : [[key, forced[key]]]))),
-    },
+    return under(under(place, "params"), key, translate(label, lang));
   };
+  for (const key of lockedKeys(locks)) {
+    const [asked, value] = [stated.params[key], forced[key]];
+    const emptied = held.get("params") === null || params.get(key) === null;
+    if (value === undefined) {
+      if (asked !== undefined) notices.add(at(key), translate("betaFlowFileSlotDecides", lang), asked);
+    } else if (emptied) {
+      notices.add(at(key), say("betaFlowFileLockedEmpty", lang, { value }));
+    } else if (asked !== undefined && asked !== value) {
+      notices.add(at(key), say("betaFlowFileLocked", lang, { value }), asked);
+    }
+  }
+  return { ...step, params: { ...step.params, ...forced } };
 }
 
 /** The entry of `stages`, and what one stage of it holds. */
@@ -473,13 +470,17 @@ function filledBoxesOf(
   stated: PickedStep,
   filled: PickedStep,
   settled: PickedStep,
-  { lists }: Reader,
+  locks: ParamLocks,
 ): FilledBoxes {
-  const params = paramEntriesOf(stepType).filter(
-    ({ key }) => stated.params[key] === undefined && holdsValue(filled.params[key]) && holdsValue(settled.params[key]),
+  const byList = Object.keys(forcedParams(locks));
+  const params = paramEntriesOf(stepType);
+  const byRecipe = params.filter(
+    ({ key }) =>
+      !byList.includes(key) &&
+      stated.params[key] === undefined &&
+      holdsValue(filled.params[key]) &&
+      holdsValue(settled.params[key]),
   );
-  const fixed = fixedThicknessForStep(stepType, lists.offered.film, listedIdOf(settled.materials.film)) !== null;
-  const byList = (key: string) => fixed && key === CVD_THICKNESS_KEY;
   // A prep step's substrate is the flow's own and in the line over the steps.
   const materials = catalogsOf(stepType).filter(
     (key) => key !== "substrate" && stated.materials[key] === undefined && settled.materials[key] !== undefined,
@@ -488,8 +489,8 @@ function filledBoxesOf(
     recipe: [
       ...(stated.equipmentId === null && settled.equipmentId !== null ? (["betaFlowFileKeyEquipment"] as const) : []),
       ...materials.map((key) => catalogLabelFor(stepType, key)),
-      ...params.flatMap(({ key, label }) => (byList(key) ? [] : [label])),
+      ...byRecipe.map(({ label }) => label),
     ],
-    list: params.flatMap(({ key, label }) => (byList(key) ? [label] : [])),
+    list: params.flatMap(({ key, label }) => (byList.includes(key) ? [label] : [])),
   };
 }

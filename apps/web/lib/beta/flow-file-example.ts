@@ -1,5 +1,6 @@
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { COMMISSION_STEP, FLOW_FILE_FORMAT, FLOW_FILE_VERSION } from "./flow-file-format";
+import { TYPED_KEY } from "./flow-file-decode";
 import { entriesNamed, type FlowFileLists } from "./flow-file-names";
 import type { CatalogKey } from "./step-registry";
 
@@ -7,22 +8,22 @@ import type { CatalogKey } from "./step-registry";
  * The example a designer starts from, which goes in as it is on any day.
  *
  * EVERY NAME IN IT IS MADE UP, and that is what makes it last: a recipe or a
- * machine is refused off its list, so it names neither, and a material on no
- * list goes in as typed. An example built of what the lab stocks would stop
- * working on a designer's disk the day an entry was withdrawn. The names that
- * are really on offer are in the guide beside it.
+ * machine is refused off its list, so it names neither, and every material is
+ * written as typed. An example built of what the lab stocks would stop working
+ * on a designer's disk the day an entry was withdrawn. The names that are really
+ * on offer are in the guide beside it.
  *
  * A NAME SOMEBODY HAS SINCE PUT ON A LIST TAKES A NUMBER. The lab may well call
- * an entry 예시 레지스트, and as that entry it can be a protectant, which no
- * exposure takes.
+ * an entry 예시 레지스트. The file would go in all the same, with a line about the
+ * list having that name, which is no use to somebody trying the example.
  */
 export function exampleFlowFile(lang: Lang, lists: FlowFileLists): string {
   const t = (key: DictKey) => translate(key, lang);
-  const unlisted = (catalog: CatalogKey, key: DictKey): string => {
+  const unlisted = (catalog: CatalogKey, key: DictKey) => {
     const taken = (name: string) => entriesNamed(lists.offered[catalog], name).length > 0;
     let name = t(key);
     for (let next = 2; taken(name); next += 1) name = `${t(key)} ${next}`;
-    return name;
+    return { [TYPED_KEY]: name };
   };
   const resist = unlisted("resist", "betaFlowFileExampleResist");
   const file = {

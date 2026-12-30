@@ -76,16 +76,16 @@ describe("the preview", () => {
     expect(layersNotDrawn(preview.layers, undefined)).toEqual([]);
   });
 
-  it("says which boxes the recipe filled and which a film's own thickness did", () => {
+  it("says which boxes the recipe filled and which the film fixes", () => {
     const { preview } = made([
       { type: "photolitho", materials: { photo_recipe: "보기 포토" }, params: { pebC: 110 } },
       { type: "cvd", materials: { film: "두께 정한 박막" } },
       { type: "cvd", materials: { film: "두께 정한 박막" }, params: { thicknessNm: 300 } },
     ]);
-    expect(preview.steps.map((step) => step.planned.filter((line) => line.includes("채운 칸")))).toEqual([
+    expect(preview.steps.map((step) => step.planned.filter((line) => /채운 칸|정한 값/.test(line)))).toEqual([
       ["레시피에서 채운 칸: 현상액, PEB 여부, 현상 시간 (s)"],
-      ["박막 목록에서 채운 칸: 두께 (nm)"],
-      [],
+      ["목록이 정한 값: 두께 (nm)"],
+      ["목록이 정한 값: 두께 (nm)"],
     ]);
   });
 });

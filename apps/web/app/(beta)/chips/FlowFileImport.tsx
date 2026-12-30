@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import { fieldMarkup } from "@/lib/beta/field-markup";
+import { utf8Text } from "@/lib/beta/flow-file-bytes";
 import { MAX_FLOW_FILE_BYTES } from "@/lib/beta/flow-file-format";
 import { say } from "@/lib/beta/flow-file-says";
 import type { FlowFileAnswer } from "@/lib/beta/flow-file-preview";
@@ -96,21 +97,15 @@ export function FlowFileImportDialog({
     setBusy(false);
   }
 
+  /** What is wrong with the file itself, said here and never sent. */
+  function refuseFile(says: string) {
+    setAnswer({ ok: false, more: 0, problems: [{ where: t("betaFlowFileWhereFile"), path: null, says, value: null }] });
+  }
+
   /** The size is asked here as well as on the server, so a video dropped by mistake is not read and sent first. */
   function tooBig(bytes: number): boolean {
     if (bytes <= MAX_FLOW_FILE_BYTES) return false;
-    setAnswer({
-      ok: false,
-      more: 0,
-      problems: [
-        {
-          where: t("betaFlowFileWhereFile"),
-          path: null,
-          says: say("betaFlowFileTooBig", lang, { max: `${MAX_FLOW_FILE_BYTES / 1_000_000}\u00a0MB` }),
-          value: null,
-        },
-      ],
-    });
+    refuseFile(say("betaFlowFileTooBig", lang, { max: `${MAX_FLOW_FILE_BYTES / 1_000_000}\u00a0MB` }));
     return true;
   }
 
@@ -136,8 +131,12 @@ export function FlowFileImportDialog({
     rewrite("");
     if (tooBig(file.size)) return;
     const mine = asked.current;
-    const written = await file.text();
+    const written = utf8Text(await file.arrayBuffer());
     if (mine !== asked.current) return;
+    if (written === null) {
+      refuseFile(t("betaFlowFileNotUtf8"));
+      return;
+    }
     setText(written);
     await check(written);
   }

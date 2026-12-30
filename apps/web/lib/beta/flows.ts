@@ -2486,10 +2486,10 @@ export function duplicateChip(
  * one transaction with the write, so what was read is what is made or nothing
  * is.
  *
- * AND ONLY WHAT WAS SEEN IS MADE. `fingerprint` is the plan the preview showed
- * (flow-file-fingerprint.ts). A recipe corrected between the two makes another
- * plan of the same text, and then nothing is made and the dialog shows the new
- * one.
+ * AND ONLY WHAT WAS SEEN IS MADE. `fingerprint` is the plan and all the preview
+ * showed of it (flow-file-fingerprint.ts). A recipe corrected or a solvent
+ * renamed between the two makes the same text something else, and then nothing is
+ * made and the dialog shows the new one.
  *
  * READ ONCE BEFORE THE LOCK AS WELL. `immediate` takes the write lock for the
  * whole read, and a text of two hundred wrong steps held every other write in
@@ -2513,9 +2513,10 @@ export function createChipFromFile(
   const db = getDb();
 
   function seenPlan(): FlowFilePlan {
-    const read = checkFlowFile(file.text, flowFileListsFor(caller, listChipTags(caller)), "ko");
+    const lists = flowFileListsFor(caller, listChipTags(caller));
+    const read = checkFlowFile(file.text, lists, "ko");
     if (!read.ok) throw new AccountError("flow_file_invalid", { problems: read.problems.length + read.more });
-    if (planFingerprint(read.plan) !== file.fingerprint) throw new AccountError("flow_file_changed");
+    if (planFingerprint(read, lists) !== file.fingerprint) throw new AccountError("flow_file_changed");
     return read.plan;
   }
 

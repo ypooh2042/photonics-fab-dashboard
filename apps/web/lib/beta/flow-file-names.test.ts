@@ -129,9 +129,24 @@ describe("a typed name the list has too", () => {
     ]);
   });
 
-  it("is written plain where no list has it", () => {
-    const { text } = written([step("cvd", { materials: { film: typedChoice("새 막") } })], lists);
-    expect(JSON.parse(text).steps[0].materials).toEqual({ film: "새 막" });
+  it("is written as typed where no list has it either, and is still that once a list does", () => {
+    const film = typedChoice("새 막");
+    const steps = [step("cvd", { materials: { film } }), step("cvd", { materials: { film }, params: { thicknessNm: 31 } })];
+    const { text } = written(steps, lists);
+    expect(JSON.parse(text)).toMatchObject({ substrate: { typed: "없는 기판" }, steps: [{ materials: { film: { typed: "새 막" } } }, {}] });
+    // Its own words say so, so there is nothing to point out.
+    expect(read(text, lists).notices).toEqual([]);
+    const later = listsOf([entry("film", 7, "새 막", { details: { fixedThicknessNm: 88 } })]);
+    expect(read(text, later).steps.map(({ materials, params }) => [materials.film, params])).toEqual([
+      [film, {}],
+      [film, { thicknessNm: 31 }],
+    ]);
+  });
+
+  it("is pointed out where the file has it as plain text, which goes in all the same", () => {
+    const back = read(file([{ type: "cvd", materials: { film: "새 막" } }], { substrate: { typed: "없는 기판" } }), lists);
+    expect(back.steps[0].materials.film).toEqual(typedChoice("새 막"));
+    expect(back.notices).toEqual([expect.stringContaining("목록에 없는 이름이라")]);
   });
 
   it("is what a withdrawn entry goes out as once another has taken its name", () => {
@@ -169,4 +184,33 @@ describe("the substrate at the top of a file", () => {
 it("says so when the flow is too large to go back in even without its line breaks", () => {
   const { notices } = written(Array.from({ length: 200 }, () => step("dicing", { note: "가".repeat(2_000) })), listsOf());
   expect(notices).toMatchObject([{ where: "파일 전체", says: expect.stringContaining("다시 넣을 수 없는") }]);
+});
+
+describe("a material the lab has withdrawn", () => {
+  const coat = (id: number) =>
+    step("resist_coating", { params: { stages: [{ resist: listedChoice(id), rpm: 3311, thicknessNm: 543 }], dehydrationBake: "no", rfAshing: "no" } });
+  const stagesOf = (text: string) => JSON.parse(text).steps[0].params.stages;
+
+  it("keeps hidden what its own kind hides, as the editor does", () => {
+    const protectant = entry("resist", 9, "보기 보호제", { details: { coatClass: "protectant" } });
+    const resist = entry("resist", 9, "보기 레지스트");
+    const listed = written([coat(9)], listsOf([protectant])).text;
+    expect(stagesOf(listed)).toEqual([{ resist: "보기 보호제", rpm: 3311 }]);
+    expect(stagesOf(written([coat(9)], listsOf(), { gone: [protectant] }).text)).toEqual(stagesOf(listed));
+    expect(stagesOf(written([coat(9)], listsOf(), { gone: [resist] }).text)).toEqual([{ resist: "보기 레지스트", rpm: 3311, thicknessNm: 543 }]);
+  });
+
+  it("fixes what the editor still has it fix: a substrate's thickness, and not a film's", () => {
+    const substrate = entry("substrate", 8, "보기 기판", { details: { subThicknessUm: 525 } });
+    const film = entry("film", 9, "고정", { details: { fixedThicknessNm: 77 } });
+    const { text } = written(
+      [step("chip_prep", { materials: { substrate: listedChoice(8) } }), step("cvd", { materials: { film: listedChoice(9) } })],
+      listsOf(),
+      { gone: [substrate, film] },
+    );
+    expect(JSON.parse(text).steps).toEqual([
+      { type: "chip_prep", materials: { substrate: "보기 기판" }, params: { substrateThicknessUm: 525 } },
+      { type: "cvd", materials: { film: "고정" } },
+    ]);
+  });
 });

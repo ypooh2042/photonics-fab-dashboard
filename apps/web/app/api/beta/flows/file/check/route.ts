@@ -31,7 +31,7 @@ export const POST = defineRoute({
       notices: read.notices,
       more: read.more,
       layouts: lists.layouts,
-      fingerprint: planFingerprint(read.plan),
+      fingerprint: planFingerprint(read, lists),
     };
   },
 });
