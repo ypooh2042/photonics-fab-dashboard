@@ -125,7 +125,7 @@ function shownMeasurement(
 }
 
 /** The parameters with an etch's empty boxes opened at what the resist it names and the coat above it say. */
-function filledOffTheFlow(step: StoredStep, { flow, named }: ShownFacts): Readonly<Record<string, unknown>> {
+export function filledOffTheFlow(step: StoredStep, { flow, named }: ShownFacts): Readonly<Record<string, unknown>> {
   const { stepType, plannedParams, plannedMaterials, position } = step;
   if (stepType !== "etch") return plannedParams;
   const seed = maskSeedForEtch(

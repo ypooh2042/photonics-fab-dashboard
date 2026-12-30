@@ -204,6 +204,45 @@ describe("what is said about a file that is wrong", () => {
     expect(problems(file([{ type: "cleaning", materials: { cleaning_recipe: "거둔 용액 세정" } }]))[0]).toContain('"stages"를 직접');
   });
 
+  /** The recipe was written while its resist still was one: a box asks what it offers now, whoever filled it. */
+  it.each([
+    ["photolitho", "photo_recipe", { coatClass: "protectant" }],
+    ["photolitho", "photo_recipe", { ebeamResist: true }],
+    ["ebeam_litho", "ebeam_recipe", { coatClass: "protectant" }],
+    ["ebeam_litho", "ebeam_recipe", { photoResist: true }],
+  ] as const)("refuses a material a recipe fills in that a %s would not offer, by both their names", (type, catalog, now) => {
+    const lists = (details: Readonly<Record<string, unknown>>) =>
+      listsOf([
+        entry("resist", 1, "보기 감광제", { labelEn: "Sample resist", details }),
+        entry("resist", 2, "다른 감광제"),
+        entry(catalog, 3, "보기 노광", { labelEn: "Sample exposure", details: { resist: listedChoice(1), developS: 60 } }),
+      ]);
+    const named = (materials: object = {}) => file([{ type, materials: { [catalog]: "보기 노광", ...materials } }], { substrate: { typed: "x" } });
+    expect(made(named(), lists({})).plan.blocks[0].steps[0].materials.resist).toEqual(listedChoice(1));
+
+    const refused = (lang: "ko" | "en") => checkFlowFile(named(), lists(now), lang);
+    expect(refused("ko")).toMatchObject({ ok: false, problems: [{ path: `steps[0].materials.${catalog}`, value: '"보기 노광"' }] });
+    const [korean, english] = [refused("ko"), refused("en")].map((read) => (read.ok ? "" : read.problems.map(({ says }) => says).join()));
+    expect(korean).toMatch(/레시피 "보기 노광"에서 채우는 레지스트 이름\("보기 감광제"\).*고를 수 있는 이름: "다른 감광제"$/);
+    expect(english).toMatch(/"Sample exposure".*"Sample resist"/);
+
+    // One the file writes itself is asked as it always was, and one it empties is not asked.
+    const own = (resist: unknown) => made(named({ resist }), lists(now)).plan.blocks[0].steps[0].materials.resist;
+    expect(own("다른 감광제")).toEqual(listedChoice(2));
+    expect(own({ typed: "새 감광제" })).toEqual(typedChoice("새 감광제"));
+    expect(own(null)).toBeUndefined();
+    expect(problems(named({ resist: "보기 감광제" }), lists(now))).toEqual([expect.stringContaining("이 스텝에서는 고를 수 없는 이름입니다")]);
+  });
+
+  it("takes a protectant off a coating recipe, whose own box offers one", () => {
+    const lists = listsOf([
+      entry("resist", 1, "보기 보호제", { details: { coatClass: "protectant" } }),
+      entry("coating_recipe", 2, "보기 도포", { details: { stages: [{ resist: listedChoice(1), softBakeC: 90 }] } }),
+    ]);
+    const text = file([{ type: "resist_coating", materials: { coating_recipe: "보기 도포" } }], { substrate: { typed: "x" } });
+    expect(made(text, lists).plan.blocks[0].steps[0].params.stages).toEqual([{ resist: listedChoice(1), softBakeC: 90 }]);
+  });
+
   it.each([
     [[{ type: "resist_coating" }, { type: "etch" }, { type: "ebeam_litho" }]],
     [[{ type: "resist_coating" }, { type: "ebeam_litho" }]],

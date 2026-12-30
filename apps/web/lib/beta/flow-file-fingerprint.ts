@@ -18,7 +18,9 @@ import type { ReadFlowFile } from "./flow-file-read";
  * made under a name nobody had been shown. The preview is taken in both
  * languages and never in the reader's, so changing the language changes nothing
  * here, and a name put into only one of them does. What is said beside the
- * preview is held by its place and the file's own value, which are no language's.
+ * preview is held by its place, the file's own value and the boxes it names, by
+ * their keys, which are no language's. Without the boxes, a recipe corrected in
+ * one figure and then another was one word for two different sentences.
  *
  * Without the layout, which the designer chooses after the check, and what is
  * said of it. Each group's keys are in one order, because two readings of one
@@ -32,7 +34,7 @@ export function planFingerprint(
   const seen = {
     made,
     shown: (["ko", "en"] as const).map((lang) => flowFilePreview(made, lists, lang)),
-    said: notices.flatMap(({ path, value }) => (path === LAYOUT_PATH ? [] : [[path, value]])),
+    said: notices.flatMap(({ path, value, about = [] }) => (path === LAYOUT_PATH ? [] : [[path, value, about]])),
     more,
   };
   return createHash("sha256").update(JSON.stringify(inOrder(seen))).digest("hex");

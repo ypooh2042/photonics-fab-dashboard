@@ -374,6 +374,46 @@ describe("what a file cannot make", () => {
     expect(chipCount()).toBe(0);
   });
 
+  it("an etch the editor would now fill in with something else", () => {
+    const bake = (hardBakeC: number) => ({ hardBake: "yes", hardBakeC, hardBakeS: 60 });
+    const resist = option("resist", "보기 레지스트", bake(110));
+    const stages = (thicknessNm: number) => ({ stages: [{ resist: listedChoice(resist), thicknessNm }] });
+    const recipe = option("coating_recipe", "보기 도포", stages(300));
+    const file = fileWith([
+      { type: "resist_coating", materials: { coating_recipe: "보기 도포" } },
+      { type: "etch", materials: { resist: "보기 레지스트" } },
+    ]);
+    const correct = (id: number, details: object) =>
+      fixture.db.prepare("UPDATE step_catalog_options SET details_json = ? WHERE id = ?").run(JSON.stringify(details), id);
+    for (const change of [() => correct(resist, bake(120)), () => correct(recipe, stages(420))]) {
+      const seen = fingerprintOf(designer, file);
+      change();
+      expect(() => fromFile(designer, file, "이름", null, seen)).toThrow(expect.objectContaining({ code: "flow_file_changed" }));
+      expect(chipCount()).toBe(0);
+    }
+    // Shown and not written: the row stays as the file has it.
+    const made = fromFile(designer, file);
+    const stored = fixture.db.prepare("SELECT planned_params AS params FROM flow_steps WHERE chip_id = ? AND step_type = 'etch'").get(made.id);
+    expect(stored).toEqual({ params: "{}" });
+  });
+
+  it("an exposure in a resist that was made a protectant since, which its recipe still fills in", () => {
+    const resist = option("resist", "보기 레지스트");
+    option("photo_recipe", "보기 포토", { resist: listedChoice(resist), exposureMjCm2: 120 });
+    option("ebeam_recipe", "보기 빔", { resist: listedChoice(resist), developS: 50 });
+    const files = [
+      fileWith([{ type: "photolitho", materials: { photo_recipe: "보기 포토" } }]),
+      fileWith([{ type: "ebeam_litho", materials: { ebeam_recipe: "보기 빔" }, params: { exposures: [{ doseUcCm2: 190 }] } }]),
+    ];
+    const seen = files.map((file) => fingerprintOf(designer, file));
+    expect(seen).not.toContain("none");
+    fixture.db.prepare("UPDATE step_catalog_options SET details_json = ? WHERE id = ?").run('{"coatClass":"protectant"}', resist);
+    files.forEach((file, index) => {
+      expect(() => fromFile(designer, file, "이름", null, seen[index])).toThrow(expect.objectContaining({ code: "flow_file_invalid" }));
+    });
+    expect(chipCount()).toBe(0);
+  });
+
   it("a command that says nothing of what was seen", () => {
     const wire = { type: "create_chip_from_file", text: textOf(fileWith([])), name: "이름", layoutId: null };
     expect(mod.flowCommandSchema.safeParse(wire).success).toBe(false);

@@ -7,6 +7,7 @@ import {
   decodedEntries,
   groupOf,
   isBlank,
+  namesSaid,
   nth,
   offeredHere,
   refuseUnknownKeys,
@@ -37,8 +38,10 @@ import {
   RECIPE_STAGES_KEY,
   catalogLabelFor,
   catalogsOf,
+  labelFor,
   paramChoicesOf,
   recipeChoiceCatalogOf,
+  stageChoicesOf,
   stageMaterialsOf,
   stageVariantKeyOf,
   type StepType,
@@ -126,6 +129,7 @@ export function stepRead(reading: StepReading): PlacedStep | null {
   });
   const settled = lockedStep(reading, written, stated, unlocked, locks);
   refuseHiddenStageBoxes(stepType, written, filled, unsure, place, reader);
+  refuseUnofferedFills(stepType, written, filled, settled, (group, key) => (group === "params" ? params : materials).refused.has(key), place, reader);
   refuseLeftovers(stepType, written, settled, params.refused, place, reader);
   sayOpenDoses(settled, place, reader);
   return problems.count() > before
@@ -302,6 +306,8 @@ function withoutFalseRecipe(stepType: StepType, step: PickedStep, place: Place, 
   notices.add(
     under(under(place, "materials"), named, translate(catalogLabelFor(stepType, named), lang)),
     say("betaFlowFileRecipeDropped", lang, { slots: labels.join(", ") }),
+    undefined,
+    slots.map((slot) => (slot.kind === "material" ? `materials.${slot.catalogKey}` : `params.${slot.key}`)),
   );
   return {
     ...step,
@@ -391,6 +397,62 @@ function refuseHiddenStageBoxes(
       );
     }
   });
+}
+
+/**
+ * A material the recipe filled in that this step's box does not offer, a resist
+ * made a protectant since the recipe was written.
+ *
+ * THE ONES A FILE WRITES ARE ASKED AS THEY ARE READ, and these reach the step
+ * past that. The flow was made, and its own download was then refused for the
+ * name the recipe had put there. Only a new step is asked: one already stored
+ * keeps the material it has, in the editor as before.
+ */
+function refuseUnofferedFills(
+  stepType: StepType,
+  written: WrittenStep,
+  filled: PickedStep,
+  step: PickedStep,
+  refused: (group: "materials" | "params", key: string) => boolean,
+  place: Place,
+  reader: Reader,
+): void {
+  const { lang, lists, problems } = reader;
+  const recipeCatalog = recipeChoiceCatalogOf(stepType);
+  const recipeId = recipeCatalog === null ? undefined : listedIdOf(filled.materials[recipeCatalog]);
+  const recipe = recipeCatalog === null ? undefined : lists.offered[recipeCatalog].find((option) => option.id === recipeId);
+  if (recipeCatalog === null || recipe === undefined) return;
+  const isFill = (group: "materials" | "params", key: string) => !written[group].has(key) && !refused(group, key);
+  const fills = [
+    ...catalogsOf(stepType).flatMap((catalog) =>
+      isFill("materials", catalog) ? [{ catalog, value: step.materials[catalog], key: catalog as string }] : [],
+    ),
+    ...(isFill("params", RECIPE_STAGES_KEY)
+      ? stageChoicesOf(stepType, step.params).map(({ catalogKey, value }) => ({
+          catalog: catalogKey,
+          value: value as Choice | undefined,
+          key: RECIPE_STAGES_KEY as string,
+        }))
+      : []),
+  ];
+  for (const { catalog, value, key } of fills) {
+    // One on no list any more is `betaFlowFileRecipeRetired`'s to say.
+    const material = lists.offered[catalog].find((option) => option.id === listedIdOf(value));
+    const offered = offeredHere(stepType, catalog, lists);
+    if (material === undefined || offered.includes(material)) continue;
+    const says = say("betaFlowFileRecipeNotForStep", lang, {
+      recipe: quoted([labelFor(recipe, lang)]),
+      box: translate(catalogLabelFor(stepType, catalog), lang),
+      name: quoted([labelFor(material, lang)]),
+      key,
+    });
+    const names = namesSaid(offered, catalog, reader);
+    problems.add(
+      under(under(place, "materials"), recipeCatalog, translate(catalogLabelFor(stepType, recipeCatalog), lang)),
+      names === "" ? says : `${says}. ${say("betaFlowFileNamesHere", lang, { names })}`,
+      written.materials.get(recipeCatalog),
+    );
+  }
 }
 
 /** What only the finished step can be wrong about, held to the guard the editor's own save goes through. */

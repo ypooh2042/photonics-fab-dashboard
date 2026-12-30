@@ -121,6 +121,66 @@ describe("a photo step that names no layer", () => {
   });
 });
 
+describe("an etch the editor opens at its defaults", () => {
+  const LINE = "비워 둔 칸에 편집기가 채울 값: ";
+  const lists = (bake: Readonly<Record<string, unknown>> = { hardBake: "yes", hardBakeC: 110, hardBakeS: 60 }) =>
+    listsOf([entry("resist", 1, "보기 레지스트", { details: bake }), entry("resist", 2, "다른 레지스트"), entry("film", 3, "보기 막", { details: { hardMask: true } })]);
+  const coat = (thicknessNm: unknown = 300, resist: unknown = "보기 레지스트") => ({ type: "resist_coating", params: { stages: [{ resist, thicknessNm }] } });
+  const etch = (params?: unknown, materials: unknown = { resist: "보기 레지스트" }) => ({ type: "etch", materials, ...(params === undefined ? {} : { params }) });
+  const of = (steps: readonly unknown[], held = lists()) => read(steps, held, { substrate: { typed: "x" } });
+  const lineOf = (steps: readonly unknown[], held = lists()) => {
+    const line = of(steps, held).preview.steps.at(-1)?.planned.find((one) => one.startsWith(LINE));
+    return line === undefined ? null : plain(line).slice(LINE.length);
+  };
+  const ALL = "하드 베이크 여부 예 · 하드 베이크 110 °C · 하드 베이크 시간 60 s · 레지스트 두께 300 nm";
+
+  it.each([
+    ["leaves out", undefined],
+    ["empties one by one", { hardBake: null, hardBakeC: null, hardBakeS: null, resistThicknessNm: null }],
+    ["empties whole", null],
+  ])("says every value the file %s, and keeps them out of the plan", (_what, params) => {
+    expect(lineOf([coat(), etch(params)])).toBe(ALL);
+    expect(of([coat(), etch(params)]).steps[1].params).toEqual({});
+  });
+
+  it("leaves out of it what the file wrote, and what an answer it wrote puts away", () => {
+    expect(lineOf([coat(), etch({ resistThicknessNm: 250, hardBake: "yes", hardBakeC: 90 })])).toBe("하드 베이크 시간 60 s");
+    expect(lineOf([coat(), etch({ hardBake: "no" })])).toBe("레지스트 두께 300 nm");
+    expect(lineOf([coat(), etch({ hardBake: "no", resistThicknessNm: 250 })])).toBeNull();
+    expect(lineOf([coat(), etch({ maskType: "hardmask" }, { film: "보기 막" })])).toBeNull();
+  });
+
+  it("follows the coat above by the editor's own rule, a commission's too", () => {
+    expect(lineOf([coat(300), coat(420), etch({ hardBake: "no" })])).toBe("레지스트 두께 420 nm");
+    expect(lineOf([coat(300, "다른 레지스트"), etch({ hardBake: "no" })])).toBeNull();
+    expect(lineOf([etch({ hardBake: "no" })])).toBeNull();
+    const body = [coat(), { type: "ebeam_litho" }, etch()];
+    const commissioned = read([{ type: "commission", steps: body }], lists(), { ebeam: "commissioned", substrate: { typed: "x" } });
+    expect(plain(commissioned.preview.steps[2].planned.join("\n"))).toContain(LINE + ALL);
+  });
+
+  it("says it in English", () => {
+    const { preview } = read([coat(), etch()], lists(), { lang: "en", substrate: { typed: "x" } });
+    expect(plain(preview.steps[1].planned.join("\n"))).toMatch(/Left empty, so the editor fills in: .*110 °C.*60 s.*300 nm/);
+  });
+
+  it("is another preview once the resist's bake is another", () => {
+    const print = (bake: Readonly<Record<string, unknown>>) => of([coat(), etch()], lists(bake)).fingerprint;
+    expect(print({ hardBake: "yes", hardBakeC: 120, hardBakeS: 60 })).not.toBe(of([coat(), etch()]).fingerprint);
+    expect(print({ hardBake: "no" })).not.toBe(print({}));
+  });
+});
+
+it("calls a typed name typed, whether or not a list has it", () => {
+  const { preview } = read(
+    [{ type: "cvd", materials: { film: { typed: "고정" } } }, { type: "cvd", materials: { film: { typed: "새 막" } } }],
+    listsOf([entry("film", 1, "고정")]),
+    { substrate: { typed: "내 기판" } },
+  );
+  expect(preview.steps.map((step) => plain(step.planned.join()))).toEqual(["고정 · 직접 입력", "새 막 · 직접 입력"]);
+  expect(plain(preview.facts[0])).toBe("기판 내 기판 · 직접 입력");
+});
+
 const IDS = Object.fromEntries(CATALOG_KEYS.map((key, index) => [key, index + 1])) as Readonly<Record<CatalogKey, number>>;
 const MACHINES = { capabilities: { links: {}, method: null, etchable: [] } };
 const ROWS: readonly CatalogOption[] = CATALOG_KEYS.map((key) =>
@@ -232,5 +292,20 @@ describe("the fingerprint", () => {
     expect(of(pair(1)).notices).toEqual([]);
     expect(of(pair(2)).notices).toHaveLength(1);
     expect(of(pair(2)).fingerprint).not.toBe(of(pair(1)).fingerprint);
+  });
+
+  it("moves with the box a notice is about, where its place and the plan are the same", () => {
+    const of = (figures: Readonly<Record<string, unknown>>, lang: Lang = "ko") =>
+      read(
+        [{ type: "photolitho", materials: { photo_recipe: "보기 노광" }, params: { developS: 34, exposureMjCm2: 120 } }],
+        listsOf([entry("photo_recipe", 1, "보기 노광", { details: figures })]),
+        { lang, substrate: { typed: "x" } },
+      );
+    const [develop, dose] = [of({ developS: 60, exposureMjCm2: 120 }), of({ developS: 34, exposureMjCm2: 225 })];
+    expect(dose.plan).toEqual(develop.plan);
+    expect(dose.notices.map(([path]) => path)).toEqual(develop.notices.map(([path]) => path));
+    expect(dose.notices).not.toEqual(develop.notices);
+    expect(dose.fingerprint).not.toBe(develop.fingerprint);
+    expect(of({ developS: 34, exposureMjCm2: 225 }, "en").fingerprint).toBe(dose.fingerprint);
   });
 });

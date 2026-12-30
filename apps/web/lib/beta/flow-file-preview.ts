@@ -1,16 +1,17 @@
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { nameCatalogChoice } from "./catalog-details";
 import { tagText } from "./chip-tags";
-import { EBEAM_MODE_RULES } from "./commissions";
+import { EBEAM_MODE_RULES, isCommissionable } from "./commissions";
 import { layerKey, type LayerId } from "./exposure-layer-pick";
 import { FACT_SEPARATOR } from "./fact-run";
-import { describeLines, labelled } from "./flow-fields";
+import { defaultedParams, describeLines, labelled, offersParam, type ChoiceNamer } from "./flow-fields";
 import { machineShown, machinesFor, type FlowFileLayout, type FlowFileLists } from "./flow-file-names";
 import type { FlowFilePlan } from "./flow-file-read";
 import { say, type Remark } from "./flow-file-says";
 import { DOSES_KEY, type PlannedStep } from "./flow-file-step";
 import type { StepReadout } from "./flow-readout";
-import { STEP_REGISTRY, pickedCatalogsOf } from "./step-registry";
+import { filledOffTheFlow, type ShownFacts, type StoredStep } from "./step-as-shown";
+import { STEP_REGISTRY, pickedCatalogsOf, type StepMaterials } from "./step-registry";
 
 /**
  * What 만들기 would make, in words, for the dialog. No id of a list's is in it:
@@ -53,11 +54,61 @@ export type FlowFileAnswer =
     }
   | { readonly ok: false; readonly problems: readonly Remark[]; readonly more: number };
 
+/**
+ * A choice as the preview calls it. Every other page marks a typed name
+ * `목록에 없음`, which is untrue of one the file wrote as typed under a name the
+ * list has too, and stood beside the notice that says the list has it.
+ */
+function nameIn(lists: FlowFileLists, lang: Lang): ChoiceNamer {
+  const t = (key: DictKey) => translate(key, lang);
+  const listed = nameCatalogChoice(Object.values(lists.offered).flat(), lang, t);
+  return (choice) =>
+    choice.kind === "typed" ? `${choice.text}${FACT_SEPARATOR}${t("betaFlowFileTypedMark")}` : listed(choice);
+}
+
+/** The plan's steps as the rows they will be, with all that decides a box of a flow in no slot yet. */
+function rowsOf(plan: FlowFilePlan, lists: FlowFileLists): ShownFacts {
+  const steps = plan.blocks.flatMap((block) => block.steps);
+  return {
+    commissionedChip: isCommissionable(plan.ebeamMode),
+    fixedChipSizeMm: null,
+    slotBeamCurrentNa: null,
+    named: new Map(Object.values(lists.offered).flatMap((options) => options.map((option) => [option.id, option]))),
+    flow: steps.map((step, index) => ({
+      position: index + 1,
+      stepType: step.stepType,
+      plannedParams: step.params,
+      plannedMaterials: step.materials as StepMaterials,
+      actualParams: null,
+    })),
+  };
+}
+
+/**
+ * What the editor will open a step's empty boxes at: an etch's bake off its
+ * resist and its mask thickness off the coat above (`filledOffTheFlow`).
+ *
+ * SHOWN HERE AND NOT PUT IN THE PLAN. The row is made without them, as a row
+ * the editor adds is, and they reach it at that step's next save, of a note as
+ * well. So they are values the flow will hold that the file never named. A box
+ * the file emptied with `null` is no different: the row has no way to say it
+ * was emptied, and the editor fills it whenever the page opens.
+ */
+function openedAt(row: StoredStep, facts: ShownFacts): Readonly<Record<string, unknown>> {
+  const { stepType, plannedParams } = row;
+  const opened = filledOffTheFlow(row, facts);
+  const answers = defaultedParams(stepType, opened);
+  return Object.fromEntries(
+    Object.entries(opened).filter(([key]) => plannedParams[key] === undefined && offersParam(stepType, key, answers)),
+  );
+}
+
 export function flowFilePreview(plan: FlowFilePlan, lists: FlowFileLists, lang: Lang): FlowFilePreview {
   const t = (key: DictKey) => translate(key, lang);
-  const nameChoice = nameCatalogChoice(Object.values(lists.offered).flat(), lang, t);
+  const nameChoice = nameIn(lists, lang);
+  const facts = rowsOf(plan, lists);
   /** The machine, then what it picked, then its figures, in the order `plannedLinesOf` prints a stored step. */
-  const linesOf = (step: PlannedStep): readonly string[] => {
+  const linesOf = (step: PlannedStep, index: number): readonly string[] => {
     const machines = machinesFor(lists, step.stepType) ?? [];
     const machine = machines.find((one) => one.id === step.equipmentId);
     const picked = pickedCatalogsOf(step.stepType).flatMap((catalog) => {
@@ -68,6 +119,7 @@ export function flowFilePreview(plan: FlowFilePlan, lists: FlowFileLists, lang: 
       { boxes: step.filled.recipe, says: "betaFlowFileFilledRecipe" },
       { boxes: step.filled.list, says: "betaFlowFileFilledList" },
     ] as const;
+    const opened = describeLines([], step.stepType, { ...openedAt(facts.flow[index], facts) }, t, nameChoice);
     return [
       ...describeLines(
         [...(machine === undefined ? [] : [machineShown(machine, machines)]), ...picked],
@@ -80,6 +132,7 @@ export function flowFilePreview(plan: FlowFilePlan, lists: FlowFileLists, lang: 
       ...filled.flatMap(({ boxes, says }) =>
         boxes.length === 0 ? [] : [say(says, lang, { boxes: boxes.map(t).join(", ") })],
       ),
+      ...opened.map((values) => say("betaFlowFileFilledEditor", lang, { values })),
     ];
   };
   const placed = plan.blocks.flatMap(({ commission, steps }) => steps.map((step) => ({ step, commission })));
@@ -98,7 +151,7 @@ export function flowFilePreview(plan: FlowFilePlan, lists: FlowFileLists, lang: 
         position: index + 1,
         process: commission ? `${process}${FACT_SEPARATOR}${t("betaFlowCommissionTag")}` : process,
         done: false,
-        planned: linesOf(step),
+        planned: linesOf(step, index),
         measured: [],
         etchLine: null,
         note: step.note,

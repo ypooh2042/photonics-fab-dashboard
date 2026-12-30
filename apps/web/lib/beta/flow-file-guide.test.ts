@@ -71,8 +71,11 @@ describe("the guide", () => {
     expect(row("materials.photo_recipe")).not.toContain("64자");
     expect(guide).toContain('"100/0"은 적지 않습니다');
     expect(guide).toContain('목록에 없는 이름은 {"typed": "이름"}으로 적습니다');
+    expect(guide).toMatch(/식각 대상 막\("targetFilm"\)만 예외.*글로만/);
     expect(guide).toMatch(/비울 수 없/);
     expect(guide).toContain("UTF-8");
+    const etch = guide.slice(guide.indexOf("### `etch`"), guide.indexOf("### `cvd`"));
+    expect(etch).toMatch(/비워 두면 편집기가 .*하드 베이크.*앞 도포 스텝의 두께/);
   });
 
   it("holds the example whole, which reads as it stands in the document", () => {

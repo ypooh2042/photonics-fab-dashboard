@@ -4,6 +4,8 @@
 # out. Everything after the first admin goes through HTTP.
 #
 #   보기 표준 세정   a cleaning recipe, whose figures the preview marks as filled in
+#   보기 레지스트     a resist with a hard bake, which the editor gives an etch
+#   보기 옛 노광      a photo recipe whose resist was made a protectant after it
 #   보기 고정 막      a film the list fixes at 77 nm, which no file can empty
 #   Twin             at Fab A and at Fab B, beside a machine whose own name is
 #                    `Twin · Fab A`, so no spelling picks out the first and a
@@ -45,7 +47,7 @@ post /api/beta/account/signup \
 
 say "the lists"
 entry '{"catalogKey":"substrate","label":"보기 기판","labelEn":"Example wafer"}'
-entry '{"catalogKey":"resist","label":"보기 레지스트","labelEn":"Example resist"}'
+entry '{"catalogKey":"resist","label":"보기 레지스트","labelEn":"Example resist","details":{"hardBake":"yes","hardBakeC":110,"hardBakeS":60}}'
 entry '{"catalogKey":"developer","label":"보기 현상액","labelEn":"Example developer"}'
 entry '{"catalogKey":"cleaning_chemistry","label":"보기 용액","labelEn":"Example solution"}'
 entry '{"catalogKey":"cleaning_chemistry","label":"겹친 이름","labelEn":"First"}'
@@ -53,6 +55,11 @@ entry '{"catalogKey":"cleaning_chemistry","label":"둘째","labelEn":"겹친 이
 entry '{"catalogKey":"film","label":"보기 고정 막","labelEn":"Example fixed film","details":{"fixedThicknessNm":77}}'
 solution=$(id_of cleaning_chemistry '보기 용액')
 entry "{\"catalogKey\":\"cleaning_recipe\",\"label\":\"보기 표준 세정\",\"labelEn\":\"Example clean\",\"details\":{\"stages\":[{\"cleaning_chemistry\":{\"kind\":\"listed\",\"optionId\":$solution},\"temperatureC\":80,\"durationMin\":10}]}}"
+entry '{"catalogKey":"resist","label":"보기 옛 레지스트","labelEn":"Example old resist"}'
+old=$(id_of resist '보기 옛 레지스트')
+entry "{\"catalogKey\":\"photo_recipe\",\"label\":\"보기 옛 노광\",\"labelEn\":\"Example old exposure\",\"details\":{\"resist\":{\"kind\":\"listed\",\"optionId\":$old},\"developS\":60}}"
+"$CF" api PATCH "/api/beta/admin/catalog/$old" \
+  '{"label":"보기 옛 레지스트","labelEn":"Example old resist","details":{"coatClass":"protectant"}}' >/dev/null
 machine Twin "Fab A"
 machine Twin "Fab B"
 machine "Twin · Fab A" "Fab C"
