@@ -245,6 +245,7 @@ function stepSection(stepType: StepType, lists: FlowFileLists, lang: Lang): read
   return [
     `### \`${stepType}\` ${t(STEP_REGISTRY[stepType].label)}`,
     [t(STEP_REGISTRY[stepType].help), ...(machines === null ? [t("betaFlowFileGuideNoEquipment")] : [])].join(" "),
+    ...(stepType === "etch" ? [t("betaFlowFileGuideEtchFill")] : []),
     rows.length === 0
       ? t("betaFlowFileGuideNoKeys")
       : table(

@@ -5118,6 +5118,8 @@ export const dictionary = {
   betaFlowFileQuantityRepeated: { ko: "같은 파라미터 이름이 두 번 나옵니다", en: "One parameter name is written twice" },
   betaFlowFilePrefixAlone: { ko: "단위를 적을 때만 접두사를 적습니다", en: "A prefix is written only beside a unit" },
   betaFlowFileRecipeRetired: { ko: "이 레시피의 단계에 지금 제공하지 않는 재료가 있습니다. \"params\"에 \"stages\"를 직접 적습니다", en: "A stage of this recipe uses a material no longer offered. Write \"stages\" under \"params\" yourself" },
+  betaFlowFileRecipeNotForStep: { ko: "레시피 {recipe}에서 채우는 {box} 이름({name})을 이 스텝에서는 고를 수 없습니다. 다른 레시피를 적거나 \"{key}\"를 직접 적습니다", en: "The recipe {recipe} fills in {box} {name}, which this step does not offer. Name another recipe, or write \"{key}\" yourself" },
+  betaFlowFileNamesHere: { ko: "고를 수 있는 이름: {names}", en: "Names you can use: {names}" },
   betaFlowFileRuleOther: { ko: "이 칸의 규칙에 맞지 않는 값입니다", en: "This value breaks a rule of its box" },
   betaFlowFileTagsLong: { ko: "태그는 {max}개까지, 하나에 {letters}자까지 적을 수 있습니다", en: "There can be at most {max} tags of at most {letters} characters each" },
   betaFlowFileMore: { ko: "이 밖에 {count}곳이 더 있습니다", en: "There are {count} more" },
@@ -5203,8 +5205,8 @@ export const dictionary = {
     en: "Write materials, recipes and equipment by name, never by number. The Korean and the English name both work. A name that means two things is refused, so the names as section 4 spells them are the safe ones. Do not make a name up where it says “listed names only”.",
   },
   betaFlowFileGuideRuleTyped: {
-    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 적는 목록에 없는 이름은 {\"typed\": \"이름\"}으로 적습니다. 이렇게 적은 이름은 직접 입력으로 들어가고, 나중에 같은 이름이 목록에 생겨도 바뀌지 않습니다. 목록에 있는 이름은 \"이름\"처럼 글로만 적습니다. {\"typed\": \"이름\"}으로 적으면 목록의 것이 아니라 직접 입력이 됩니다.",
-    en: "Where it says “other names are fine”, write a name that is not listed as {\"typed\": \"the name\"}. It goes in as typed and stays that way even if the list gets the same name later. Write a listed name as plain text, \"the name\". Inside {\"typed\": …} it would go in as typed and not as the list's own entry.",
+    ko: "‘목록에 없는 이름도 됩니다’라고 적힌 칸에 적는 목록에 없는 이름은 {\"typed\": \"이름\"}으로 적습니다. 이렇게 적은 이름은 직접 입력으로 들어가고, 나중에 같은 이름이 목록에 생겨도 바뀌지 않습니다. 목록에 있는 이름은 \"이름\"처럼 글로만 적습니다. {\"typed\": \"이름\"}으로 적으면 목록의 것이 아니라 직접 입력이 됩니다. 식각 대상 막(\"targetFilm\")만 예외입니다. 이 칸은 글로만 적어도 언제나 적은 그대로 남습니다.",
+    en: "Where it says “other names are fine”, write a name that is not listed as {\"typed\": \"the name\"}. It goes in as typed and stays that way even if the list gets the same name later. Write a listed name as plain text, \"the name\". Inside {\"typed\": …} it would go in as typed and not as the list's own entry. The film to etch (\"targetFilm\") is the one exception: as plain text it always stays exactly as you wrote it.",
   },
   betaFlowFileGuideRuleUnits: {
     ko: "단위는 열쇠 이름 끝에 있습니다. 값에는 단위 없이 숫자만 적습니다. 예: \"temperatureC\": 90",
@@ -5215,8 +5217,8 @@ export const dictionary = {
     en: "Leave out the key of anything not decided yet. A step with only a \"type\" is fine. The layers to expose are the one exception: leaving out \"layers\" (\"exposedLayers\" for photo) does not mean undecided, it means every pattern layer is exposed.",
   },
   betaFlowFileGuideRuleNull: {
-    ko: "null은 비워 두고 레시피에서도 채우지 않는다는 뜻입니다. 칸 하나에도, \"params\", \"materials\", \"stages\" 전체에도 적을 수 있고, 전체에 적으면 그 안의 칸을 모두 비웁니다. 예/아니오나 방식을 묻는 칸을 비우면 화면의 기본 답이 됩니다. \"layers\"에 적은 null은 뺀 것과 같습니다. 목록이 두께를 정해 둔 박막과 기판의 두께 칸은 비울 수 없어서 null을 적어도 정해진 값이 들어갑니다.",
-    en: "Write null to keep a box empty and stop a recipe filling it. It works on one box and on the whole of \"params\", \"materials\" or \"stages\", where it empties every box inside. A yes-or-no or a which-way question left empty takes the page's default answer. On \"layers\", null is the same as leaving it out. The thickness of a film or a substrate whose list entry fixes it cannot be empty, so null there still gets the fixed value.",
+    ko: "null은 비워 두고 레시피에서도 채우지 않는다는 뜻입니다. 칸 하나에도, \"params\", \"materials\", \"stages\" 전체에도 적을 수 있고, 전체에 적으면 그 안의 칸을 모두 비웁니다. 예/아니오나 방식을 묻는 칸을 비우면 화면의 기본 답이 됩니다. \"layers\"에 적은 null은 뺀 것과 같습니다. 목록이 두께를 정해 둔 박막과 기판의 두께 칸은 비울 수 없어서 null을 적어도 정해진 값이 들어갑니다. 식각에서 편집기가 채우는 칸은 4절의 식각에 있습니다.",
+    en: "Write null to keep a box empty and stop a recipe filling it. It works on one box and on the whole of \"params\", \"materials\" or \"stages\", where it empties every box inside. A yes-or-no or a which-way question left empty takes the page's default answer. On \"layers\", null is the same as leaving it out. The thickness of a film or a substrate whose list entry fixes it cannot be empty, so null there still gets the fixed value. The boxes the editor fills in on an etch are under the etch in section 4.",
   },
   betaFlowFileGuideRuleRecipe: {
     ko: "레시피 이름을 적고 값을 빼면 그 레시피의 값이 채워집니다. 값을 함께 적으면 적은 값이 들어가고, 그 값이 레시피와 다르면 레시피 이름은 빠집니다. \"stages\"를 적으면 레시피의 단계 전부가 적은 단계로 바뀌고, 적지 않은 단계나 단계 안의 값은 채워지지 않습니다.",
@@ -5278,6 +5280,10 @@ export const dictionary = {
   betaFlowFileGuideListed: { ko: "목록의 이름만", en: "listed names only" },
   betaFlowFileGuideOpen: { ko: "목록에 없는 이름도 됩니다", en: "other names are fine" },
   betaFlowFileGuideNone: { ko: "지금은 목록이 비어 있습니다", en: "nothing is listed right now" },
+  betaFlowFileGuideEtchFill: {
+    ko: "레지스트를 마스크로 쓰는 식각에서 하드 베이크와 \"resistThicknessNm\"을 비워 두면 편집기가 레지스트 목록에 적힌 하드 베이크와, 같은 레지스트를 올린 앞 도포 스텝의 두께로 채웁니다. null을 적어도 채웁니다. 다르게 하려면 값을 적고, 하드 베이크를 하지 않으려면 \"hardBake\": \"no\"를 적습니다.",
+    en: "In an etch masked by a resist, if you leave the hard bake and \"resistThicknessNm\" empty, the editor fills in the hard bake listed for the resist and the thickness of the coat above it in the same resist. It does so for null as well. Write the values to have others, and \"hardBake\": \"no\" for no hard bake.",
+  },
   betaFlowFileGuideNoEquipment: { ko: "\"equipment\"를 적지 않는 스텝입니다.", en: "This step takes no \"equipment\"." },
   betaFlowFileGuideExample: { ko: "5. 예시", en: "5. An example" },
   betaFlowFileGuideExampleSays: {
@@ -5353,6 +5359,9 @@ export const dictionary = {
     en: "The file is over {max}, so it cannot be put back in",
   },
   betaFlowFileFilledRecipe: { ko: "레시피에서 채운 칸: {boxes}", en: "Filled in from the recipe: {boxes}" },
+  // A figure the row does not hold yet, so the line carries it: 비워 둔 칸 is one left out and one written null.
+  betaFlowFileFilledEditor: { ko: "비워 둔 칸에 편집기가 채울 값: {values}", en: "Left empty, so the editor fills in: {values}" },
+  betaFlowFileTypedMark: { ko: "직접 입력", en: "typed in" },
   betaFlowFileFilledList: { ko: "목록이 정한 값: {boxes}", en: "Fixed by the list: {boxes}" },
   betaFlowFileChanged: {
     ko: "검사한 뒤 목록이 바뀌어 내용이 달라졌습니다. 아직 만들지 않았으니 다시 확인해 주세요.",

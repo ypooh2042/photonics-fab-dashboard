@@ -47,7 +47,7 @@ export function nth(place: Place, index: number): Place {
 export const MAX_REMARKS = 200;
 
 export interface Remarks {
-  readonly add: (place: Place, says: string, value?: unknown) => void;
+  readonly add: (place: Place, says: string, value?: unknown, about?: readonly string[]) => void;
   readonly kept: () => readonly Remark[];
   readonly count: () => number;
 }
@@ -57,7 +57,7 @@ export function remarks(lang: Lang, max: number): Remarks {
   const held: Remark[] = [];
   let count = 0;
   return {
-    add: (place, says, value) => {
+    add: (place, says, value, about) => {
       count += 1;
       if (held.length >= max) return;
       held.push({
@@ -65,6 +65,7 @@ export function remarks(lang: Lang, max: number): Remarks {
         path: place.path === "" ? null : place.path,
         says,
         value: value === undefined ? null : shown(value),
+        ...(about === undefined ? {} : { about }),
       });
     },
     kept: () => held,

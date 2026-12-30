@@ -19,6 +19,8 @@ export interface Remark {
   readonly says: string;
   /** What the file wrote there, cut short. Null when the point is that nothing is there. */
   readonly value: string | null;
+  /** The boxes `says` names, by their keys, where it names any but its own place. No language's, for the fingerprint. */
+  readonly about?: readonly string[];
 }
 
 export function say(key: DictKey, lang: Lang, values: Readonly<Record<string, string | number>> = {}): string {

@@ -41,8 +41,9 @@ function recipesNamed(stepType: StepType, materials: PickedStep["materials"]): r
  * A prep step that names no substrate takes the flow's own, which is what adding
  * one in the editor does (`chipSubstrate`, flows.ts). Beyond that only a recipe
  * fills; what a list fixes is put in afterwards (flow-file-locks.ts). The editor
- * also fills a hard bake from the resist an etch names, and does it as a box is
- * drawn, so a step made here gets that one there.
+ * also fills an etch's hard bake and mask thickness, off its resist and the coat
+ * above, and does it as the page opens, so a step made here gets those there and
+ * the preview says what they will be (`openedAt`, flow-file-preview.ts).
  */
 export function filledStep(
   stepType: StepType,
