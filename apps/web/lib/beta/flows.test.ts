@@ -5,7 +5,7 @@ import { MAX_TYPED_CHOICE } from "./choice";
 import { bookingFixOf, prepBefore } from "./booking-fix";
 import { COMMISSION_BODY } from "./commissions";
 import type { ActiveCaller, AdminCaller } from "./session";
-import { STEP_TYPES, carriesRequestDocument, catalogsOf, type CatalogOptionId } from "./step-registry";
+import { STEP_TYPES, carriesRequestDocument, type CatalogOptionId } from "./step-registry";
 import { frontierAfterPress, progressOf } from "./flow-progress";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 import { asChoices } from "./testing/choices";
@@ -32,7 +32,6 @@ type Modules = {
   deleteCatalogOption: typeof import("./step-catalog").deleteCatalogOption;
   newCatalogOptionSchema: typeof import("./step-catalog").newCatalogOptionSchema;
   offeredOptions: typeof import("./step-catalog").offeredOptions;
-  MAX_RESOLVE_IDS: typeof import("./step-catalog").MAX_RESOLVE_IDS;
   storeStepRequestDocument: typeof import("./step-files").storeStepRequestDocument;
   getStorageUsage: typeof import("./storage").getStorageUsage;
 };
@@ -307,7 +306,6 @@ beforeEach(async () => {
     deleteCatalogOption: catalog.deleteCatalogOption,
     newCatalogOptionSchema: catalog.newCatalogOptionSchema,
     offeredOptions: catalog.offeredOptions,
-    MAX_RESOLVE_IDS: catalog.MAX_RESOLVE_IDS,
   };
 });
 
@@ -2640,18 +2638,6 @@ describe("the materials a flow names, read back", () => {
 
     expect(flow.steps[0].plannedMaterials).toEqual(asChoices({ cleaning_chemistry: 987_654 }));
     expect([...mod.namedMaterials(flow.steps).keys()]).toEqual([]);
-  });
-
-  /**
-   * resolveOptions binds one SQL variable per id and throws past its cap rather
-   * than answering short. Nothing in this unit can reach it, and this is the
-   * arithmetic that says so, so raising MAX_FLOW_STEPS or giving a step type a
-   * third catalog fails here instead of at a reader.
-   */
-  it("cannot ask resolveOptions for more ids than it accepts, however long a flow gets", () => {
-    const widest = Math.max(...STEP_TYPES.map((stepType) => catalogsOf(stepType).length));
-
-    expect(mod.MAX_FLOW_STEPS * widest).toBeLessThanOrEqual(mod.MAX_RESOLVE_IDS);
   });
 });
 

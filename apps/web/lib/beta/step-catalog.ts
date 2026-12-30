@@ -177,39 +177,33 @@ export function offeredOptions(caller: ActiveCaller): CatalogListing {
  * The seam for the unit that stores steps. Nothing renders a step yet, so this
  * has tests and no page.
  *
- * Capped because each id becomes one bound parameter, and past SQLite's
- * variable limit prepare throws rather than returning a short answer. A caller
- * with more ids than this is rendering a page of steps and should ask per page.
- *
- * RAISED FROM 500 WHEN A STEP TYPE GOT A THIRD CATALOG, which is the failure
- * flows.test.ts was written to produce: 200 steps naming three catalogs each is
- * 600 ids, and the arithmetic there is what caught it rather than a reader
- * throwing on somebody's long flow. The two lithography steps are the three,
- * because each picks a recipe beside the resist and the developer it fills in.
+ * Asked in runs of MAX_RESOLVE_IDS, because each id becomes one bound parameter
+ * and past SQLite's variable limit prepare throws rather than returning a short
+ * answer. It used to throw past one run and leave each caller to stay under it.
+ * Nothing bounds how many rows a flow's stages name, so a flow of 901 materials
+ * made from a file (flow-file-read.ts) turned its owner's listing, its page and
+ * its download into a 500, and the callers that did split their ids were each
+ * remembering it alone.
  *
  * 900 and not 1000, so the headroom is to the 999 that SQLite's own
  * `SQLITE_MAX_VARIABLE_NUMBER` defaulted to before 3.32 rather than to the
  * 32766 this build actually allows. The bound exists to be wrong on the safe
  * side of a limit this code does not read.
- *
- * THE PINNED ARITHMETIC IS A FLOOR AND NOT THE WHOLE COUNT. `MAX_FLOW_STEPS`
- * times the widest catalog list is the part a change can get wrong by hand, and
- * it is what that test holds; `namedMaterials` also collects every stage
- * material a flow names, which no arithmetic bounds and the caller's own set
- * collapses to the number of rows the lab holds. That function says it in full.
  */
 export const MAX_RESOLVE_IDS = 900;
 
 export function resolveOptions(
   ids: readonly CatalogOptionId[],
 ): ReadonlyMap<CatalogOptionId, CatalogOption> {
-  if (ids.length === 0) return new Map();
-  if (ids.length > MAX_RESOLVE_IDS) {
-    throw new Error(`resolveOptions was given ${ids.length} ids; the cap is ${MAX_RESOLVE_IDS}`);
-  }
-  const rows = getDb()
-    .prepare(`${SELECT_OPTIONS} WHERE o.id IN (${ids.map(() => "?").join(", ")})`)
-    .all(...ids) as OptionRow[];
+  const runs = Array.from({ length: Math.ceil(ids.length / MAX_RESOLVE_IDS) }, (_, at) =>
+    ids.slice(at * MAX_RESOLVE_IDS, (at + 1) * MAX_RESOLVE_IDS),
+  );
+  const rows = runs.flatMap(
+    (run) =>
+      getDb()
+        .prepare(`${SELECT_OPTIONS} WHERE o.id IN (${run.map(() => "?").join(", ")})`)
+        .all(...run) as OptionRow[],
+  );
   return new Map(
     rows.map((row) => {
       const option = optionFrom(row);
