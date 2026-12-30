@@ -21,6 +21,8 @@ import { storedMarks } from "./layout-marks";
 import { displayLayoutName, marksLayoutName, parseLayoutName, positiveLayoutName } from "./layout-name";
 import { RESIST_TONES, type ResistTone } from "./step-registry";
 import type { ActiveCaller } from "./session";
+import type { FlowReader } from "./flow-shares";
+import { extentRatio, previewBox } from "./layout-extent";
 import type { SlotRunner } from "./slots";
 import { assertWithinQuota, layoutStorageDir, type LayoutFile } from "./storage";
 
@@ -231,6 +233,7 @@ interface LayoutRow {
   analysis_failure: string | null;
   pending_conversion_json: string | null;
   created_at: string;
+  deleted_at: string | null;
 }
 
 /**
@@ -241,7 +244,7 @@ interface LayoutRow {
 const SELECT_LAYOUT_COLUMNS = `
   SELECT l.id, l.owner_user_id, l.original_filename, l.layers_json, l.align_marks_json,
          l.bbox_xmin_um, l.bbox_ymin_um, l.bbox_xmax_um, l.bbox_ymax_um,
-         l.gds_file_id, l.svg_file_id, l.pattern_svg_file_id, l.tone, l.created_at,
+         l.gds_file_id, l.svg_file_id, l.pattern_svg_file_id, l.tone, l.created_at, l.deleted_at,
          l.analysis_state, l.analysis_failure, l.pending_conversion_json,
          f.byte_size AS gds_byte_size, p.kind AS preview_kind
     FROM layouts l
@@ -1148,6 +1151,37 @@ export function layoutLayersAsRunner(
     .prepare(`${SELECT_LAYOUT_COLUMNS} WHERE l.id = ? AND l.deleted_at IS NULL AND l.analysis_state = ?`)
     .get(id, LAYOUT_ANALYSIS_MOVES.finish.to) as LayoutRow | undefined;
   return row === undefined ? null : readyFrom(row).layers;
+}
+
+/** What a shared flow says about its layout: the name, and the picture where there is one. */
+export interface SharedLayout {
+  readonly name: string;
+  /** The owner deleted it and the flow still names it. The page says so, for SELECT_CHIP_SUMMARIES' reason. */
+  readonly deleted: boolean;
+  /** Present only where findPreviewFileAsReader has a picture to serve. `ratio` is LayoutPreview's. */
+  readonly preview: { readonly ratio: number | null } | null;
+}
+
+/** The layout of the flow a link opens, or null for a flow drawn from none. */
+export function layoutAsReader(reader: FlowReader): SharedLayout | null {
+  const row = getDb()
+    .prepare(
+      `${SELECT_LAYOUT_COLUMNS}
+         JOIN chips c ON c.layout_id = l.id AND c.owner_user_id = l.owner_user_id
+        WHERE c.id = ?`,
+    )
+    .get(reader.chipId) as LayoutRow | undefined;
+  if (row === undefined) return null;
+  if (row.deleted_at !== null) return { name: row.original_filename, deleted: true, preview: null };
+  const entry = entryFrom(row);
+  return {
+    name: entry.originalFilename,
+    deleted: false,
+    preview:
+      isReadyLayout(entry) && entry.previewFileId !== null
+        ? { ratio: extentRatio(previewBox(entry)) }
+        : null,
+  };
 }
 
 /**

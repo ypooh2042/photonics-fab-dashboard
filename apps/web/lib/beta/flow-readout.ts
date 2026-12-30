@@ -6,16 +6,19 @@ import { measuredEtches } from "./etch-records";
 import { paramsAsRun } from "./exposure-current";
 import { withUnit } from "./fact-run";
 import { describeLines, figureText, labelled, namedValue, type NamedValue } from "./flow-fields";
-import { namedMaterials, ownFlowSteps, slotCurrentsOf, type ChipId, type FlowStep } from "./flows";
-import { materialName, materialViewsOf } from "./material-view";
+import { namedMaterials, ownFlowSteps, slotCurrentsOf, type ChipFlow, type ChipId, type FlowStep } from "./flows";
+import { listedMaterialIds, materialName, materialViewsOf } from "./material-view";
 import { measuredBoxesOf, offeredMeasurement, resistThicknessesIn } from "./measured-fields";
 import type { ActiveCaller } from "./session";
+import { resolveOptions } from "./step-catalog";
 import {
   STEP_REGISTRY,
   labelFor,
   pickedCatalogsOf,
   type CatalogOption,
   type CatalogOptionId,
+  type MaterialChoice,
+  type StepMaterials,
   type StepType,
 } from "./step-registry";
 
@@ -24,9 +27,9 @@ import {
  * it.
  *
  * `공정 스텝별 정보를 한눈에 볼 수 있게 줄글로 주루룩 띄워주는 기능.` The listing's
- * eye opens a whole flow this way, the slot holdings page prints a commissioned
- * flow this way, and a machine's 사용 이력 prints the same 실측값, so the words are
- * made here once.
+ * eye opens a whole flow this way, a share link's page prints one this way, the
+ * slot holdings page prints a commissioned flow this way, and a machine's 사용
+ * 이력 prints the same 실측값, so the words are made here once.
  */
 
 type Translator = (key: DictKey) => string;
@@ -137,6 +140,9 @@ export interface StepReadout {
   readonly note: string | null;
 }
 
+/** What is printed of a step, for a reader who is not told which row it is. */
+export type StepText = Omit<StepReadout, "stepId">;
+
 /**
  * Every flow this person owns, by chip. A flow with no steps has no entry.
  *
@@ -148,17 +154,57 @@ export function flowReadouts(
   lang: Lang,
 ): ReadonlyMap<ChipId, readonly StepReadout[]> {
   const t: Translator = (key) => translate(key, lang);
-  const machineNames = new Map(
-    listEquipmentByGroup().flatMap((listing) =>
-      listing.machines.map((machine) => [machine.id as number, machine.name] as const),
-    ),
-  );
   const etchLines = new Map(
     measuredEtches({ ownerUserId: caller.userId }).records.map(
       (record) => [record.stepId, etchResultLine(record.measurement, t)] as const,
     ),
   );
-  const flows = ownFlowSteps(caller);
+  return readoutsOf(ownFlowSteps(caller), etchLines, lang);
+}
+
+/**
+ * One flow the caller has already been allowed to read, for the page a share
+ * link opens. Each measured etch is asked for by its own step, so nothing of the
+ * owner's other flows is read.
+ */
+export function flowReadoutOf(flow: ChipFlow, lang: Lang): readonly StepReadout[] {
+  const t: Translator = (key) => translate(key, lang);
+  const etchLines = new Map(
+    flow.steps
+      .filter((step) => step.stepType === "etch" && step.actualParams !== null)
+      .flatMap((step) => measuredEtches({ stepId: step.id }).records)
+      .map((record) => [record.stepId, etchResultLine(record.measurement, t)] as const),
+  );
+  return readoutsOf(new Map([[flow.chip.id, flow.steps]]), etchLines, lang).get(flow.chip.id) ?? [];
+}
+
+/**
+ * What the chip is made of, or null where nobody said. The flow's own 칩 준비
+ * answers first and what the chip was started on second, which is the order the
+ * etch reading takes them in.
+ */
+export function substrateNameOf(flow: ChipFlow, startedOn: MaterialChoice | null, lang: Lang): string | null {
+  const prepared = flow.steps.find((step) => step.stepType === "chip_prep")?.plannedMaterials as
+    | StepMaterials
+    | undefined;
+  const substrate = prepared?.substrate ?? startedOn;
+  if (substrate === null) return null;
+  const materials: StepMaterials = { substrate };
+  const [view] = materialViewsOf(["substrate"], materials, resolveOptions(listedMaterialIds(materials)));
+  return view === undefined ? null : materialName(view, lang, (key) => translate(key, lang));
+}
+
+function readoutsOf(
+  flows: ReadonlyMap<ChipId, readonly FlowStep[]>,
+  etchLines: ReadonlyMap<number, string | null>,
+  lang: Lang,
+): ReadonlyMap<ChipId, readonly StepReadout[]> {
+  const t: Translator = (key) => translate(key, lang);
+  const machineNames = new Map(
+    listEquipmentByGroup().flatMap((listing) =>
+      listing.machines.map((machine) => [machine.id as number, machine.name] as const),
+    ),
+  );
   const slotCurrents = slotCurrentsOf([...flows.keys()]);
   return new Map(
     [...flows].map(([chipId, steps]) => {

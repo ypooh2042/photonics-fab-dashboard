@@ -12,6 +12,7 @@ import { clearEquipmentOwnerships } from "./equipment-owners";
 import { matchesPersonDeleteConfirmPhrase } from "./confirm-phrase";
 import { AccountError } from "./errors";
 import type { UserId } from "./ids";
+import { deleteSharesOf } from "./flow-shares";
 import { deleteLayoutRows } from "./layouts";
 import { deleteAllSessions, type AdminCaller } from "./session";
 import { deleteStepFileRows, ownedStepFiles, removeStepFileBytes } from "./step-files";
@@ -37,8 +38,8 @@ function identityOf(subject: UserId): AccountIdentity {
 /**
  * Retires an approved account. Keeps the id, the display name and the email;
  * clears the login id, the password, every session, the capability grant, every
- * machine they were the lab's 담당자 for, the layouts, the stored files and the
- * login ledger for the id being released.
+ * machine they were the lab's 담당자 for, the layouts, the stored files, the
+ * read-only links to their flows and the login ledger for the id being released.
  *
  * THE DICING REQUEST SHEETS GO TOO, FROM 0047, AND THAT IS A BEHAVIOUR CHANGE.
  * While the table had no owner these bytes were nobody's and the sheet outlived
@@ -73,6 +74,7 @@ export function retireAccount(
     deleteLayoutRows(db, subject);
     deleteLayoutFileRows(db, subject);
     deleteStepFileRows(db, subject);
+    deleteSharesOf(db, subject);
     deleteAllSessions(db, subject);
     revokeSlotOperator(db, subject);
     // Beside the grant, and for a different reason. The grant goes because the

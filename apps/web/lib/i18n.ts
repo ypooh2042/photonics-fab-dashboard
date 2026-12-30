@@ -4678,6 +4678,61 @@ export const dictionary = {
     ko: "공공기관이 아닌 기업체 장비는 따로 검색해서 찾아야 합니다.",
     en: "Equipment at companies rather than public institutions has to be searched for separately.",
   },
+  // Flow share: the 공유 press on a flow's page, its popup, the mark on 내 공정
+  // and the page the link opens. {days} is FLOW_SHARE_DAYS and {when} the moment
+  // the link ends.
+  betaShareOpen: { ko: "공유", en: "Share" },
+  betaShareHeading: { ko: "읽기 전용 링크로 공유", en: "Share a read-only link" },
+  betaShareScope: {
+    ko: "받은 분은 이 공정의 스텝별 계획값, 장비, 메모, 진행, 실측값과 레이아웃 미리보기를 최신 내용으로 읽습니다. GDS 원본, 다이싱 의뢰서, 모의 Job과 다른 공정은 보이지 않고, 아무것도 고칠 수 없습니다.",
+    en: "Whoever has the link reads this flow as it stands now: each step's planned values, equipment, notes, progress and measurements, and the layout preview. They do not see the GDS file, the dicing request, mock Jobs or your other flows, and they cannot change anything.",
+  },
+  betaShareNeeds: {
+    ko: "링크를 열려면 공용 비밀번호와 승인된 계정이 필요합니다. 링크는 만든 때부터 {days}일 동안 열립니다.",
+    en: "Opening the link takes the shared password and an approved account. It works for {days} days from when you make it.",
+  },
+  betaShareReading: { ko: "지금 열리는 링크가 있는지 확인하는 중...", en: "Checking for a link that works now..." },
+  betaShareReadAgain: { ko: "다시 확인", en: "Check again" },
+  betaShareMake: { ko: "링크 만들기", en: "Make a link" },
+  betaShareMaking: { ko: "만드는 중...", en: "Making..." },
+  betaShareLink: { ko: "공유 링크", en: "Share link" },
+  betaShareCopy: { ko: "링크 복사", en: "Copy link" },
+  betaShareCopied: { ko: "링크를 복사했습니다.", en: "Link copied." },
+  betaShareCopyBlocked: {
+    ko: "브라우저가 복사를 막았습니다. 위 칸에 주소를 골라 두었으니 직접 복사하세요.",
+    en: "Your browser blocked the copy. The address above is selected, so copy it by hand.",
+  },
+  betaShareEnds: { ko: "{when}까지 열립니다.", en: "Opens until {when}." },
+  betaShareStop: { ko: "공유 중단", en: "Stop sharing" },
+  betaShareStopping: { ko: "중단하는 중...", en: "Stopping..." },
+  betaShareStopSays: {
+    ko: "중단하면 이 링크는 바로 닫힙니다. 다시 공유하면 새 링크가 만들어집니다.",
+    en: "Stopping closes this link at once. Sharing again makes a new link.",
+  },
+  betaShareStopped: { ko: "공유를 중단했습니다.", en: "Sharing stopped." },
+  betaShareChanged: {
+    ko: "다른 창에서 새 링크가 만들어져 중단하지 않았습니다. 지금 열리는 링크는 아래와 같습니다.",
+    en: "A new link was made in another window, so nothing was stopped. The link that works now is below.",
+  },
+  betaShareUnsaved: {
+    ko: "아직 저장되지 않은 값이 있습니다. 링크에는 저장된 값만 보입니다.",
+    en: "Some values are not saved yet. The link shows only what is saved.",
+  },
+  betaShareMark: { ko: "공유 중", en: "shared" },
+  betaShareReadOnly: {
+    ko: "읽기 전용으로 공유받은 공정입니다. 이 페이지에서는 수정할 수 없습니다.",
+    en: "This flow was shared with you to read. Nothing here can be changed.",
+  },
+  betaShareOwner: { ko: "공유한 사람", en: "Shared by" },
+  betaShareMode: { ko: "전자빔 공정", en: "E-beam work" },
+  betaShareSubstrate: { ko: "기판", en: "Substrate" },
+  betaShareLinkEnds: { ko: "링크 유효기간", en: "Link works until" },
+  betaShareFlowHeading: { ko: "공정 플로우", en: "Process flow" },
+  betaShareClosedHeading: { ko: "열 수 없는 링크입니다", en: "This link does not open" },
+  betaShareClosedReason: {
+    ko: "링크를 보낸 분에게 새 링크를 받으세요.",
+    en: "Ask the person who sent it for a new one.",
+  },
   // The first-use guides. lib/beta/guides.ts says which card each line is on.
   betaGuideChips: { ko: "내 공정 안내", en: "My process guide" },
   betaGuideLayouts: { ko: "내 레이아웃 안내", en: "My layouts guide" },

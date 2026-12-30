@@ -254,6 +254,7 @@ export default async function BetaChipFlowPage({
         machinesByGroup: machines,
         lang: await getServerLang(),
       }),
+      createdAt: flow.chip.createdAt,
       // The first booked commission that names a slot carrying requirements.
       // One chip can hold several commissions, and a chip cut to two sizes is
       // not a thing, so the first answer is the answer and a second slot

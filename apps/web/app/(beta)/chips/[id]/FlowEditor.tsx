@@ -88,6 +88,7 @@ import ChipTags from "./ChipTags";
 import FlowPdfButton from "./FlowPdfButton";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
+import FlowShare from "./FlowShare";
 import StepDetail, { type Draft } from "./StepDetail";
 
 /**
@@ -251,6 +252,8 @@ export interface ChipView {
   readonly flowFinished: boolean;
   /** What ChipCompletion's popup asks before the flow is closed. */
   readonly completionReview: CompletionReview;
+  /** Which flow this page is showing, for 공유 to be held to: ChipSeen in lib/beta/flows.ts. The page always sends it, and without it 공유 finds no flow. */
+  readonly createdAt?: string;
 }
 
 /** A value with the keys of every object in it in one order, however deep, because the row is written in the schema's order and a box in the order it was typed. */
@@ -1899,6 +1902,7 @@ export default function FlowEditor({
             onFilled={takeFills}
           />
           <FlowPdfButton chipId={chip.id} hasJobs={steps.some((step) => (step.rehearsals?.length ?? 0) > 0)} flush={flush} />
+          <FlowShare key={`${chip.id} ${chip.createdAt}`} chipId={chip.id} createdAt={chip.createdAt ?? ""} onBeforeAsk={flush} />
         </div>
       </div>
 

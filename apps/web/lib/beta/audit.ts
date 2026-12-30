@@ -206,6 +206,36 @@ export function recordTimetablePlacementAudit(
   );
 }
 
+/**
+ * A designer letting other people read one flow, or taking it back. No other
+ * write to a flow is recorded; this one is because it lets somebody in.
+ *
+ * The token is left out, so reading this table opens nothing. entity_id is the
+ * chip, whose number SQLite may give to another one after a delete, so a row is
+ * read together with its time.
+ */
+export interface FlowShareAuditEvent {
+  readonly chipId: number;
+  readonly change: "created" | "stopped";
+  readonly expiresAt: string;
+}
+
+export function recordFlowShareAudit(
+  db: Database.Database,
+  actor: AuditActor,
+  event: FlowShareAuditEvent,
+): void {
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, ?, 'chips', ?, NULL, ?)`,
+  ).run(
+    actorString(actor),
+    `flow_share.${event.change}`,
+    event.chipId,
+    JSON.stringify({ expiresAt: event.expiresAt }),
+  );
+}
+
 export function recordAudit(db: Database.Database, actor: AuditActor, event: AccountAuditEvent): void {
   const { action, ...payload } = event;
   db.prepare(

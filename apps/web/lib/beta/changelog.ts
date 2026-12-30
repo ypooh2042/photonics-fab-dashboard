@@ -54,6 +54,13 @@ export const RELEASES: readonly Release[] = [
         ko: "공정 슬롯: 담당자가 슬롯에 저장된 전자빔 Job을 PDF로 내려받을 수 있습니다. 윈도우별 칩 배치 그림, 칩과 패턴의 중심 좌표, 도즈, 마커가 들어갑니다. 빠진 노광처럼 노광하기 전에 확인할 것은 첫 쪽 맨 위에 건수와 함께 나옵니다. 모의 JobMaker에서는 보고 있는 Batch 하나만 내려받습니다.",
         en: "Process slots: a process manager can now download a slot's saved e-beam Jobs as a PDF, with a chip placement drawing for each window, chip and pattern centres, doses and markers. Anything to check before exposing, such as an exposure no Batch places, is counted and listed at the top of the first page. In the mock JobMaker, the button downloads only the Batch on screen.",
       },
+      // flow-share: the read-only link
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "내 공정: 공정 편집 화면의 공유를 눌러 읽기 전용 링크를 만들 수 있습니다. 링크를 받은 분은 공용 비밀번호와 계정으로 로그인해 그 공정 하나의 최신 내용을 30일 동안 볼 수 있고, 고치거나 GDS 파일을 받을 수는 없습니다. 공유 중단을 누르면 링크가 바로 닫힙니다.",
+        en: "My process: press Share on a flow's page to make a read-only link. Whoever has it signs in with the shared password and their own account and reads that one flow, always up to date, for 30 days. They cannot change it or download the GDS file. Stop sharing closes the link at once.",
+      },
     ],
   },
   {
