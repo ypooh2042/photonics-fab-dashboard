@@ -87,6 +87,7 @@ import ChipName from "./ChipName";
 import ChipTags from "./ChipTags";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
+import FlowFileDownload from "./FlowFileDownload";
 import StepDetail, { type Draft } from "./StepDetail";
 
 /**
@@ -1897,6 +1898,7 @@ export default function FlowEditor({
             }}
             onFilled={takeFills}
           />
+          <FlowFileDownload chipId={chip.id} name={chip.name} onBeforeDownload={flush} />
         </div>
       </div>
 

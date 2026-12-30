@@ -38,6 +38,19 @@ export interface Release {
  */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.2",
+    date: "2026-12-30",
+    lines: [
+      // ── 플로우 파일 ──
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "플로우 파일: 공정 플로우를 JSON 파일로 받고, 파일로 새 플로우를 만들 수 있습니다. 내 공정의 파일로 만들기에서 설명서와 예시를 받아 파일과 함께 쓰는 AI에 올려 고친 뒤 그 파일을 넣으면, 만들어질 스텝을 먼저 보여 주고 고칠 곳은 한꺼번에 알려 줍니다. 내 플로우는 플로우 페이지의 파일로 받기로 받습니다.",
+        en: "Flow files: download a process flow as a JSON file, and make a new flow from one. Create from a file, on My process, has a guide and an example to give the AI assistant you use along with your file. Put the edited file in and it shows the steps it would make first, or lists everything to fix at once. Download as a file is on each flow's own page.",
+      },
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-12-23",
     lines: [

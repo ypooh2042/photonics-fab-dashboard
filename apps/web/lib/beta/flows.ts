@@ -25,6 +25,8 @@ import {
   type EquipmentId,
 } from "./equipment";
 import { exposureKindOf } from "./exposure-alignment";
+import { flowFileListsFor } from "./flow-file-lists";
+import { checkFlowFile } from "./flow-file-read";
 import { blocksOf, flatten, movedBlockTo, type FlowBlock } from "./flow-blocks";
 import { matchesDeleteConfirmName } from "./confirm-phrase";
 import { compareTags, settleTags } from "./chip-tags";
@@ -2489,6 +2491,57 @@ export function duplicateChip(
 }
 
 /**
+ * A flow made from a file (flow-file-read.ts), which is a text somebody else may
+ * have written.
+ *
+ * READ AGAIN HERE, and nothing of what the dialog was shown is taken: the lists
+ * can have moved since, and a caller can send a text it never had checked. In
+ * one transaction with the write, so what was read is what is made or nothing
+ * is.
+ *
+ * EVERY STEP GOES IN THROUGH `setStep`, the editor's own save. The file's reader
+ * holds the same rules in order to say them in words, and this is what keeps a
+ * rule added to the save from being one a file can walk past. No machine is
+ * filled in where the file names none, because a flow downloaded without one has
+ * to come back without one.
+ */
+export function createChipFromFile(
+  caller: ActiveCaller,
+  file: { readonly text: string; readonly name: string; readonly layoutId: LayoutId | null },
+): Chip {
+  const db = getDb();
+
+  const apply = db.transaction(() => {
+    const read = checkFlowFile(file.text, flowFileListsFor(caller, listChipTags(caller)), "ko");
+    if (!read.ok) throw new AccountError("flow_file_invalid", { problems: read.problems.length + read.more });
+    const { plan } = read;
+    const chip = createChip(caller, {
+      name: file.name,
+      layoutId: file.layoutId,
+      ebeamMode: plan.ebeamMode,
+      substrate: createdSubstrate(caller, plan.substrate),
+      tags: plan.tags,
+    });
+    for (const block of plan.blocks) {
+      const commissionId = block.commission ? insertCommission(db, chip.id) : null;
+      for (const step of block.steps) {
+        const id = appendStep(db, chip.id, { stepType: step.stepType, commissionId, equipmentId: null });
+        setStep(caller, id, {
+          plannedParams: step.params,
+          plannedMaterials: step.materials,
+          note: step.note,
+          equipmentId: step.equipmentId as EquipmentId | null,
+        });
+      }
+    }
+    placeInOrder(db, chip.id, (blocks) => blocks);
+    return chip;
+  });
+
+  return apply.immediate();
+}
+
+/**
  * A member's body in the copy, refused rather than quietly standalone.
  *
  * A miss is unreachable: the commissions were read in the same transaction as
@@ -3009,6 +3062,14 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
     name: chipNameSchema,
     layoutId: layoutIdSchema.nullable(),
   }),
+  // The text and not what the dialog read out of it: createChipFromFile says why.
+  // Its length is checkFlowFile's to refuse, in words.
+  z.object({
+    type: z.literal("create_chip_from_file"),
+    text: z.string(),
+    name: chipNameSchema,
+    layoutId: layoutIdSchema.nullable(),
+  }),
   // `seen` is optional here and required by the two deletes, which refuse its
   // absence as an out-of-date page. A 400 would tell the reader of one to check
   // what they entered.
@@ -3165,6 +3226,8 @@ function dispatchFlowCommand(caller: ActiveCaller, command: FlowCommand): FlowCo
     // designer pressed. The browser navigates by chip.id.
     case "duplicate_chip":
       return { chip: duplicateChip(caller, command.chipId, command.name, command.layoutId), step: null };
+    case "create_chip_from_file":
+      return { chip: createChipFromFile(caller, command), step: null };
     case "move_block": {
       const flow = moveBlock(caller, command.stepId, command.toPosition);
       return { chip: flow.chip, step: flow.steps.find((step) => step.id === command.stepId) ?? null };
