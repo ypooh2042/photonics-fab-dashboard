@@ -15,7 +15,7 @@ const NOTE_SIZE = 8.5;
 /** Room for the y figures on the left and for the +X at the right. */
 const LEFT_ROOM = 34;
 const RIGHT_ROOM = 26;
-/** Room for the chip names above the window and for the x figures under it. */
+/** Room for the +Y above the window, which the chip names stand clear of, and for the x figures under it. */
 const TOP_ROOM = 16;
 const BOTTOM_ROOM = 18;
 const LEGEND_LINE = 14;
@@ -154,8 +154,8 @@ const ORIGIN_SIZE = 6;
  * The origin's own figure, in the first corner of the axes no letter covers.
  * A pattern is most often centred, so its letter sits on the origin, and the
  * two printed over each other cost both. Where all four corners are taken the
- * figure is left out: the axes cross there, and the sentence above the drawing
- * says what the origin is.
+ * figure is left out: the axes cross there, and the sentence over the Batch's
+ * first window says what the origin is.
  */
 function originLabel(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
   const letters = letterGroups(figure.jobs.flatMap((job) => job.placements), scale).map((group) => ({
@@ -182,13 +182,35 @@ function originLabel(figure: WindowFigure, scale: Scale, faces: Faces): readonly
   return corner === undefined ? [] : label(faces, ORIGIN, corner, { size: ORIGIN_SIZE, color: INK.muted });
 }
 
+/** Clear space between two figures along the bottom edge. */
+const FIGURE_GAP = 1;
+
+/**
+ * The figures along the bottom edge: all of them, or every other one counted out
+ * from the middle where the drawing is too small to part them. The two ends are
+ * always there, and one that would touch an end gives way to it.
+ */
+function xFigures(figure: WindowFigure, scale: Scale, faces: Faces): readonly { readonly mm: number; readonly text: string }[] {
+  const all = figure.xTicks.flatMap(({ mm, label: text }) => (text === null ? [] : [{ mm, text }]));
+  const measure = faces.measure("regular", NOTE_SIZE);
+  type One = (typeof all)[number];
+  const apart = (one: One, other: One) =>
+    Math.abs(scale.x(one.mm) - scale.x(other.mm)) >= (measure(one.text) + measure(other.text)) / 2 + FIGURE_GAP;
+  if (all.every((one, at) => at === 0 || apart(all[at - 1], one))) return all;
+  const middle = all.findIndex((one) => one.mm === 0);
+  const ends = [all[0], all[all.length - 1]];
+  return all.filter(
+    (one, at) => ends.includes(one) || ((at - middle) % 2 === 0 && ends.every((end) => apart(one, end))),
+  );
+}
+
 /** The figures along the two edges and the two directions, all outside the drawing. */
 function scaleLabels(figure: WindowFigure, scale: Scale, faces: Faces, bottom: number): readonly PageOp[] {
   const muted = { size: NOTE_SIZE, color: INK.muted };
   const right = scale.x(figure.view.right);
   return [
-    ...figure.xTicks.flatMap(({ mm, label: text }) =>
-      text === null ? [] : label(faces, text, { x: scale.x(mm), y: bottom + 7 }, { ...muted, anchor: "middle" }),
+    ...xFigures(figure, scale, faces).flatMap(({ mm, text }) =>
+      label(faces, text, { x: scale.x(mm), y: bottom + 7 }, { ...muted, anchor: "middle" }),
     ),
     ...figure.yTicks.flatMap(({ mm }) =>
       mm % 5 !== 0
@@ -217,35 +239,56 @@ function chipOps(figure: WindowFigure, scale: Scale): readonly PageOp[] {
   }));
 }
 
-/** Wrap each name at its neighbours, with extra lines growing upwards.
- * A lone chip can use the whole width, even when the chip itself is narrow. */
+const NAME_SIZE = 10;
+const NAME_LINE = 13;
+/** Clear space either side of a name, so two of them never read as one. */
+const NAME_GAP = 3;
+/** Less room than this breaks a name into scraps, and more lines than this take over the figure. */
+const LEAST_NAME_ROOM = 36;
+const MOST_NAME_LINES = 10;
+
+/**
+ * Each chip's name above it, with extra lines growing upwards.
+ *
+ * THE MIDDLE OF A NAME IS ALWAYS OVER ITS OWN CHIP, because a cassette is loaded
+ * from this picture. A name may spread as far as halfway to the next chip's
+ * centre and to the edge of the paper, and is moved off its chip's centre for
+ * that room only while its middle stays over the chip.
+ *
+ * ALL OR NONE. Where one name does not fit, every name is a line above the
+ * figure, from the left, and those lines can cross a page boundary.
+ */
 function chipNames(figure: WindowFigure, scale: Scale, faces: Faces, width: number) {
   const { view } = figure;
-  const centres = figure.chips.flatMap(({ name, rect }) => {
-    const left = Math.max(rect.x, view.left);
-    const right = Math.min(rect.x + rect.width, view.right);
-    return left > right ? [] : [{ name, x: scale.x((left + right) / 2) }];
-  }).sort((a, b) => a.x - b.x);
-  const measure = faces.measure("semibold", 10);
-  // If names would take over the figure, print them as regular lines
-  // above it. Those can cross a page boundary without cropping the window.
-  const asList = () => ({ ops: [], height: 0, captions: centres.map(({ name }) => name) });
-  const cell = width / Math.max(1, centres.length);
-  if (cell < 36) return asList();
-  const ops: PageOp[] = [];
-  let height = 0;
-  for (const [at, chip] of centres.entries()) {
-    const lines = fitLines(chip.name, cell - 6, measure);
-    if (lines.length > 10) return asList();
-    height = Math.max(height, lines.length * 13);
-    for (const [i, line] of lines.entries()) {
-      const half = measure(line) / 2;
-      const x = Math.min((at + 1) * cell - half - 3, Math.max(at * cell + half + 3, chip.x));
-      const y = (i - lines.length) * 13 + 6;
-      ops.push(...label(faces, line, { x, y }, { size: 10, bold: true, anchor: "middle" }));
-    }
-  }
-  return { ops, height, captions: [] };
+  const chips = figure.chips
+    .flatMap(({ name, rect }) => {
+      const [left, right] = [Math.max(rect.x, view.left), Math.min(rect.x + rect.width, view.right)];
+      return left > right ? [] : [{ name, left: scale.x(left), right: scale.x(right), centre: scale.x((left + right) / 2) }];
+    })
+    .sort((a, b) => a.centre - b.centre);
+  const measure = faces.measure("semibold", NAME_SIZE);
+  const names = chips.map((chip, at) => {
+    const from = at === 0 ? 0 : (chips[at - 1].centre + chip.centre) / 2;
+    const to = at === chips.length - 1 ? width : (chip.centre + chips[at + 1].centre) / 2;
+    const roomiest = Math.min(chip.right, Math.max(chip.left, (from + to) / 2));
+    const room = 2 * Math.min(roomiest - from, to - roomiest);
+    if (room < LEAST_NAME_ROOM) return null;
+    const lines = fitLines(chip.name, room - NAME_GAP * 2, measure);
+    if (lines.length > MOST_NAME_LINES) return null;
+    const half = Math.max(...lines.map(measure)) / 2 + NAME_GAP;
+    return { lines, x: Math.min(to - half, Math.max(from + half, chip.centre)) };
+  });
+  const fitting = names.flatMap((name) => name ?? []);
+  if (fitting.length < names.length) return { ops: [], height: 0, captions: chips.map(({ name }) => name) };
+  return {
+    ops: fitting.flatMap(({ lines, x }) =>
+      lines.flatMap((line, at) =>
+        label(faces, line, { x, y: (at - lines.length) * NAME_LINE + 6 }, { size: NAME_SIZE, bold: true, anchor: "middle" }),
+      ),
+    ),
+    height: Math.max(0, ...fitting.map(({ lines }) => lines.length * NAME_LINE)),
+    captions: [],
+  };
 }
 
 function placementOps(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {

@@ -71,23 +71,43 @@ it("can be put off before the press, and again once the closing is refused", asy
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+const showCompletion = (closed: boolean) => act(async () => root.render(
+  <LanguageProvider initialLang="ko">
+    <ChipCompletion
+      chipId={1}
+      name="test"
+      closed={closed}
+      flowFinished
+      review={{ owed: [], fills: [], instruments: [] }}
+      onBeforeAsk={async () => {}}
+      onFilled={() => {}}
+    />
+  </LanguageProvider>,
+));
+
 it("keeps a failed direct completion out of the editor's action row", async () => {
-  await act(async () => root.render(
-    <LanguageProvider initialLang="ko">
-      <ChipCompletion
-        chipId={1}
-        name="test"
-        closed={false}
-        flowFinished
-        review={{ owed: [], fills: [], instruments: [] }}
-        onBeforeAsk={async () => {}}
-        onFilled={() => {}}
-      />
-    </LanguageProvider>,
-  ));
+  await showCompletion(false);
   await press("공정 최종 완료");
   await act(async () => answer(new Response("{}", { status: 500 })));
   expect(view.document.querySelector("dialog[open] [role=alert]")?.textContent).toBe("서버 오류가 발생했습니다.");
   await press("닫기");
   expect(view.document.querySelector("dialog[open]")).toBeNull();
 });
+
+it.each([[false, "공정 최종 완료", "처리 중..."], [true, "완료 되돌리기", "되돌리는 중..."]] as const)(
+  "keeps the focus on the button while it sends, and sends once (closed: %s)",
+  async (closed, label, sending) => {
+    await showCompletion(closed);
+    const button = [...view.document.querySelectorAll("button")].find((one) => one.textContent === label)!;
+    button.focus();
+    await press(label);
+    expect(button.textContent).toBe(sending);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(view.document.activeElement).toBe(button);
+    await press(sending);
+    expect(fetch).toHaveBeenCalledOnce();
+    await act(async () => answer(new Response("{}", { status: 500 })));
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+  },
+);

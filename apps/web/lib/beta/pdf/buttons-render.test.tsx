@@ -176,7 +176,7 @@ describe("the flow's button", () => {
     show(<FlowPdfButton chipId={7} hasJobs={false} flush={async () => [{ id: 1 }]} />);
     await press("플로우 PDF");
     expect(asked).toEqual([]);
-    expect(alert()).toContain("저장되지 않은 스텝");
+    expect(alert()).toBe("아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.");
   });
 });
 

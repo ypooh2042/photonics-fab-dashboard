@@ -14,7 +14,7 @@ A designer takes a flow out as a JSON file, has an assistant edit it with the gu
 
 ## How to get to it (user POV)
 
-Open 내 공정 and press `파일로 만들기` beside the heading. Pick a file, drop it anywhere on the dialog, or paste the text and press `검사`. Errors appear above the input. The preview puts differences first, then 플로우 이름, the layouts and the steps, and `공정 플로우 추가` makes the flow and opens it. To get a file out, open a flow and press `JSON 받기`.
+Open 내 공정 and press `파일로 만들기` beside the heading. Pick a file, drop it anywhere on the dialog, or paste the text and press `검사`. Errors appear above the input. The preview puts what to check first, then 플로우 이름, the layouts and the steps, and `공정 플로우 추가` makes the flow and opens it. To get a file out, open a flow and press `JSON 받기`.
 
 ## Driving it with control-fab
 

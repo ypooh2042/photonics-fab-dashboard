@@ -4865,8 +4865,8 @@ export const dictionary = {
     en: "The server could not be reached. Check your connection and try again.",
   },
   betaPdfUnsaved: {
-    ko: "저장되지 않은 스텝이 있습니다. 저장한 뒤 PDF를 다시 받아 주세요.",
-    en: "Save your changes to all steps before downloading the PDF.",
+    ko: "아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.",
+    en: "Some values are not saved yet. Try again once they are.",
   },
   betaPdfIncludeJobs: { ko: "저장된 전자빔 Job 포함", en: "Include saved e-beam Jobs" },
   betaPdfSlotNoBatch: {
@@ -5306,8 +5306,8 @@ export const dictionary = {
   betaFlowFileDownload: { ko: "JSON 받기", en: "Get JSON" },
   betaFlowFileDownloading: { ko: "받는 중...", en: "Saving..." },
   betaFlowFileDownloadUnsaved: {
-    ko: "저장되지 않은 값이 있습니다. 저장한 뒤 JSON을 다시 받아 주세요.",
-    en: "Save your changes before downloading the JSON file.",
+    ko: "아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.",
+    en: "Some values are not saved yet. Try again once they are.",
   },
   betaFlowFileImport: { ko: "파일로 만들기", en: "From file" },
   betaFlowFilePreview: { ko: "새 플로우 미리보기", en: "Preview new flow" },
@@ -5375,7 +5375,7 @@ export const dictionary = {
     ko: "목록에 없는 이름이 이 밖에 {count}곳 더 있습니다",
     en: "Names that are on no list: {count} more",
   },
-  betaFlowFileNotices: { ko: "파일과 다르게 들어가는 값", en: "Values that differ from the file" },
+  betaFlowFileNotices: { ko: "만들기 전에 확인할 것", en: "Check before you add this flow" },
   betaFlowFileOther: { ko: "다른 파일 넣기", en: "Choose another file" },
 } as const;
 

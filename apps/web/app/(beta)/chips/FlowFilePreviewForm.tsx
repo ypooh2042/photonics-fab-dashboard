@@ -32,9 +32,9 @@ const MOVED: readonly string[] = [ACCOUNT_ERROR_KEYS.flow_file_changed, ACCOUNT_
  * A LAYOUT IS SENT ONLY WHERE ITS NAME IS ON THE SCREEN. The list came with the
  * check, so one uploaded since the page was opened is in it.
  *
- * File differences come first. The layout picker and its one warning stay
- * together above the steps, so changing layouts never leaves a second copy
- * of the warning elsewhere in a long preview.
+ * What the file leaves to check comes first. The layout picker and its one
+ * warning stay together above the steps, so changing layouts never leaves a
+ * second copy of the warning elsewhere in a long preview.
  */
 export default function FlowFilePreviewForm({
   answer,

@@ -86,6 +86,7 @@ export default function ChipCompletion({
   }
 
   async function press() {
+    if (busy) return;
     if (closed || (review.owed.length === 0 && review.fills.length === 0)) {
       await send(!closed);
       return;
@@ -105,7 +106,8 @@ export default function ChipCompletion({
           prominence: closed ? "secondary" : "primary",
           tone: closed ? "danger" : "neutral",
         })}
-        disabled={busy}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
         onClick={() => void press()}
       >
         {t(

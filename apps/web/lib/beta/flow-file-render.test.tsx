@@ -292,7 +292,9 @@ describe("JSON 받기", () => {
     );
     await press("JSON 받기");
     expect(fetched).not.toHaveBeenCalled();
-    expect(host.querySelector("dialog[open]")?.textContent).toContain("저장되지 않은 값이 있습니다");
+    expect(host.querySelector("dialog[open]")?.textContent).toContain(
+      "아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.",
+    );
     await press("닫기");
 
     unsaved = [];
