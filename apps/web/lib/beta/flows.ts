@@ -48,6 +48,7 @@ import {
   type StepStanding,
 } from "./step-commission";
 import { booksAsStandaloneStep } from "./slot-coverage";
+import type { FlowReader } from "./flow-shares";
 import type { SlotRunner } from "./slots";
 import type { ActiveCaller } from "./session";
 import { choiceSchema, listedIdOf, readStoredChoice, type Choice } from "./choice";
@@ -300,6 +301,8 @@ export interface ChipSummary extends Chip {
    * 가장 최근에 작업한 공정 by it.
    */
   readonly updatedAt: string;
+  /** Whether a read-only link to this flow opens now. flow-shares.ts owns the link. */
+  readonly shared: boolean;
 }
 
 export { MAX_FLOW_STEPS };
@@ -402,7 +405,8 @@ const SELECT_CHIPS = `
  */
 const SELECT_CHIP_SUMMARIES = `
   SELECT c.id, c.owner_user_id, c.name, c.layout_id, c.ebeam_mode, c.completed_at, ${TAGS_OF_C} AS tags, c.created_at,
-         l.original_filename AS layout_name, l.deleted_at AS layout_deleted_at, c.updated_at
+         l.original_filename AS layout_name, l.deleted_at AS layout_deleted_at, c.updated_at,
+         EXISTS (SELECT 1 FROM flow_shares s WHERE s.chip_id = c.id AND s.expires_at > datetime('now')) AS shared
     FROM chips c
     LEFT JOIN layouts l ON l.id = c.layout_id AND l.owner_user_id = c.owner_user_id`;
 
@@ -419,6 +423,7 @@ type SummaryRow = ChipRow & {
   layout_name: string | null;
   layout_deleted_at: string | null;
   updated_at: string;
+  shared: number;
 };
 
 function summaryFrom(row: SummaryRow, steps: readonly ChipProgressStep[]): ChipSummary {
@@ -430,6 +435,7 @@ function summaryFrom(row: SummaryRow, steps: readonly ChipProgressStep[]): ChipS
         : { name: row.layout_name, deleted: row.layout_deleted_at !== null },
     steps,
     updatedAt: row.updated_at,
+    shared: row.shared === 1,
   };
 }
 
@@ -750,8 +756,8 @@ export function chipsByLayout(caller: ActiveCaller): ReadonlyMap<LayoutId, reado
 /**
  * Not found and not yours answer identically, so this cannot be used to learn
  * that somebody else's chip exists. A flow is one person's statement of what
- * they intend to do to their own piece of substrate; nothing in this unit shares
- * one.
+ * they intend to do to their own piece of substrate. A link the owner made is
+ * `readChipFlowAsReader`'s to open and never this one's.
  */
 function readOwnChipRow(db: Database.Database, caller: ActiveCaller, id: ChipId): ChipRow {
   const row = db.prepare(`${SELECT_CHIPS} WHERE id = ? AND owner_user_id = ?`).get(id, caller.userId) as
@@ -769,7 +775,7 @@ function readOwnChipRow(db: Database.Database, caller: ActiveCaller, id: ChipId)
  * a return value that went nowhere, which is a read to anybody skimming and an
  * assertion only to somebody who follows it.
  */
-function assertOwnChip(db: Database.Database, caller: ActiveCaller, id: ChipId): void {
+export function assertOwnChip(db: Database.Database, caller: ActiveCaller, id: ChipId): void {
   readOwnChipRow(db, caller, id);
 }
 
@@ -847,6 +853,21 @@ export function readChipFlowAsRunner(runner: SlotRunner, id: ChipId): ChipFlow {
   const row = db.prepare(`${SELECT_CHIPS} WHERE id = ?`).get(id) as ChipRow | undefined;
   if (!row) throw new AccountError("not_found", { chipId: id, slotId: runner.slotId });
   return flowUnder(db, row);
+}
+
+/**
+ * One chip with its flow, for somebody the owner sent a link to, and what the
+ * chip was started on. The proof names the chip, so a page cannot ask for
+ * another. flow-shares.ts makes it.
+ */
+export function readChipFlowAsReader(reader: FlowReader): {
+  readonly flow: ChipFlow;
+  readonly substrate: MaterialChoice | null;
+} {
+  const db = getDb();
+  const row = db.prepare(`${SELECT_CHIPS} WHERE id = ?`).get(reader.chipId) as ChipRow | undefined;
+  if (!row) throw new AccountError("not_found", { chipId: reader.chipId });
+  return { flow: flowUnder(db, row), substrate: storedSubstrate(row.substrate) };
 }
 
 /**

@@ -66,6 +66,9 @@ import NewChipForm from "./NewChipForm";
  * array below. The owner may also want it gone from the row entirely, or kept
  * only as the date without the hour and minute, and either is a line here.
  *
+ * 공유 중 stands on a flow whose read-only link opens now, and goes when the link
+ * runs out or is stopped.
+ *
  * A tombstoned layout still gives its name, with 삭제됨 after it: the chip
  * really was drawn from that file, and reading as though it never had one is a
  * lie about a different thing.
@@ -89,6 +92,7 @@ function factsOf(chip: ChipSummary, t: (key: DictKey) => string): string[] {
             ? "betaChipsStepsDone"
             : "betaChipsDone"),
         ),
+    ...(chip.shared ? [unbroken(t("betaShareMark"))] : []),
     /* D103. The created time is one fact and the space inside it is the first
        break the browser takes: driven at 400 before this, the run ended a line
        on `2026-11-23` and began the next on `09:36`, which reads as two facts

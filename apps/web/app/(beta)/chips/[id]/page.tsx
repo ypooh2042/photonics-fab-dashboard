@@ -24,6 +24,7 @@ import {
   readChipFlow,
   type FlowStep,
 } from "@/lib/beta/flows";
+import { readOwnShare } from "@/lib/beta/flow-shares";
 import type { LayoutLayer } from "@/lib/beta/layout-analysis";
 import { listLayouts, readLayoutLayers, type LayoutId } from "@/lib/beta/layouts";
 import { frameClass } from "@/lib/beta/page-frame";
@@ -254,6 +255,7 @@ export default async function BetaChipFlowPage({
         machinesByGroup: machines,
         lang: await getServerLang(),
       }),
+      share: readOwnShare(me, flow.chip.id),
       // The first booked commission that names a slot carrying requirements.
       // One chip can hold several commissions, and a chip cut to two sizes is
       // not a thing, so the first answer is the answer and a second slot

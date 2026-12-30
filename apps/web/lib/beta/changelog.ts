@@ -38,6 +38,19 @@ export interface Release {
  */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.2",
+    date: "2026-12-30",
+    lines: [
+      // flow-share: the read-only link
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "내 공정: 공정 편집 화면의 공유를 눌러 읽기 전용 링크를 만들 수 있습니다. 링크를 받은 분은 공용 비밀번호와 계정으로 로그인해 그 공정 하나의 최신 내용을 30일 동안 볼 수 있고, 고치거나 GDS 파일을 받을 수는 없습니다. 공유 중단을 누르면 링크가 바로 닫힙니다.",
+        en: "My process: press Share on a flow's page to make a read-only link. Whoever has it signs in with the shared password and their own account and reads that one flow, always up to date, for 30 days. They cannot change it or download the GDS file. Stop sharing closes the link at once.",
+      },
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-12-23",
     lines: [

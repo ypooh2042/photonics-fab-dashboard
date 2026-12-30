@@ -77,6 +77,7 @@ import type { BookingReads } from "@/lib/beta/verdict-ground";
 import { countPhrase, type DictKey, type Lang } from "@/lib/i18n";
 import type { CompletionFill } from "@/lib/beta/completion-fill";
 import type { CompletionReview } from "@/lib/beta/completion-review";
+import type { FlowShareView } from "@/lib/beta/flow-shares-link";
 import type { MachineView } from "@/lib/beta/equipment-pick";
 import type { BookingView } from "./BookingPanel";
 import type { BookableSlotView } from "./SlotPickerDialog";
@@ -87,6 +88,7 @@ import ChipName from "./ChipName";
 import ChipTags from "./ChipTags";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
+import FlowShare from "./FlowShare";
 import StepDetail, { type Draft } from "./StepDetail";
 
 /**
@@ -250,6 +252,8 @@ export interface ChipView {
   readonly flowFinished: boolean;
   /** What ChipCompletion's popup asks before the flow is closed. */
   readonly completionReview: CompletionReview;
+  /** The read-only link to this flow that opens now. Absent and null are both none, and 공유 then offers to make one. */
+  readonly share?: FlowShareView | null;
 }
 
 /** A value with the keys of every object in it in one order, however deep, because the row is written in the schema's order and a box in the order it was typed. */
@@ -1897,6 +1901,7 @@ export default function FlowEditor({
             }}
             onFilled={takeFills}
           />
+          <FlowShare chipId={chip.id} share={chip.share ?? null} onBeforeAsk={flush} />
         </div>
       </div>
 
