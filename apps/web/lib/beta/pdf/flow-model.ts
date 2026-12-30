@@ -139,6 +139,7 @@ export function flowDocument(sheet: FlowSheet, voice: Voice): PdfDocument {
       { kind: "heading", level: 1, text: t("betaPdfStepList") },
       ...(sheet.steps.length === 0 ? [{ kind: "text" as const, text: t("betaChipsNoSteps") }] : []),
       ...tableBlock({
+        stepList: true,
         columns: [
           { header: t("betaPdfNumber"), align: "end" },
           { header: t("betaPdfStepType") },

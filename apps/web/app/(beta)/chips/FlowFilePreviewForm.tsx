@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import type { FlowFileAnswer } from "@/lib/beta/flow-file-preview";
@@ -32,11 +32,9 @@ const MOVED: readonly string[] = [ACCOUNT_ERROR_KEYS.flow_file_changed, ACCOUNT_
  * A LAYOUT IS SENT ONLY WHERE ITS NAME IS ON THE SCREEN. The list came with the
  * check, so one uploaded since the page was opened is in it.
  *
- * The name is above the steps and the chosen layout is in the line over it,
- * because the buttons stay in view while the steps scroll: a designer can press
- * one without having reached the end. What the layout does not draw is said up
- * there for the same reason, and in one line under the list as well, which is
- * where the designer is looking when a press on another layout changes it.
+ * File differences come first. The layout picker and its one warning stay
+ * together above the steps, so changing layouts never leaves a second copy
+ * of the warning elsewhere in a long preview.
  */
 export default function FlowFilePreviewForm({
   answer,
@@ -60,11 +58,15 @@ export default function FlowFilePreviewForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
   const layoutHeading = useId();
-  const nameBox = fieldMarkup({ base: useId(), caption: t("betaChipsFieldName"), width: "name", drawn: {} });
+  const nameBox = fieldMarkup({ base: useId(), caption: t("betaFlowFileKeyName"), width: "name", drawn: {} });
   const chosen = layouts.find((layout) => layout.id === pending && layout.analysis === "ready");
   const notDrawn = layersNotDrawn(preview.layers, chosen);
   const said = failure ?? recheckFailure;
   const blank = name.trim() === "";
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (failure) alert.current?.focus();
+  }, [failure]);
 
   async function create() {
     if (busy || blank) return;
@@ -90,26 +92,13 @@ export default function FlowFilePreviewForm({
 
   return (
     <>
-      <p className="step-sum">
-        {factRun([
-          ...preview.facts,
-          chosen === undefined ? t("betaChipsNoLayout") : chosen.name,
-          countPhrase(preview.steps.length, "betaChipsSteps", lang),
-        ])}
-      </p>
-      <label className={nameBox.className}>
-        <span>{t("betaChipsFieldName")}</span>
-        <input
-          {...nameBox.control}
-          type="text"
-          maxLength={MAX_FLOW_NAME}
-          value={name}
-          disabled={busy}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
+      {said ? (
+        <p className="notice notice-error" role="alert" tabIndex={-1} ref={alert}>
+          {t(said.key)}
+        </p>
+      ) : null}
       {notices.length === 0 ? null : (
-        <>
+        <div className="file-differences">
           <p className="notice notice-warn">{t("betaFlowFileNotices")}</p>
           <ul className="completion-owed">
             {noticeGroups(notices).map(({ says, places }) => (
@@ -124,19 +113,19 @@ export default function FlowFilePreviewForm({
             ))}
           </ul>
           {more === 0 ? null : <p className="step-sum">{say("betaFlowFileMoreNames", lang, { count: more })}</p>}
-        </>
+        </div>
       )}
-      {notDrawn.length === 0 ? null : (
-        <>
-          <p className="notice notice-warn">{t("betaFlowFileLayersNotDrawn")}</p>
-          {notDrawn.map((place, at) => (
-            <p className="step-sum" key={at}>
-              {place}
-            </p>
-          ))}
-        </>
-      )}
-      <FlowReadout steps={preview.steps} />
+      <label className={nameBox.className}>
+        <span>{t("betaFlowFileKeyName")}</span>
+        <input
+          {...nameBox.control}
+          type="text"
+          maxLength={MAX_FLOW_NAME}
+          value={name}
+          disabled={busy}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
       <div className="completion-step">
         <p className="caption-strong" id={layoutHeading}>
           {t("betaChipsFieldLayout")}
@@ -150,13 +139,30 @@ export default function FlowFilePreviewForm({
             }}
           />
         </div>
-        {notDrawn.length === 0 ? null : <p className="notice notice-warn">{t("betaFlowFileLayersNotDrawn")}</p>}
+        <div role="status">
+          {notDrawn.length === 0 ? null : (
+            <>
+              <p className="notice notice-warn">{t("betaFlowFileLayersNotDrawn")}</p>
+              {notDrawn.map((place, at) => (
+                <p className="step-sum" key={at}>
+                  {place}
+                </p>
+              ))}
+            </>
+          )}
+        </div>
       </div>
-      {said ? (
-        <p className="notice notice-error" role="alert">
-          {t(said.key)}
+      <div className="completion-step">
+        <h3 className="caption-strong">{t("betaShareFlowHeading")}</h3>
+        <p className="step-sum">
+          {factRun([
+            ...preview.facts,
+            chosen === undefined ? t("betaChipsNoLayout") : chosen.name,
+            countPhrase(preview.steps.length, "betaChipsSteps", lang),
+          ])}
         </p>
-      ) : null}
+      </div>
+      <FlowReadout steps={preview.steps} />
       <div className="record-actions">
         <button
           type="button"

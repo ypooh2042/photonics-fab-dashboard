@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import type { DictKey } from "@/lib/i18n";
 import { actionClass } from "@/lib/beta/action-weight";
 import { downloadPdf } from "@/lib/beta/pdf/download";
+import DismissDialog from "../../DismissDialog";
 import BuilderDialog from "../../loadings/BuilderDialog";
 
 /**
@@ -15,8 +16,8 @@ import BuilderDialog from "../../loadings/BuilderDialog";
  * and not on the paper. A step that could not be saved stops the download and is
  * said, for the same reason.
  *
- * THE POPUP IS ONLY FOR A FLOW WITH SAVED JOBS. It asks one question, and with
- * no Job there is nothing to ask.
+ * Only a flow with saved Jobs asks about including them. A failed export
+ * opens a separate message so the action row keeps its height.
  */
 export default function FlowPdfButton({
   chipId,
@@ -61,22 +62,20 @@ export default function FlowPdfButton({
     <>
       <button
         type="button"
-        className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         onClick={press}
       >
         {t(busy ? "betaPdfMaking" : "betaPdfDownload")}
       </button>
-      {failure === null ? null : (
-        <p className="notice notice-error" role="alert">
-          {t(failure)}
-        </p>
-      )}
+      <DismissDialog open={failure !== null} heading={t("betaPdfDownload")} onClose={() => setFailure(null)}>
+        {failure && <p className="notice notice-error" role="alert">{t(failure)}</p>}
+      </DismissDialog>
       <BuilderDialog
         open={asking}
         heading={t("betaPdfDownload")}
-        confirmLabel={t("betaPdfDownload")}
+        confirmLabel={t("betaPdfSave")}
         busy={busy}
         onConfirm={() => void make(withJobs)}
         onClose={() => setAsking(false)}

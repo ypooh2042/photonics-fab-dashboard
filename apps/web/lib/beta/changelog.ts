@@ -45,35 +45,35 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "플로우 파일: 공정 플로우를 JSON 파일로 받고, 파일로 새 플로우를 만들 수 있습니다. 내 공정의 파일로 만들기에서 설명서와 예시를 받아 파일과 함께 쓰는 AI에 올려 고친 뒤 그 파일을 넣으면, 만들어질 스텝을 먼저 보여 주고 고칠 곳은 한꺼번에 알려 줍니다. 내 플로우는 플로우 페이지의 파일로 받기로 받습니다.",
-        en: "Flow files: download a process flow as a JSON file, and make a new flow from one. Create from a file, on My process, has a guide and an example to give the AI assistant you use along with your file. Put the edited file in and it shows the steps it would make first, or lists everything to fix at once. Download as a file is on each flow's own page.",
+        ko: "편집기에서 ‘JSON 받기’로 플로우를 저장하세요. 내 공정의 ‘파일로 만들기’에서 AI에 줄 설명서와 예시를 받고, 고친 파일을 넣어 오류를 한 번에 확인하거나 스텝을 미리 본 뒤 새 플로우를 만들 수 있습니다.",
+        en: "Use Get JSON in the editor to save a flow. Under From file in My process, get the guide and example for your AI assistant. Import the edited file to see all errors at once or preview the steps and create a new flow.",
       },
       // The flow summaries and the recommended Jobs read a step as its editor shows it.
       {
         kind: "fixed",
         date: "2026-12-30",
-        ko: "공정 요약: 내 공정 목록, 공유 링크, 의뢰받은 플로우의 요약이 공정 편집 화면과 같은 값을 보여 줍니다. 슬롯을 예약한 의뢰 칩의 크기처럼 슬롯이나 재료가 정하는 값은 정해진 값으로 나옵니다. 식각의 하드 베이크와 레지스트 두께처럼 편집 화면이 미리 채워 주는 값도 나오고, 편집 화면에 없는 칸의 예전 값은 나오지 않습니다. 추천 Job도 슬롯이 정한 칩 크기로 배치합니다.",
-        en: "Flow summaries: the My process list, share links and the flows commissioned to you now show the same values as the flow's own page. A value a slot or a material settles, such as the size of a commissioned chip with a reserved slot, reads as settled. Values that page fills in for you, such as an etch's hard bake and resist thickness, are shown too, and old values of boxes it no longer shows are left out. Recommended Jobs also place the chip at the size the slot settles.",
+        ko: "내 공정 목록과 공유·의뢰 플로우 요약이 편집기와 같은 값을 보여 줍니다. 슬롯·재료가 정한 값과 자동으로 채운 값은 표시하고 숨긴 칸의 옛 값은 뺐습니다. 추천 Job도 슬롯이 정한 칩 크기를 씁니다.",
+        en: "My process, shared flows and commissioned flows now show the same summaries as the editor, including automatic values and those set by slots or materials. Old values in hidden fields stay hidden. Recommended Jobs use the slot’s chip size.",
       },
       // PDF downloads: a flow's own, and a slot's e-beam Jobs.
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "내 공정: 공정 플로우를 PDF로 내려받을 수 있습니다. 첫 쪽에 스텝 목록이 있고 스텝마다 파라미터와 실측값이 정리되며, 저장된 전자빔 Job도 함께 넣을 수 있습니다.",
-        en: "My process: a process flow can now be downloaded as a PDF. The first page lists the steps, each step's parameters and measured values follow, and the saved e-beam Jobs can go in with them.",
+        ko: "편집기의 ‘플로우 PDF’로 첫 쪽의 스텝 목록과 스텝별 파라미터·실측값을 받으세요. 저장된 전자빔 Job도 넣을 수 있습니다.",
+        en: "Flow PDF lists steps on the first page, followed by parameters and measurements for each step. You can include saved e-beam Jobs.",
       },
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "공정 슬롯: 담당자가 슬롯에 저장된 전자빔 Job을 PDF로 내려받을 수 있습니다. 윈도우별 칩 배치 그림, 칩과 패턴의 중심 좌표, 도즈, 마커가 들어갑니다. 빠진 노광처럼 노광하기 전에 확인할 것은 첫 쪽 맨 위에 건수와 함께 나옵니다. 모의 JobMaker에서는 보고 있는 Batch 하나만 내려받습니다.",
-        en: "Process slots: a process manager can now download a slot's saved e-beam Jobs as a PDF, with a chip placement drawing for each window, chip and pattern centres, doses and markers. Anything to check before exposing, such as an exposure no Batch places, is counted and listed at the top of the first page. In the mock JobMaker, the button downloads only the Batch on screen.",
+        ko: "담당자는 ‘슬롯 Job PDF’로 저장된 전자빔 Job을 받습니다. 첫 쪽에 빠진 노광 등 확인할 항목과 건수가 나오고, 창별 배치 그림과 칩·패턴 중심 좌표, 도즈, 마커가 이어집니다. 모의 JobMaker의 ‘Batch PDF’는 현재 Batch만 담습니다.",
+        en: "Slot Jobs PDF gives operators all saved e-beam Jobs. Page one lists and counts issues such as missing exposures. Window diagrams, chip and pattern centres, doses and markers follow. Batch PDF in Mock JobMaker saves just the current Batch.",
       },
       // flow-share: the read-only link
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "내 공정: 공정 편집 화면의 공유를 눌러 읽기 전용 링크를 만들 수 있습니다. 링크를 받은 분은 공용 비밀번호와 계정으로 로그인해 그 공정 하나의 최신 내용을 30일 동안 볼 수 있고, 고치거나 GDS 파일을 받을 수는 없습니다. 공유 중단을 누르면 링크가 바로 닫힙니다.",
-        en: "My process: press Share on a flow's page to make a read-only link. Whoever has it signs in with the shared password and their own account and reads that one flow, always up to date, for 30 days. They cannot change it or download the GDS file. Stop sharing closes the link at once.",
+        ko: "편집기에서 ‘링크 공유’를 누르면 공용 비밀번호와 승인된 계정으로 30일간 이 플로우의 최신 내용을 볼 수 있습니다. 수정과 GDS 다운로드는 막혀 있습니다. ‘공유 중단’을 누르면 즉시 닫힙니다.",
+        en: "Share link gives read-only access to the latest version of one flow for 30 days. Viewers need the shared password and an approved account. They cannot download the GDS. Stop sharing disables the link immediately.",
       },
     ],
   },

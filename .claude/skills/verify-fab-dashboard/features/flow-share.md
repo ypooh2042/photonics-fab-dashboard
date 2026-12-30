@@ -1,6 +1,6 @@
 # Sharing a flow by link
 
-A designer presses 공유 at the head of a flow's page and makes one read-only link to that flow. Whoever has the link passes the shared password and their own account, then reads the flow as it stands at that moment. The link works for thirty days and 공유 중단 shuts it at once. There is one link per flow, and a link that does not open says the same thing whatever the reason.
+A designer presses 링크 공유 at the head of a flow's page and makes one read-only link to that flow. Whoever has the link passes the shared password and their own account, then reads the flow as it stands at that moment. The link works for thirty days and 공유 중단 shuts it at once. There is one link per flow, and a link that does not open says the same thing whatever the reason.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ A designer presses 공유 at the head of a flow's page and makes one read-only l
 
 ## How to get to it (user POV)
 
-- 내 공정, a flow, then `공유` at the right of its head.
+- 내 공정, a flow, then `링크 공유` at the right of its head.
 - The link itself, `/share/<token>`.
 
 ## Driving it with control-fab
@@ -31,7 +31,7 @@ Steps:
 - **Build the scene.** Run `fixtures/flow-share-scene.sh`. Its last lines are `1|링 공진기|5` and `2|빈 공정|0`. The accounts are `owner_fs`, `reader_fs` and `pending_fs`, the last one never approved.
 - **Press everything.** Run `FAB_VERIFY_PLAYWRIGHT=<this skill>/playwright.mjs node fixtures/flow-share-probe.mjs <shot dir>`. It ends `all checks passed` and leaves sixteen pictures at 1440 and 400.
 - **Make one by hand.** Every command says which flow the page showed: `control-fab sql "SELECT created_at FROM chips WHERE id = 1;"`, then `control-fab api POST /api/beta/flow-shares '{"type":"share","chipId":1,"createdAt":"<that>"}'` as the owner answers `{"share":{"token":...,"endsAt":...}}`. `"type":"read"` answers the same and writes nothing. `"type":"stop"` also takes `"token"` and answers `{"share":null}`, or `409 stale_state` when another link is live. A wrong `createdAt` is `404 not_found`.
-- **See it run out.** The harness's own database may be written: `sqlite3 /tmp/fab-verify-$FAB_VERIFY_PORT/data/fab_dashboard.sqlite "UPDATE flow_shares SET created_at = datetime('now','-31 days'), expires_at = datetime('now','-1 days');"`. The link is then the closed page, the mark on 내 공정 is gone, and 공유 offers `링크 만들기`.
+- **See it run out.** The harness's own database may be written: `sqlite3 /tmp/fab-verify-$FAB_VERIFY_PORT/data/fab_dashboard.sqlite "UPDATE flow_shares SET created_at = datetime('now','-31 days'), expires_at = datetime('now','-1 days');"`. The link is then the closed page, the mark on 내 공정 is gone, and 링크 공유 offers `링크 만들기`.
 - **Read the trail.** `control-fab sql "SELECT action, after_json FROM audit_log WHERE action LIKE 'flow_share.%';"` has one row for each making and each stopping, and no token in any. Deleting an account shuts its links without a row here; the deletion's own `account.command` row says it.
 
 ## Gotchas

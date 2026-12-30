@@ -1889,8 +1889,8 @@ export default function FlowEditor({
               never both tinted, because this one takes no tone at all. */}
           {chip.closed ? <span className="state-badge">{t("betaChipsCompleted")}</span> : null}
         </div>
-        {/* The head's action, at the far end of a space-between row. */}
-        <div className="record-actions">
+        {/* Keep the three exports side by side even on a phone. */}
+        <div className="record-actions flow-tools">
           <ChipCompletion
             chipId={chip.id}
             name={chip.name}

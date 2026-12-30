@@ -187,18 +187,18 @@ check(
 );
 
 // 5. Down again, in again, down again.
-const once = await saved(() => button("파일로 받기").click());
+const once = await saved(() => button("JSON 받기").click());
 await open();
 await put(once);
 await button("공정 플로우 추가").waitFor();
 await button("공정 플로우 추가").click();
 await page.waitForURL(/\/chips\/\d+$/);
 await page.waitForLoadState("networkidle");
-check("a download put back in downloads the same", (await saved(() => button("파일로 받기").click())) === once);
+check("a download put back in downloads the same", (await saved(() => button("JSON 받기").click())) === once);
 
 // 6. A machine no name picks out.
 await page.goto(`${BASE}/chips/${sql("SELECT id FROM chips WHERE name = '쌍둥이 장비'")}`, { waitUntil: "networkidle" });
-const twin = await saved(() => button("파일로 받기").click());
+const twin = await saved(() => button("JSON 받기").click());
 check("the file leaves the machine out", !twin.includes("Twin"));
 const told = page.getByRole("status").filter({ hasText: "Twin" });
 await told.waitFor();

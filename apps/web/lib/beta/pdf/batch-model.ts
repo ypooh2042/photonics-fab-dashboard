@@ -17,9 +17,8 @@ import { placementsOffTheFigure, windowFigure } from "./window-figure";
 import { layersText, readLayers, RULES_WITHOUT_A_SLOT } from "./written-layers";
 
 /**
- * One Batch as the pages somebody types it into the machine from, in the order
- * the machine asks: the cassette and its windows, the chips, the patterns to
- * load, and then each Job.
+ * The cassette, chips and patterns are common to a Batch. Each window
+ * then travels with its Jobs and placement tables, even across page turns.
  *
  * THE ONE PLACE A BATCH IS PRINTED FROM. A flow's document, a slot's and the
  * button in the 모의 JobMaker all end in it, so the three cannot come to say
@@ -71,13 +70,17 @@ export function batchBlocks(sheet: BatchSheet, voice: Voice): readonly DocBlock[
         : { label: t("betaPdfSlotCurrent"), value: currentText(slot.currentNa) },
     ]),
     ...batchWarnings(sheet, voice),
-    ...(windows.length === 0 ? [] : [{ kind: "text" as const, tone: "meta" as const, text: t("betaPdfFigureKey") }]),
-    ...windows.map((win) => windowBlock(loading, win, voice)),
     ...chipBlocks(loading, voice),
     ...patternBlocks(sheet, voice),
-    ...(loading.jobs.length === 0
-      ? [{ kind: "text" as const, text: t("betaLoadingJobsNone") }]
-      : loading.jobs.map((job) => jobBlock(job, sheet, voice))),
+    ...windows.map((win, index): DocBlock => ({
+      kind: "together",
+      blocks: [
+        ...(index === 0 ? [{ kind: "text" as const, tone: "meta" as const, text: t("betaPdfFigureKey") }] : []),
+        windowBlock(loading, win, voice),
+        ...loading.jobs.filter((job) => job.window.letter === win.letter).map((job) => jobBlock(job, sheet, voice)),
+      ],
+    })),
+    ...(loading.jobs.length === 0 ? [{ kind: "text" as const, text: t("betaLoadingJobsNone") }] : []),
   ];
 }
 
@@ -291,42 +294,53 @@ function jobBlock(job: Job, sheet: BatchSheet, voice: Voice): DocBlock {
       ]),
       {
         kind: "together",
+        pairTables: true,
         blocks: [
-          { kind: "heading", level: 3, text: t("betaLoadingMarkers") },
-          ...tableBlock({
-            columns: [
-              { header: t("betaPdfMarker") },
-              { header: "X (µm)", align: "end" },
-              { header: "Y (µm)", align: "end" },
+          {
+            kind: "together",
+            blocks: [
+              { kind: "heading", level: 3, text: t("betaLoadingMarkers") },
+              ...tableBlock({
+                columns: [
+                  { header: t("betaPdfMarker") },
+                  { header: "X (µm)", align: "end" },
+                  { header: "Y (µm)", align: "end" },
+                ],
+                rows: shownMarkers(job.markers).map(({ letter, at }) => [
+                  letter,
+                  plainNumber(at.xUm),
+                  plainNumber(at.yUm),
+                ]),
+              }),
             ],
-            rows: shownMarkers(job.markers).map(({ letter, at }) => [
-              letter,
-              plainNumber(at.xUm),
-              plainNumber(at.yUm),
-            ]),
-          }),
+          },
+          {
+            kind: "together",
+            blocks: [
+              { kind: "heading", level: 3, text: t("betaLoadingPlacementsHeading") },
+              ...(job.placements.length === 0
+                ? [{ kind: "text" as const, text: t("betaLoadingPlacementsNone") }]
+                : []),
+              ...tableBlock({
+                columns: [
+                  { header: t("betaPdfLetter") },
+                  { header: t("betaPdfCentreXUm"), align: "end" },
+                  { header: t("betaPdfCentreYUm"), align: "end" },
+                  { header: t("betaPdfChipMarks") },
+                  { header: t("betaPdfCheckState") },
+                ],
+                rows: job.placements.map((placement) => [
+                  placementName(placement, voice),
+                  plainNumber(placement.centerXUm),
+                  plainNumber(placement.centerYUm),
+                  chipMarkText(placement.chipMarks, voice),
+                  placementChecks(placement, job, sheet, voice),
+                ]),
+              }),
+            ],
+          },
         ],
       },
-      { kind: "heading", level: 3, text: t("betaLoadingPlacementsHeading") },
-      ...(job.placements.length === 0
-        ? [{ kind: "text" as const, text: t("betaLoadingPlacementsNone") }]
-        : []),
-      ...tableBlock({
-        columns: [
-          { header: t("betaPdfLetter") },
-          { header: t("betaPdfCentreXUm"), align: "end" },
-          { header: t("betaPdfCentreYUm"), align: "end" },
-          { header: t("betaPdfChipMarks") },
-          { header: t("betaPdfCheckState") },
-        ],
-        rows: job.placements.map((placement) => [
-          placementName(placement, voice),
-          plainNumber(placement.centerXUm),
-          plainNumber(placement.centerYUm),
-          chipMarkText(placement.chipMarks, voice),
-          placementChecks(placement, job, sheet, voice),
-        ]),
-      }),
     ],
   };
 }

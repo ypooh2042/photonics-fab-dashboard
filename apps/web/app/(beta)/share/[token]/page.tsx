@@ -47,7 +47,7 @@ function ClosedLink({ lang }: { readonly lang: Lang }) {
   return (
     <section className={`product-tile-light ${frameClass("prose")}`}>
       <h1 className="display-md">{translate("betaShareClosedHeading", lang)}</h1>
-      <p className="body">{translate("betaShareClosedReason", lang)}</p>
+      <p className="meta">{translate("betaShareClosedReason", lang)}</p>
     </section>
   );
 }
@@ -67,20 +67,24 @@ function OpenLink({
   const progress = progressOf(steps);
 
   return (
-    <>
-      <section className={`product-tile-light ${frameClass("tool")}`}>
+    <section className={`product-tile-light shared-flow ${frameClass("tool")}`}>
+      <header>
+        <p className="caption-strong">{t("betaShareReadOnly")}</p>
         <h1 className="display-md">{chip.name}</h1>
-        <p className="notice">{t("betaShareReadOnly")}</p>
-        {chip.tags.length === 0 ? null : (
-          <p className="exposure-group-layers record-tags">
-            {chip.tags.map((tag) => (
-              <TagPill key={tag} tag={tag} />
-            ))}
-          </p>
-        )}
         <dl className="slot-facts">
           <dt>{t("betaShareOwner")}</dt>
-          <dd>{displayNameFor(shared.owner, lang)}</dd>
+          <dd className="caption-strong">{displayNameFor(shared.owner, lang)}</dd>
+          <dt>{t("betaShareLinkEnds")}</dt>
+          <dd>{shared.endsAt}</dd>
+        </dl>
+        {chip.tags.length === 0 ? null : (
+          <p className="exposure-group-layers record-tags">
+            {chip.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
+          </p>
+        )}
+      </header>
+      <div className="completion-step">
+        <dl className="slot-facts">
           <dt>{t("betaShareMode")}</dt>
           <dd>{t(EBEAM_MODE_RULES[chip.ebeamMode].badgeKey)}</dd>
           {substrate === null ? null : (
@@ -89,15 +93,13 @@ function OpenLink({
               <dd>{substrate}</dd>
             </>
           )}
-          <dt>{t("betaShareLinkEnds")}</dt>
-          <dd>{shared.endsAt}</dd>
         </dl>
-
-        <h2 className="tagline">{t("betaHeldLayoutHeading")}</h2>
-        <SharedLayoutPicture token={token} layout={shared.layout} t={t} />
-      </section>
-
-      <section className={`product-tile-light ${frameClass("tool")}`}>
+        <div className="list-head">
+          <h2 className="caption-strong">{t("betaHeldLayoutHeading")}</h2>
+          <SharedLayoutPicture token={token} layout={shared.layout} t={t} />
+        </div>
+      </div>
+      <div className="completion-step">
         <h2 className="tagline">{t("betaShareFlowHeading")}</h2>
         {steps.length === 0 ? null : (
           <>
@@ -110,8 +112,8 @@ function OpenLink({
           </>
         )}
         <FlowReadout steps={shared.readout} />
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 
@@ -125,10 +127,10 @@ function SharedLayoutPicture({
   readonly layout: SharedFlow["layout"];
   readonly t: (key: DictKey) => string;
 }) {
-  if (layout === null) return <p className="notice">{t("betaChipsNoLayout")}</p>;
+  if (layout === null) return <p className="meta">{t("betaChipsNoLayout")}</p>;
   if (layout.preview === null) {
     return (
-      <p className="body">
+      <p className="meta">
         {layout.name}
         {FACT_SEPARATOR}
         {t(layout.deleted ? "betaChipsLayoutGone" : "betaLayoutsNoPreview")}
@@ -138,7 +140,7 @@ function SharedLayoutPicture({
   const { ratio } = layout.preview;
   return (
     <>
-      <p className="body">{layout.name}</p>
+      <p className="meta">{layout.name}</p>
       {/* LayoutPreview's own frame. That component builds its address out of a
           file id, which this page is never given. `unoptimized`, because the
           optimizer would ask without the reader's cookies and keep a copy. */}

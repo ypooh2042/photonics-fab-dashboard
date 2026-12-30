@@ -19,7 +19,7 @@ type Note = "stopped" | "changed";
 const NOTE_KEYS = { stopped: "betaShareStopped", changed: "betaShareChanged" } as const;
 
 /**
- * 공유, and the popup that makes a read-only link to this flow, copies it and
+ * 링크 공유, and the popup that makes a read-only link to this flow, copies it and
  * stops it.
  *
  * THE LINK IS WHAT THE SERVER ANSWERED AND NEVER WHAT THE PAGE WAS DRAWN WITH.
@@ -129,15 +129,15 @@ export default function FlowShare({
     <>
       <button
         type="button"
-        className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
         aria-haspopup="dialog"
         onClick={() => void ask()}
       >
         {t("betaShareOpen")}
       </button>
-      <DismissDialog open={open} heading={t("betaShareHeading")} onClose={close}>
-        <p className="body">{t("betaShareScope")}</p>
-        {unsaved ? <p className="notice">{t("betaShareUnsaved")}</p> : null}
+      <DismissDialog closeInHeading open={open} heading={t("betaShareHeading")} onClose={close}>
+        <p className="meta">{t("betaShareScope")}</p>
+        {unsaved ? <p className="notice notice-warn">{t("betaShareUnsaved")}</p> : null}
         <div role="status">
           {known.at === "reading" ? <p className="notice">{t("betaShareReading")}</p> : null}
           {note === null ? null : <p className="notice">{t(NOTE_KEYS[note])}</p>}
@@ -201,7 +201,7 @@ function MakeLink({
   useEffect(() => make.current?.focus(), []);
   return (
     <>
-      <p className="body">{t("betaShareNeeds").replace("{days}", String(FLOW_SHARE_DAYS))}</p>
+      <p className="caption-strong">{t("betaShareNeeds").replace("{days}", String(FLOW_SHARE_DAYS))}</p>
       <div className="record-actions">
         <button
           ref={make}
@@ -264,13 +264,13 @@ function LiveLink({
           {...box.control}
         />
       </label>
-      <p className="notice">{t("betaShareEnds").replace("{when}", share.endsAt)}</p>
+      <p className="caption-strong">{t("betaShareEnds").replace("{when}", share.endsAt)}</p>
       <div role="status">
         {copy === null ? null : (
           <p className="notice">{t(copy === "copied" ? "betaShareCopied" : "betaShareCopyBlocked")}</p>
         )}
       </div>
-      <p className="notice">{t("betaShareStopSays")}</p>
+      <p className="meta">{t("betaShareStopSays")}</p>
       <div className="record-actions">
         <button
           type="button"

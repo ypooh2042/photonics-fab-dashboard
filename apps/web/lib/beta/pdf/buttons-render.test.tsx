@@ -94,23 +94,23 @@ describe("a PDF button", () => {
     let finish: (response: Response) => void = () => {};
     answer = () => new Promise((resolve) => (finish = resolve));
     show(<PdfDownloadButton path="/api/x" />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(buttons()[0].textContent).toBe("만드는 중...");
     expect(buttons()[0].getAttribute("aria-busy")).toBe("true");
     await press("만드는 중...");
     expect(asked).toEqual(["/api/x"]);
     await act(async () => finish(pdf()));
-    expect(buttons()[0].textContent).toBe("PDF로 내려받기");
+    expect(buttons()[0].textContent).toBe("플로우 PDF");
     expect(alert()).toBeNull();
   });
 
   it("says why it failed and can be pressed again", async () => {
     answer = async () => new Response("", { status: 500 });
     show(<PdfDownloadButton path="/api/x" />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(alert()).toBe("PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
     answer = async () => pdf();
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(alert()).toBeNull();
     expect(saved).toHaveLength(1);
   });
@@ -130,7 +130,7 @@ describe("the button of a Batch that is being saved", () => {
     await act(async () => button()?.click());
     expect(asked).toEqual([]);
     show(bar(false));
-    expect(button()?.textContent).toBe("PDF로 내려받기");
+    expect(button()?.textContent).toBe("Batch PDF");
     expect(asked).toEqual([]);
     await act(async () => button()?.click());
     expect(asked).toEqual(["/api/beta/ebeam-jobs/1/pdf"]);
@@ -149,7 +149,7 @@ describe("the flow's button", () => {
       return [];
     };
     show(<FlowPdfButton chipId={7} hasJobs={false} flush={flush} />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(order).toEqual(["flush", "pdf"]);
     expect(host.querySelector('input[type="checkbox"]')).toBeNull();
     expect(saved).toHaveLength(1);
@@ -157,24 +157,24 @@ describe("the flow's button", () => {
 
   it("asks whether to put the Jobs in, with yes already chosen", async () => {
     show(<FlowPdfButton chipId={7} hasJobs flush={async () => []} />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(asked).toEqual([]);
     expect(host.querySelector<HTMLInputElement>('input[name="pdfIncludeJobs"]')?.checked).toBe(true);
-    await press("PDF로 내려받기", 1);
+    await press("PDF 받기");
     expect(asked).toEqual(["/api/beta/flows/7/pdf?jobs=1"]);
   });
 
   it("leaves the Jobs out where the box is cleared", async () => {
     show(<FlowPdfButton chipId={7} hasJobs flush={async () => []} />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     await act(async () => host.querySelector<HTMLInputElement>('input[name="pdfIncludeJobs"]')?.click());
-    await press("PDF로 내려받기", 1);
+    await press("PDF 받기");
     expect(asked).toEqual(["/api/beta/flows/7/pdf?jobs=0"]);
   });
 
   it("downloads nothing while an edit could not be saved, and says so", async () => {
     show(<FlowPdfButton chipId={7} hasJobs={false} flush={async () => [{ id: 1 }]} />);
-    await press("PDF로 내려받기");
+    await press("플로우 PDF");
     expect(asked).toEqual([]);
     expect(alert()).toContain("저장되지 않은 스텝");
   });
@@ -186,7 +186,7 @@ describe("the slot's button", () => {
 
   it("is there for the 담당자 of a slot with a saved Batch", async () => {
     show(<SlotHoldings contents={contents} jobBuilderSlotId={4} hasSavedJobs lang="ko" />);
-    await press("Job PDF 내려받기");
+    await press("슬롯 Job PDF");
     expect(asked).toEqual(["/api/beta/slots/4/jobs-pdf"]);
   });
 

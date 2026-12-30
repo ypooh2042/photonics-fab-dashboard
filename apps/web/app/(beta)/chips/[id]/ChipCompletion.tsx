@@ -7,6 +7,7 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
 import type { CompletionFill } from "@/lib/beta/completion-fill";
 import type { CompletionReview } from "@/lib/beta/completion-review";
+import DismissDialog from "../../DismissDialog";
 import FlowCompletionDialog from "../FlowCompletionDialog";
 
 /**
@@ -32,18 +33,8 @@ import FlowCompletionDialog from "../FlowCompletionDialog";
  * is the condition on the control; lib/beta/flows.ts refuses the write as well,
  * because a client-side rule is the one kind an out-of-date page can break.
  *
- * SECONDARY AND LABELLED, both directions. Not primary: the one thing this screen wants done is editing the flow it
- * is showing. Not quiet: this appears once per page rather than once per row.
- * Not a glyph: neither verb has a legible icon and the head has room for words.
- *
- * THE INK IS THE ONLY THING THAT DIFFERS, and 되돌리기 takes the danger one. It
- * erases a record, which is the question `tone` asks. It is not the loudest
- * mark on the page, which is the other half of action-weight.ts's ladder: the
- * amount of red is a function of the prominence, a fill at primary and a border
- * at secondary, and a press somebody can simply make again does not earn the
- * fill. Nothing is armed either. DeleteButton's warning is for what cannot be
- * had back, and this takes nothing off the spine: every mark stays exactly
- * where it was and 공정 최종 완료 puts the closing back.
+ * The one primary action beside the three quiet export controls. Undo stays
+ * outlined because the marks remain and the reader can close the flow again.
  *
  * A FLOW WITH SOMETHING STILL EMPTY ASKS FIRST, in the popup the listing opens:
  * the parameters nobody filled, then the 실측값 and the 장비 to fill now. With
@@ -111,7 +102,7 @@ export default function ChipCompletion({
         type="button"
         className={actionClass({
           form: "labelled",
-          prominence: "secondary",
+          prominence: closed ? "secondary" : "primary",
           tone: closed ? "danger" : "neutral",
         })}
         disabled={busy}
@@ -127,7 +118,13 @@ export default function ChipCompletion({
               : "betaChipsComplete",
         )}
       </button>
-      {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
+      <DismissDialog
+        open={failure !== null}
+        heading={t(closed ? "betaChipsReopen" : "betaChipsComplete")}
+        onClose={() => setFailure(null)}
+      >
+        {failure && <p className="notice notice-error" role="alert">{t(failure.key)}</p>}
+      </DismissDialog>
       <FlowCompletionDialog
         open={asking}
         chipId={chipId}

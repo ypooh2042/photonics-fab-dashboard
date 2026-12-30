@@ -16,7 +16,7 @@ Three buttons that each save one PDF the server makes. The owner of a flow saves
 
 ## How to get to it (user POV)
 
-`내 공정` → a flow → `PDF로 내려받기` in the head. `공정 슬롯` → a slot the person runs → `Job PDF 내려받기` under the requests, beside `모의 JobMaker`. `모의 JobMaker` → `PDF로 내려받기` on the Batch's own line.
+`내 공정` → a flow → `플로우 PDF` in the head, then `PDF 받기` if asked about Jobs. `공정 슬롯` → a slot the person runs → `슬롯 Job PDF` under the requests, beside `모의 JobMaker`. `모의 JobMaker` → `Batch PDF` on the Batch's own line.
 
 ## Driving it with control-fab
 

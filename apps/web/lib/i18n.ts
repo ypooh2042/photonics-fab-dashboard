@@ -1208,7 +1208,7 @@ export const dictionary = {
   betaChipsCompleting: { ko: "처리 중...", en: "Closing..." },
   // 되돌리기 and not 완료 취소, which is the spine's word for clearing a step's
   // mark. This takes nothing off the spine.
-  betaChipsReopen: { ko: "완료 되돌리기", en: "Reopen the flow" },
+  betaChipsReopen: { ko: "완료 되돌리기", en: "Reopen flow" },
   betaChipsReopening: { ko: "되돌리는 중...", en: "Reopening..." },
   // The state itself, as a fact on the listing row and as the badge on the
   // chip's own page. One string for both, because it is one fact.
@@ -4678,57 +4678,54 @@ export const dictionary = {
     ko: "공공기관이 아닌 기업체 장비는 따로 검색해서 찾아야 합니다.",
     en: "Equipment at companies rather than public institutions has to be searched for separately.",
   },
-  // Flow share: the 공유 press on a flow's page, its popup, the mark on 내 공정
+  // Flow share: the 링크 공유 press on a flow's page, its popup, the mark on 내 공정
   // and the page the link opens. {days} is FLOW_SHARE_DAYS and {when} the moment
   // the link ends.
-  betaShareOpen: { ko: "공유", en: "Share" },
+  betaShareOpen: { ko: "링크 공유", en: "Share link" },
   betaShareHeading: { ko: "읽기 전용 링크로 공유", en: "Share a read-only link" },
   betaShareScope: {
-    ko: "받은 분은 이 공정의 스텝별 계획값, 장비, 메모, 진행, 실측값과 레이아웃 미리보기를 최신 내용으로 읽습니다. GDS 원본, 다이싱 의뢰서, 모의 Job과 다른 공정은 보이지 않고, 아무것도 고칠 수 없습니다.",
-    en: "Whoever has the link reads this flow as it stands now: each step's planned values, equipment, notes, progress and measurements, and the layout preview. They do not see the GDS file, the dicing request, mock Jobs or your other flows, and they cannot change anything.",
+    ko: "이 플로우의 최신 계획값, 장비, 메모, 진행 상황, 실측값과 레이아웃 미리보기를 볼 수 있습니다. GDS 원본, 다이싱 의뢰서, 모의 Job, 다른 공정은 공유하지 않습니다.",
+    en: "Viewers can see the latest plans, equipment, notes, progress, measurements and layout preview. The GDS file, dicing request, mock Jobs and other flows stay private.",
   },
   betaShareNeeds: {
-    ko: "링크를 열려면 공용 비밀번호와 승인된 계정이 필요합니다. 링크는 만든 때부터 {days}일 동안 열립니다.",
-    en: "Opening the link takes the shared password and an approved account. It works for {days} days from when you make it.",
+    ko: "공용 비밀번호와 승인된 계정이 필요합니다. 링크는 {days}일 동안 유효합니다.",
+    en: "Viewers need the shared password and an approved account. The link expires in {days} days.",
   },
-  betaShareReading: { ko: "지금 열리는 링크가 있는지 확인하는 중...", en: "Checking for a link that works now..." },
+  betaShareReading: { ko: "공유 링크를 확인하는 중...", en: "Checking the link..." },
   betaShareReadAgain: { ko: "다시 확인", en: "Check again" },
-  betaShareMake: { ko: "링크 만들기", en: "Make a link" },
-  betaShareMaking: { ko: "만드는 중...", en: "Making..." },
+  betaShareMake: { ko: "링크 만들기", en: "Create link" },
+  betaShareMaking: { ko: "만드는 중...", en: "Creating..." },
   betaShareLink: { ko: "공유 링크", en: "Share link" },
   betaShareCopy: { ko: "링크 복사", en: "Copy link" },
   betaShareCopied: { ko: "링크를 복사했습니다.", en: "Link copied." },
   betaShareCopyBlocked: {
-    ko: "브라우저가 복사를 막았습니다. 위 칸에 주소를 골라 두었으니 직접 복사하세요.",
-    en: "Your browser blocked the copy. The address above is selected, so copy it by hand.",
+    ko: "복사가 차단됐습니다. 선택한 주소를 직접 복사하세요.",
+    en: "Your browser blocked copying. Copy the selected address manually.",
   },
-  betaShareEnds: { ko: "{when}까지 열립니다.", en: "Opens until {when}." },
+  betaShareEnds: { ko: "{when}까지 유효합니다.", en: "Expires {when}." },
   betaShareStop: { ko: "공유 중단", en: "Stop sharing" },
   betaShareStopping: { ko: "중단하는 중...", en: "Stopping..." },
   betaShareStopSays: {
-    ko: "중단하면 이 링크는 바로 닫힙니다. 다시 공유하면 새 링크가 만들어집니다.",
-    en: "Stopping closes this link at once. Sharing again makes a new link.",
+    ko: "공유를 중단하면 링크가 바로 닫힙니다. 다시 공유하면 새 링크가 생깁니다.",
+    en: "Stopping disables this link immediately. Sharing again creates a new link.",
   },
   betaShareStopped: { ko: "공유를 중단했습니다.", en: "Sharing stopped." },
   betaShareChanged: {
-    ko: "다른 창에서 새 링크가 만들어져 중단하지 않았습니다. 지금 열리는 링크는 아래와 같습니다.",
-    en: "A new link was made in another window, so nothing was stopped. The link that works now is below.",
+    ko: "다른 창에서 새 링크가 만들어져 중단하지 않았습니다. 아래는 새 링크입니다.",
+    en: "Another window created a new link. It is still active and appears below.",
   },
   betaShareUnsaved: {
-    ko: "아직 저장되지 않은 값이 있습니다. 링크에는 저장된 값만 보입니다.",
-    en: "Some values are not saved yet. The link shows only what is saved.",
+    ko: "아직 저장되지 않은 값이 있습니다. 저장한 내용만 공유합니다.",
+    en: "Some changes are unsaved. Only saved values are shared.",
   },
   betaShareMark: { ko: "공유 중", en: "shared" },
-  betaShareReadOnly: {
-    ko: "읽기 전용으로 공유받은 공정입니다. 이 페이지에서는 수정할 수 없습니다.",
-    en: "This flow was shared with you to read. Nothing here can be changed.",
-  },
+  betaShareReadOnly: { ko: "공유받은 공정 플로우 · 읽기 전용", en: "Shared process flow · Read only" },
   betaShareOwner: { ko: "공유한 사람", en: "Shared by" },
   betaShareMode: { ko: "전자빔 공정", en: "E-beam work" },
   betaShareSubstrate: { ko: "기판", en: "Substrate" },
-  betaShareLinkEnds: { ko: "링크 유효기간", en: "Link works until" },
+  betaShareLinkEnds: { ko: "링크 만료", en: "Expires" },
   betaShareFlowHeading: { ko: "공정 플로우", en: "Process flow" },
-  betaShareClosedHeading: { ko: "열 수 없는 링크입니다", en: "This link does not open" },
+  betaShareClosedHeading: { ko: "열 수 없는 링크입니다", en: "Link unavailable" },
   betaShareClosedReason: {
     ko: "링크를 보낸 분에게 새 링크를 받으세요.",
     en: "Ask the person who sent it for a new one.",
@@ -4854,8 +4851,10 @@ export const dictionary = {
   // the rest is printed out of the key the screen itself uses, so the paper and
   // the page cannot come to call one thing two names. Screens: FlowEditor's
   // head, the slot page under the holdings, and the 모의 JobMaker's Batch line.
-  betaPdfDownload: { ko: "PDF로 내려받기", en: "Download as PDF" },
-  betaPdfDownloadJobs: { ko: "Job PDF 내려받기", en: "Download Job PDF" },
+  betaPdfDownload: { ko: "플로우 PDF", en: "Flow PDF" },
+  betaPdfSave: { ko: "PDF 받기", en: "Download PDF" },
+  betaPdfBatch: { ko: "Batch PDF", en: "Batch PDF" },
+  betaPdfDownloadJobs: { ko: "슬롯 Job PDF", en: "Slot Jobs PDF" },
   betaPdfMaking: { ko: "만드는 중...", en: "Making..." },
   betaPdfFailed: {
     ko: "PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.",
@@ -4866,10 +4865,10 @@ export const dictionary = {
     en: "The server could not be reached. Check your connection and try again.",
   },
   betaPdfUnsaved: {
-    ko: "저장되지 않은 스텝이 있어 내려받지 않았습니다. 저장된 뒤 다시 눌러 주세요.",
-    en: "Some steps are not saved yet, so nothing was downloaded. Try again once they are.",
+    ko: "저장되지 않은 스텝이 있습니다. 저장한 뒤 PDF를 다시 받아 주세요.",
+    en: "Save your changes to all steps before downloading the PDF.",
   },
-  betaPdfIncludeJobs: { ko: "저장된 전자빔 Job도 넣기", en: "Include the saved e-beam Jobs" },
+  betaPdfIncludeJobs: { ko: "저장된 전자빔 Job 포함", en: "Include saved e-beam Jobs" },
   betaPdfSlotNoBatch: {
     ko: "아직 저장된 Job이 없습니다. ‘모의 JobMaker’를 누르면 이 슬롯의 추천 Job을 만들 수 있습니다.",
     en: "No Job is saved yet. Select “Mock JobMaker” to make this slot's suggested Jobs.",
@@ -5128,8 +5127,8 @@ export const dictionary = {
     en: "The list has this name too, and it goes in as typed because the file says so",
   },
   betaFlowFileDoseOpen: {
-    ko: "레이어를 적지 않은 도즈라 전체 패턴 레이어에 쏩니다. 다른 도즈에 적은 레이어에도 쏩니다",
-    en: "This dose names no layers, so it is written on every pattern layer, including those the other doses name",
+    ko: "레이어를 적지 않아 전체 패턴 레이어에 쏩니다. 다른 도즈에 적은 레이어에도 적용됩니다",
+    en: "No layers specified. This dose applies to every pattern layer, including layers listed for other doses",
   },
   betaFlowFileRecipeDropped: { ko: "레시피와 값이 다른 칸이 있어 레시피 이름 없이 값만 들어갑니다: {slots}", en: "Some values differ from the recipe, so only the values go in and not the recipe name: {slots}" },
   betaFlowFileLocked: { ko: "목록에 정해진 값({value})이 들어갑니다", en: "The list fixes this at {value}, so that goes in" },
@@ -5296,29 +5295,30 @@ export const dictionary = {
   betaFlowFileExampleCustom: { ko: "현미경 확인", en: "Microscope check" },
   betaFlowFileExampleQuantity: { ko: "배율", en: "Magnification" },
   // The two dialogs.
-  betaFlowFileDownload: { ko: "파일로 받기", en: "Download as a file" },
-  betaFlowFileDownloading: { ko: "받는 중...", en: "Downloading..." },
+  betaFlowFileDownload: { ko: "JSON 받기", en: "Get JSON" },
+  betaFlowFileDownloading: { ko: "받는 중...", en: "Saving..." },
   betaFlowFileDownloadUnsaved: {
-    ko: "저장되지 않은 값이 있어 받지 않았습니다. 값이 저장된 뒤 다시 받아 주세요.",
-    en: "Not downloaded, because a value here is not saved. Download it again once it is.",
+    ko: "저장되지 않은 값이 있습니다. 저장한 뒤 JSON을 다시 받아 주세요.",
+    en: "Save your changes before downloading the JSON file.",
   },
-  betaFlowFileImport: { ko: "파일로 만들기", en: "Create from a file" },
+  betaFlowFileImport: { ko: "파일로 만들기", en: "From file" },
+  betaFlowFilePreview: { ko: "새 플로우 미리보기", en: "Preview new flow" },
   betaFlowFileImportSays: {
-    ko: "설명서와 플로우 파일을 AI에 함께 올려 고친 뒤, 받은 파일을 여기에 넣으세요. 새 플로우가 만들어지고 지금 있는 플로우는 바뀌지 않습니다.",
-    en: "Give your AI assistant the guide and a flow file to edit, then put the file it returns here. It becomes a new flow, and your other flows stay as they are.",
+    ko: "JSON 파일을 고르거나 내용을 붙여 넣으세요. 미리 보고 새 플로우로 만듭니다. 기존 플로우는 그대로 유지됩니다.",
+    en: "Choose a JSON file or paste its contents. Preview the steps before creating a new flow. Existing flows stay unchanged.",
   },
-  betaFlowFileGetGuide: { ko: "설명서 받기", en: "Get the guide" },
-  betaFlowFileGetExample: { ko: "예시 받기", en: "Get the example" },
+  betaFlowFileGetGuide: { ko: "설명서 받기", en: "Download guide" },
+  betaFlowFileGetExample: { ko: "예시 받기", en: "Download example" },
   betaFlowFilePick: { ko: "파일 고르기", en: "Choose a file" },
-  betaFlowFileDrop: { ko: "파일을 이 창에 끌어다 놓아도 됩니다.", en: "You can also drop a file on this window." },
+  betaFlowFileDrop: { ko: "이 창에 파일을 놓아도 됩니다.", en: "Or drop a file here." },
   betaFlowFileDropNow: { ko: "놓으면 바로 검사합니다.", en: "Drop it to check it." },
   betaFlowFileText: { ko: "파일 내용", en: "File contents" },
-  betaFlowFileTextHint: { ko: "AI가 준 답을 그대로 붙여 넣어도 됩니다.", en: "You can paste the assistant's answer as it is." },
+  betaFlowFileTextHint: { ko: "AI가 준 답을 그대로 붙여 넣어도 됩니다.", en: "You can paste the full reply from your AI assistant." },
   betaFlowFileCheck: { ko: "검사", en: "Check" },
   betaFlowFileChecking: { ko: "검사하는 중...", en: "Checking..." },
-  betaFlowFileProblems: { ko: "고칠 곳이 {count}곳 있습니다", en: "Things to fix: {count}" },
-  betaFlowFileCopy: { ko: "오류 복사", en: "Copy the problems" },
-  betaFlowFileCopied: { ko: "복사했습니다. AI에 붙여 넣으세요.", en: "Copied. Paste it to your assistant." },
+  betaFlowFileProblems: { ko: "오류 {count}건", en: "Issues to fix ({count})" },
+  betaFlowFileCopy: { ko: "오류 복사", en: "Copy errors" },
+  betaFlowFileCopied: { ko: "복사했습니다. AI에 붙여 넣으세요.", en: "Copied. Paste the errors into your AI chat." },
   betaFlowFileCopyFailed: { ko: "복사하지 못했습니다. 아래 글을 직접 복사해 주세요.", en: "Could not copy. Copy the text below yourself." },
   betaFlowFileValueNow: { ko: "지금 값: {value}", en: "now {value}" },
   betaFlowFileReportAsk: {
@@ -5327,12 +5327,12 @@ export const dictionary = {
   },
   // What a flow could not be written down as it is.
   betaFlowFileDownloadNotices: {
-    ko: "받은 파일에 그대로 적지 못한 것이 있습니다. 파일로 새 플로우를 만든 뒤 확인해 주세요.",
-    en: "The file does not hold these as the flow does. Check them after you make a flow from it.",
+    ko: "받은 JSON 파일에서 달라진 부분을 확인해 주세요.",
+    en: "Check these differences in the downloaded JSON file.",
   },
   betaFlowFileMachineUnwritten: {
-    ko: "이름과 기관이 다른 장비와 겹쳐 장비를 적지 못했습니다",
-    en: "The equipment is left out, because its name and institution are also another machine's",
+    ko: "이름과 기관이 같은 장비가 여럿이라 장비를 적지 못했습니다",
+    en: "Equipment omitted because several machines share this name and institution",
   },
   betaFlowFileRecipeUnwritten: {
     ko: "목록의 다른 레시피와 이름이 겹쳐 레시피 이름을 적지 못했습니다. 값은 적었습니다",
@@ -5360,8 +5360,8 @@ export const dictionary = {
     ko: "목록에 없는 이름이 이 밖에 {count}곳 더 있습니다",
     en: "Names that are on no list: {count} more",
   },
-  betaFlowFileNotices: { ko: "만들기 전에 확인할 값이 있습니다", en: "Some values to check before you add it" },
-  betaFlowFileOther: { ko: "다른 파일 넣기", en: "Use another file" },
+  betaFlowFileNotices: { ko: "파일과 다르게 들어가는 값", en: "Values that differ from the file" },
+  betaFlowFileOther: { ko: "다른 파일 넣기", en: "Choose another file" },
 } as const;
 
 export type DictKey = keyof typeof dictionary;

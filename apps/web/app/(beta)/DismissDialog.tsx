@@ -38,12 +38,15 @@ import { actionClass } from "@/lib/beta/action-weight";
 export default function DismissDialog({
   open,
   heading,
+  closeInHeading = false,
   onClose,
   children,
 }: {
   readonly open: boolean;
   /** What the popup is about, already in the reader's language, which is also the press's own subject. */
   readonly heading: string;
+  /** For a dialog whose body already ends with its own row of actions. */
+  readonly closeInHeading?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -65,23 +68,24 @@ export default function DismissDialog({
     if (!open && element.open) element.close();
   }, [open]);
 
+  const dismiss = (
+    <button
+      type="button"
+      className={actionClass({ form: "labelled", prominence: closeInHeading ? "quiet" : "secondary", tone: "neutral" })}
+      onClick={() => dialog.current?.close()}
+    >
+      {t("close")}
+    </button>
+  );
+  const title = <h2 className="tagline" id={headingId}>{heading}</h2>;
+
   return (
     <dialog ref={dialog} className="slot-pick-dialog" aria-labelledby={headingId} onClose={onClose}>
       {open ? (
         <>
-          <h2 className="tagline" id={headingId}>
-            {heading}
-          </h2>
+          {closeInHeading ? <div className="dialog-heading">{title}{dismiss}</div> : title}
           {children}
-          <div className="record-actions">
-            <button
-              type="button"
-              className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
-              onClick={() => dialog.current?.close()}
-            >
-              {t("close")}
-            </button>
-          </div>
+          {!closeInHeading && <div className="record-actions">{dismiss}</div>}
         </>
       ) : null}
     </dialog>

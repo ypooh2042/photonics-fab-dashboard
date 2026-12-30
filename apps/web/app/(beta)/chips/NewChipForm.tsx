@@ -161,9 +161,9 @@ export default function NewChipForm({
             }}
           />
         )}
-        <GuideButton />
-        {/* After the +, which `returning` above finds as the heading's first button. */}
+        {/* The two creation paths stay together. The + remains the first button for focus return. */}
         <FlowFileImport />
+        <GuideButton />
       </div>
       {empty && !adding ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       {adding ? (

@@ -161,7 +161,7 @@ export default function BatchBar({
             담당자 reading somebody else's prints it as they read it. Not while
             one of this page's own commands is being saved, which is what the
             file would be missing. */}
-        <PdfDownloadButton path={`/api/beta/ebeam-jobs/${loading.id}/pdf`} prominence="quiet" saving={busy} />
+        <PdfDownloadButton path={`/api/beta/ebeam-jobs/${loading.id}/pdf`} label="betaPdfBatch" prominence="quiet" saving={busy} />
         <button
           type="button"
           className={actionClass({

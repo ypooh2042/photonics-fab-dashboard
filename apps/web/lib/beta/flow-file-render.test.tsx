@@ -109,6 +109,8 @@ describe("파일로 만들기", () => {
 
     expect(post).toHaveBeenCalledWith("/api/beta/flows/file/check", { text: "{}" });
     expect(host.textContent).toContain("새 용액 90 °C");
+    expect(host.querySelector("dialog label")?.textContent).toContain("플로우 이름");
+    expect(host.querySelector(".completion-owed, input")?.tagName).toBe("UL");
     // One heading over every place it is true of.
     expect([...host.querySelectorAll(".completion-owed li")].map((group) => [...group.children].map((line) => line.textContent))).toEqual([
       ["직접 입력으로 들어갑니다", '1번째 스텝(표면 세정) · 세정 용액: "새 용액"', '2번째 스텝(식각) · 레지스트: "새 막"'],
@@ -141,7 +143,7 @@ describe("파일로 만들기", () => {
     await checked(GOOD);
     expect(host.textContent).not.toContain("고른 레이아웃에 없는");
     await press("다른.gds");
-    expect(host.textContent).toContain("고른 레이아웃에 없는 레이어입니다");
+    expect(host.textContent?.match(/고른 레이아웃에 없는 레이어입니다/g)).toHaveLength(1);
     expect(host.textContent).toContain("3번째 스텝 · 노광 도즈 1: 1/0");
     await press("보기.gds");
     expect(host.textContent).not.toContain("고른 레이아웃에 없는");
@@ -195,7 +197,7 @@ describe("파일로 만들기", () => {
     post.mockResolvedValueOnce({ ok: true, data: BAD });
     await press("공정 플로우 추가");
     expect(host.textContent).toContain("검사한 뒤 목록이 바뀌어");
-    expect(host.textContent).toContain("고칠 곳이 4곳");
+    expect(host.textContent).toContain("오류 4건");
   });
 
   it("offers no way to create from a file that is wrong, and copies every problem with its path", async () => {
@@ -207,7 +209,9 @@ describe("파일로 만들기", () => {
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
 
-    expect(host.textContent).toContain("고칠 곳이 4곳 있습니다");
+    expect(host.textContent).toContain("오류 4건");
+    expect(host.querySelector("dialog")?.querySelector("ul, textarea")?.tagName).toBe("UL");
+    expect(view.document.activeElement).toBe(host.querySelector("dialog h2"));
     expect([...host.querySelectorAll("button")].map((one) => one.textContent)).not.toContain("공정 플로우 추가");
     await press("오류 복사");
     expect(written[0]).toContain(
@@ -217,7 +221,7 @@ describe("파일로 만들기", () => {
 
     // A text that changed is not the one that was checked.
     await write(host.querySelector("textarea")!, "{ }");
-    expect(host.textContent).not.toContain("고칠 곳이");
+    expect(host.textContent).not.toContain("오류 4건");
   });
 
   it("gives the problems to copy by hand where the browser refuses the clipboard", async () => {
@@ -228,7 +232,7 @@ describe("파일로 만들기", () => {
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
     await press("오류 복사");
-    expect([...host.querySelectorAll("textarea")].at(-1)?.value).toContain("steps[2].params.exposures[0].doseUcCm2");
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[readonly]")?.value).toContain("steps[2].params.exposures[0].doseUcCm2");
   });
 
   it("checks a picked file at once and does not read one past the limit", async () => {
@@ -247,6 +251,8 @@ describe("파일로 만들기", () => {
     await pick({ size: 2, text: async () => "{}" });
     expect(post).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("새 용액 90 °C");
+    expect(host.querySelector("dialog label")?.textContent).toContain("플로우 이름");
+    expect(host.querySelector(".completion-owed, input")?.tagName).toBe("UL");
   });
 
   it("drops the answer to a text that was replaced while it was out", async () => {
@@ -262,7 +268,7 @@ describe("파일로 만들기", () => {
   });
 });
 
-describe("파일로 받기", () => {
+describe("JSON 받기", () => {
   it("waits for the editor's save and asks for nothing while a value is unsaved", async () => {
     const fetched = vi.fn(async () => new Response("{}", { status: 500 }));
     vi.stubGlobal("fetch", fetched);
@@ -278,12 +284,13 @@ describe("파일로 받기", () => {
         }}
       />,
     );
-    await press("파일로 받기");
+    await press("JSON 받기");
     expect(fetched).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("저장되지 않은 값이 있어");
+    expect(host.querySelector("dialog[open]")?.textContent).toContain("저장되지 않은 값이 있습니다");
+    await press("닫기");
 
     unsaved = [];
-    await press("파일로 받기");
+    await press("JSON 받기");
     expect(order).toEqual(["flush, 0 fetched", "flush, 0 fetched"]);
     expect(fetched).toHaveBeenCalledWith("/api/beta/flows/file/7");
     // A refusal is said here and leaves the designer on their page.
@@ -297,7 +304,7 @@ describe("파일로 받기", () => {
     vi.stubGlobal("URL", { createObjectURL: (blob: Blob) => (saved.push(blob), "blob:x"), revokeObjectURL: () => undefined });
     view.HTMLAnchorElement.prototype.click = () => undefined;
     await show(<FlowFileDownload chipId={7} name="보기" onBeforeDownload={async () => []} />);
-    await press("파일로 받기");
+    await press("JSON 받기");
     expect(await saved[0].text()).toBe("{}\n");
     expect(host.querySelector('[role="status"]')?.textContent).toContain('1번째 스텝(식각) · 장비: "식각기"');
   });
