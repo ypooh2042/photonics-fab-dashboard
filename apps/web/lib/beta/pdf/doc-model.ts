@@ -36,7 +36,12 @@ export type DocBlock =
   | ({ readonly kind: "table" } & Table)
   | { readonly kind: "text"; readonly text: string; readonly tone?: "body" | "meta" }
   /** Something the reader has to act on or know before they work from the page. */
-  | { readonly kind: "warning"; readonly text: string }
+  | {
+      readonly kind: "warning";
+      readonly text: string;
+      /** Said after the text where the block that follows does not end on the same page. */
+      readonly whenCut?: string;
+    }
   | { readonly kind: "figure"; readonly figure: WindowFigure }
   /** Kept on one page where one page can hold it. */
   | { readonly kind: "together"; readonly blocks: readonly DocBlock[] }

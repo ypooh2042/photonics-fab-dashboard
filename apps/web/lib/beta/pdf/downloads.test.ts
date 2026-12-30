@@ -132,14 +132,14 @@ function insertFlow(person: ActiveCaller, name: string, steps: readonly StepRow[
   };
 }
 
-function insertSlot(): number {
+function insertSlot(rules: "kanc_ebeam_v1" | null = null): number {
   return idOf(
     fixture.db
       .prepare(
-        `INSERT INTO slots (opened_by, step_type, on_date, in_charge_user_id, beam_current_na, duration_minutes, ebeam_loading_count)
-         VALUES (?, 'ebeam_litho', '2026-01-05', ?, 2, 120, 2)`,
+        `INSERT INTO slots (opened_by, step_type, on_date, in_charge_user_id, beam_current_na, duration_minutes, ebeam_loading_count, requirement_set)
+         VALUES (?, 'ebeam_litho', '2026-01-05', ?, 2, 120, 2, ?)`,
       )
-      .run(runner.userId, runner.userId),
+      .run(runner.userId, runner.userId, rules),
   );
 }
 
@@ -147,6 +147,28 @@ const book = (stepId: number, slotId: number) =>
   fixture.db
     .prepare("INSERT INTO bookings (flow_step_id, slot_id, booked_by, reserved_minutes) VALUES (?, ?, ?, 35)")
     .run(stepId, slotId, owner.userId);
+
+function insertOption(catalogKey: string, label: string, details: Record<string, unknown>): { kind: "listed"; optionId: number } {
+  const optionId = idOf(
+    fixture.db
+      .prepare("INSERT INTO step_catalog_options (catalog_key, label, details_json, created_by_user_id) VALUES (?, ?, ?, ?)")
+      .run(catalogKey, label, JSON.stringify(details), owner.userId),
+  );
+  return { kind: "listed", optionId };
+}
+
+/** The flow handed to the facility: its steps one commission, booked in the slot where there is one. */
+function commission(chipId: number, slotId: number | null): void {
+  fixture.db.prepare("UPDATE chips SET ebeam_mode = 'commissioned' WHERE id = ?").run(chipId);
+  const id = idOf(fixture.db.prepare("INSERT INTO commissions (chip_id) VALUES (?)").run(chipId));
+  fixture.db
+    .prepare("UPDATE flow_steps SET commission_id = ? WHERE chip_id = ? AND step_type = 'ebeam_litho'")
+    .run(id, chipId);
+  if (slotId === null) return;
+  fixture.db
+    .prepare("INSERT INTO bookings (commission_id, slot_id, booked_by, reserved_minutes) VALUES (?, ?, ?, 35)")
+    .run(id, slotId, owner.userId);
+}
 
 /** One Batch with one Job placing these steps' patterns, made through the builder's own commands. */
 function buildBatch(person: ActiveCaller, name: string, on: { slotId?: number; stepId?: number }, placing: readonly number[]): number {
@@ -269,7 +291,7 @@ describe("a flow's PDF", () => {
       "전자빔 공정: 직접 공정",
       expect.stringMatching(/^기판: SiN 300/),
       "칩 크기: 20 × 22 mm",
-      "레이아웃: 격자 결합기",
+      "레이아웃: 격자 결합기.gds",
       "태그: ring",
       "진행도: 3개 스텝 중 1개 완료",
     ]);
@@ -385,15 +407,15 @@ describe("a slot's Job PDF", () => {
   it("lists who asked for what, and names what no Batch places", () => {
     const { slotId, first } = booked();
     buildBatch(runner, "A", { slotId }, [first]);
-    const [requests, left] = tables(slotSaid(runner, slotId));
+    const [left, requests] = tables(slotSaid(runner, slotId));
     expect(requests).toEqual([
       ["의뢰자", "칩", "스텝", "예약 (분)", "도즈와 노광 레이어", "노광 종류"],
       ["가나다", "첫째 칩", "2번째 스텝", "35", "350 µC/cm² · 1/0\n240 µC/cm² · 2/0", "일반 노광"],
-      ["가나다", "둘째 칩", "1번째 스텝", "35", "300 µC/cm² · 전체 레이어", "일반 노광"],
+      ["가나다", "둘째 칩", "1번째 스텝", "35", "300 µC/cm² · 전체 레이어 (1/0, 2/0)", "일반 노광"],
     ]);
     expect(left).toEqual([
-      ["칩", "스텝", "놓이지 않은 부분"],
-      ["둘째 칩", "1번째 스텝", "스텝 전체"],
+      ["의뢰자", "칩", "스텝", "상태", "내용"],
+      ["가나다", "둘째 칩", "1번째 스텝", "빠짐", "스텝 전체"],
     ]);
   });
 
@@ -421,5 +443,188 @@ describe("one Batch's PDF", () => {
     expect(fileNameIn(answer.headers.get("content-disposition"))).toBe("내 묶음_e-beam Job.pdf");
     signIn(stranger);
     expect((await get(mod.batchPdf, batchId)).status).toBe(404);
+  });
+});
+
+describe("a value the editor shuts and shows", () => {
+  const cells = (document: PdfDocument) => tables(document)[0].map((row) => row[2]);
+
+  it("is the slot's chip size in the head, the list and the step, over what the step stored", () => {
+    for (const stored of [{ chipWidthMm: 20, chipHeightMm: 22 }, {}]) {
+      const { chipId } = insertFlow(owner, "의뢰 칩", [
+        { type: "chip_prep", params: stored },
+        { type: "ebeam_litho", params: TWO_DOSES },
+      ]);
+      commission(chipId, insertSlot("kanc_ebeam_v1"));
+      const said = flowSaid(owner, chipId);
+      expect(facts(said)).toEqual(
+        expect.arrayContaining(["칩 크기: 22 × 22 mm", "칩 가로: 22 mm", "칩 세로: 22 mm"]),
+      );
+      expect(cells(said)[1]).toContain("22 mm · 22 mm");
+      expect(JSON.stringify(said)).not.toMatch(/\b20\u00a0mm/);
+    }
+  });
+
+  it("is the step's own where no slot has settled one", () => {
+    const { chipId } = insertFlow(owner, "의뢰 칩", [
+      { type: "chip_prep", params: { chipWidthMm: 20, chipHeightMm: 22 } },
+      { type: "ebeam_litho", params: TWO_DOSES },
+    ]);
+    commission(chipId, null);
+    expect(facts(flowSaid(owner, chipId))).toEqual(expect.arrayContaining(["칩 크기: 20 × 22 mm", "칩 가로: 20 mm"]));
+  });
+
+  it("is the thickness a listed substrate and a listed film state", () => {
+    const { chipId } = insertFlow(owner, "시험 칩", [
+      {
+        type: "chip_prep",
+        params: { substrateThicknessUm: 555 },
+        materials: { substrate: insertOption("substrate", "기판 A", { subThicknessUm: 777 }) },
+      },
+      { type: "cvd", params: { thicknessNm: 222 }, materials: { film: insertOption("film", "박막 A", { fixedThicknessNm: 444 }) } },
+    ]);
+    const said = flowSaid(owner, chipId);
+    expect(cells(said)[1]).toContain("777 µm");
+    expect(cells(said)[2]).toContain("444 nm");
+    expect(facts(said)).toEqual(expect.arrayContaining(["기판 두께: 777 µm", expect.stringMatching(/: 444 nm$/)]));
+    expect(JSON.stringify(said)).not.toMatch(/555|222/);
+  });
+});
+
+describe("a box the editor hides", () => {
+  it("prints nothing of what it used to hold", () => {
+    const { chipId } = insertFlow(owner, "시험 칩", [
+      { type: "photolitho", params: { peb: "no", pebC: 123, pebS: 456 } },
+      {
+        type: "metal_deposition",
+        params: { kind: "plain" },
+        materials: { cleaning_chemistry: { kind: "typed", text: "안 쓰는 용액" } },
+      },
+      {
+        type: "resist_coating",
+        params: {
+          stages: [
+            { resist: insertOption("resist", "보호제 A", { coatClass: "protectant" }), rpm: 3000, thicknessNm: 789 },
+            { resist: { kind: "typed", text: "ZEP520A" }, rpm: 5000, thicknessNm: 400 },
+          ],
+        },
+      },
+    ]);
+    const said = JSON.stringify(flowSaid(owner, chipId));
+    expect(said).toContain("400");
+    expect(said).not.toMatch(/123|456|789|안 쓰는 용액/);
+  });
+});
+
+describe("a figure somebody typed", () => {
+  it("is printed at the precision it was stored with, and never as nothing", () => {
+    const { chipId } = insertFlow(owner, "시험 칩", [
+      {
+        type: "ebeam_litho",
+        params: {
+          exposures: [{ doseUcCm2: 240.76543219 }, { doseUcCm2: 0.0000004 }],
+          beamCurrentNa: 5.12345678,
+          alignment: "aligned",
+          alignMarks: { P: { xUm: -0.00000005, yUm: 0 }, Q: { xUm: 9000, yUm: 12.5 } },
+        },
+      },
+      { type: "custom", params: { quantities: [{ name: "누설", value: 0.0000003, unit: "A" }] } },
+    ]);
+    const said = flowSaid(owner, chipId);
+    const words = seen(JSON.stringify(said));
+    for (const text of ["240.76543219", "0.0000004", "5.12345678 nA", "-0.00000005", "0.0000003 A"]) {
+      expect(words).toContain(text);
+    }
+    expect(words).not.toMatch(/\de-\d/);
+  });
+});
+
+describe("a slot's Batch after its requests moved", () => {
+  const checks = (document: PdfDocument) => tables(document).find((table) => table[0].includes("상태"))?.slice(1) ?? [];
+
+  it("reads the layers by the slot's own rules, off the file as it is now", () => {
+    for (const [rules, layers] of [
+      [null, "전체 레이어 (1/0, 99/0)"],
+      ["kanc_ebeam_v1", "전체 레이어 (1/0)"],
+    ] as const) {
+      const { chipId, stepIds } = insertFlow(owner, "시험 칩", [{ type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 300 }] } }]);
+      const slotId = insertSlot(rules);
+      book(stepIds[0], slotId);
+      buildBatch(runner, "A", { slotId }, [stepIds[0]]);
+      fixture.db
+        .prepare("UPDATE layouts SET layers_json = ? WHERE id = (SELECT layout_id FROM chips WHERE id = ?)")
+        .run(LAYERS.replace('"layer":2', '"layer":99'), chipId);
+      expect(tables(slotSaid(runner, slotId)).flat(2)).toEqual(
+        expect.arrayContaining([`300 µC/cm² · ${layers}`, layers]),
+      );
+    }
+  });
+
+  it("says a deferred one is no longer this slot's, and names it only while this reader may", () => {
+    const { stepIds } = insertFlow(owner, "옮긴 칩", [{ type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 300 }] } }]);
+    const [from, to] = [insertSlot(), insertSlot()];
+    book(stepIds[0], from);
+    buildBatch(runner, "A", { slotId: from }, [stepIds[0]]);
+    expect(checks(slotSaid(runner, from))).toEqual([]);
+    fixture.db.prepare("UPDATE bookings SET slot_id = ?").run(to);
+    expect(checks(slotSaid(runner, from))).toEqual([
+      ["가나다", "옮긴 칩", "1번째 스텝", "이 슬롯의 의뢰 아님", "A · Job1 · 패턴 a"],
+    ]);
+    expect(tables(slotSaid(runner, from)).flat(2)).toContain("지금 이 슬롯의 의뢰가 아닙니다");
+    fixture.db.prepare("DELETE FROM bookings").run();
+    const cancelled = slotSaid(runner, from);
+    expect(checks(cancelled)).toEqual([["확인할 수 없는 패턴", "A · Job1: 1개"]]);
+    expect(JSON.stringify(cancelled)).not.toContain("옮긴 칩");
+  });
+
+  it("tells two requests of one name apart by whose they are, and two files by their endings", () => {
+    const slotId = insertSlot();
+    for (const [person, file] of [
+      [owner, "fits.gds"],
+      [stranger, "fits.oas"],
+    ] as const) {
+      const { chipId, stepIds } = insertFlow(person, "Twin", [{ type: "ebeam_litho", params: { exposures: [{ doseUcCm2: 300 }] } }]);
+      fixture.db
+        .prepare("UPDATE layouts SET original_filename = ? WHERE id = (SELECT layout_id FROM chips WHERE id = ?)")
+        .run(file, chipId);
+      fixture.db
+        .prepare("INSERT INTO bookings (flow_step_id, slot_id, booked_by, reserved_minutes) VALUES (?, ?, ?, 35)")
+        .run(stepIds[0], slotId, person.userId);
+      expect(facts(flowSaid(person, chipId))).toContain(`레이아웃: ${file}`);
+      if (person === owner) buildBatch(runner, "A", { slotId }, []);
+      else buildBatch(runner, "B", { slotId }, stepIds);
+    }
+    const said = slotSaid(runner, slotId);
+    expect(checks(said).map((row) => row.slice(0, 2))).toEqual([["가나다", "Twin"]]);
+    expect(tables(said).flat(2)).toContain("fits.oas");
+  });
+
+  it("prints a placement too far out to draw", async () => {
+    const { stepIds } = insertFlow(owner, "칩", [{ type: "ebeam_litho", params: TWO_DOSES }]);
+    const batchId = buildBatch(owner, "먼 배치", { stepId: stepIds[0] }, [stepIds[0]]);
+    fixture.db.prepare("UPDATE loading_placements SET center_x_um = 1e25").run();
+    signIn(owner);
+    expect((await get(mod.batchPdf, batchId)).status).toBe(200);
+  });
+});
+
+describe("who may ask for a slot's Jobs", () => {
+  it("is asked by the Batches' own list", () => {
+    const slotId = insertSlot();
+    buildBatch(runner, "A", { slotId }, []);
+    expect(mod.listSlotLoadings(runner, slotId as never)).toHaveLength(1);
+    expect(() => mod.listSlotLoadings(owner, slotId as never)).toThrow("not_found");
+  });
+
+  it("is asked by the document too, before it reads any Batch", async () => {
+    const slotId = insertSlot();
+    const jobs = await import("../ebeam-jobs");
+    const list = vi.spyOn(jobs, "listSlotLoadings").mockReturnValue([]);
+    try {
+      expect(() => slotSaid(owner, slotId)).toThrow("not_found");
+      expect(list).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+    }
   });
 });

@@ -216,15 +216,19 @@ function chipOps(figure: WindowFigure, scale: Scale): readonly PageOp[] {
   }));
 }
 
+/** Each chip's name over the part of it that is drawn, and none over a chip that is not. */
 function chipNames(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
-  return figure.chips.flatMap(({ name, rect }) =>
-    label(
+  const { view } = figure;
+  return figure.chips.flatMap(({ name, rect }) => {
+    const [left, right] = [Math.max(rect.x, view.left), Math.min(rect.x + rect.width, view.right)];
+    if (left > right) return [];
+    return label(
       faces,
-      shortened(name, Math.max(rect.width * scale.pt - 4, 24), faces.measure("semibold", NOTE_SIZE)),
-      { x: scale.x(rect.x + rect.width / 2), y: TOP_ROOM - 16 },
+      shortened(name, Math.max((right - left) * scale.pt - 4, 24), faces.measure("semibold", NOTE_SIZE)),
+      { x: scale.x((left + right) / 2), y: TOP_ROOM - 16 },
       { size: NOTE_SIZE, bold: true, anchor: "middle" },
-    ),
-  );
+    );
+  });
 }
 
 function placementOps(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
@@ -289,6 +293,52 @@ function legendOps(figure: WindowFigure, top: number, width: number, faces: Face
   return { ops, height: LEGEND_LINE * (row + 1) };
 }
 
+/** How far past the clip a cut shape still reaches, so that no edge it does not have is drawn inside. */
+const PAST_THE_CLIP = 10;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What of the drawing a clip lets through, with every coordinate brought near it.
+ *
+ * A CENTRE CAN BE ANY NUMBER, because the builder stores what is typed, and
+ * pdfkit refuses one past 1e21 although the clip would have drawn nothing of it.
+ * So what is wholly outside is left out, and what is larger than the clip ends
+ * just past it. The table and the sentence under the figure still say where it is.
+ */
+function insideOf(clip: Box, ops: readonly PageOp[], faces: Faces): readonly PageOp[] {
+  const [left, right] = [clip.x, clip.x + clip.width];
+  const [top, bottom] = [clip.y, clip.y + clip.height];
+  const reaches = (x1: number, y1: number, x2: number, y2: number) =>
+    x1 <= right && x2 >= left && y1 <= bottom && y2 >= top;
+  const nearX = (x: number) => Math.min(right + PAST_THE_CLIP, Math.max(left - PAST_THE_CLIP, x));
+  const nearY = (y: number) => Math.min(bottom + PAST_THE_CLIP, Math.max(top - PAST_THE_CLIP, y));
+  return ops.flatMap((op): readonly PageOp[] => {
+    switch (op.kind) {
+      case "text":
+        return reaches(op.x, op.y, op.x + faces.measure(op.weight, op.size)(op.text), op.y + op.size) ? [op] : [];
+      case "line":
+        // Every line here runs along an axis, so its ends can be cut one by one.
+        return reaches(Math.min(op.x1, op.x2), Math.min(op.y1, op.y2), Math.max(op.x1, op.x2), Math.max(op.y1, op.y2))
+          ? [{ ...op, x1: nearX(op.x1), x2: nearX(op.x2), y1: nearY(op.y1), y2: nearY(op.y2) }]
+          : [];
+      case "rect": {
+        const [x2, y2] = [op.x + op.width, op.y + op.height];
+        if (!reaches(op.x, op.y, x2, y2)) return [];
+        const [x, y] = [nearX(op.x), nearY(op.y)];
+        return [{ ...op, x, y, width: nearX(x2) - x, height: nearY(y2) - y }];
+      }
+      case "clip":
+        return [{ ...op, ops: insideOf(op, op.ops, faces) }];
+    }
+  });
+}
+
 export function windowDrawing(
   source: WindowFigure,
   width: number,
@@ -311,13 +361,17 @@ export function windowDrawing(
     ops: [
       {
         ...clip,
-        ops: [
-          ...chipOps(figure, scale),
-          ...frameOps(figure, scale),
-          ...markerOps(figure, scale, faces),
-          ...originLabel(figure, scale, faces),
-          ...placementOps(figure, scale, faces),
-        ],
+        ops: insideOf(
+          clip,
+          [
+            ...chipOps(figure, scale),
+            ...frameOps(figure, scale),
+            ...markerOps(figure, scale, faces),
+            ...originLabel(figure, scale, faces),
+            ...placementOps(figure, scale, faces),
+          ],
+          faces,
+        ),
       },
       ...chipNames(figure, scale, faces),
       ...scaleLabels(figure, scale, faces, bottom),
@@ -326,11 +380,13 @@ export function windowDrawing(
   };
 }
 
+/** Every name as one line, which is all the room a name has in a drawing. */
 function legibleFigure(figure: WindowFigure, faces: Faces): WindowFigure {
+  const oneLine = (name: string) => faces.legible(name).replaceAll("\n", " ");
   return {
     ...figure,
-    chips: figure.chips.map((chip) => ({ ...chip, name: faces.legible(chip.name) })),
-    jobs: figure.jobs.map((job) => ({ ...job, name: faces.legible(job.name) })),
-    markers: figure.markers.map((set) => ({ ...set, jobs: set.jobs.map(faces.legible) })),
+    chips: figure.chips.map((chip) => ({ ...chip, name: oneLine(chip.name) })),
+    jobs: figure.jobs.map((job) => ({ ...job, name: oneLine(job.name) })),
+    markers: figure.markers.map((set) => ({ ...set, jobs: set.jobs.map(oneLine) })),
   };
 }

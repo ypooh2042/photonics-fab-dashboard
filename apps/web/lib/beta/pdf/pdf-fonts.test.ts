@@ -54,4 +54,13 @@ describe("a character they do not hold", () => {
   it("is dropped where it draws nothing anyway", () => {
     expect(faces.legible("A\u200bB\ufe0f")).toBe("AB");
   });
+
+  it("keeps two figures apart where what stood between them draws nothing", () => {
+    expect(faces.legible("10\r20\u202830\u202940\r\n50")).toBe("10\n20\n30\n40\n50");
+    expect(faces.legible("10\u000120\t30\u000b40\u008550\u007f60")).toBe("10 20 30 40 50 60");
+  });
+
+  it("drops the marks that turn the direction of a line", () => {
+    expect(faces.legible("A\u202eB\u2066C\u061cD")).toBe("ABCD");
+  });
 });

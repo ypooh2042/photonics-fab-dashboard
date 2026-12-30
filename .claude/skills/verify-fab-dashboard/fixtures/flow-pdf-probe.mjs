@@ -85,6 +85,27 @@ for (const width of [1440, 400]) {
   await shot(operator, `batch-button-${width}`);
   if (width === 1440) {
     await save(operator, () => button(operator, "PDF로 내려받기").click(), "one Batch");
+    // A name being saved, held back long enough to press in the middle of it.
+    await operator.route("**/api/beta/ebeam-jobs", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    let asked = 0;
+    operator.on("request", (request) => (asked += request.url().endsWith("/pdf") ? 1 : 0));
+    await operator.getByRole("button", { name: /Batch 수정$/ }).click();
+    const naming = operator.locator("dialog[open]");
+    const box = naming.locator('input[type="text"], input:not([type])').first();
+    await box.fill(`${await box.inputValue()} (고친 이름)`);
+    await button(naming, "확인").click();
+    const saving = button(operator, "저장 중...");
+    // Forced, because Playwright itself waits for a button that says it is disabled.
+    await saving.click({ force: true });
+    const disabled = await saving.getAttribute("aria-disabled");
+    await shot(operator, "batch-saving-1440");
+    say({ what: "a press while the page is saving", requests: asked, disabled });
+    await button(operator, "PDF로 내려받기").waitFor();
+    await save(operator, () => button(operator, "PDF로 내려받기").click(), "one Batch, once its new name is saved");
+    await operator.unroute("**/api/beta/ebeam-jobs");
     await operator.route("**/pdf", (route) => route.abort());
     const before = problems.length;
     await button(operator, "PDF로 내려받기").click();

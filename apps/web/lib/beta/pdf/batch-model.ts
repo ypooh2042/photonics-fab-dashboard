@@ -2,16 +2,17 @@ import { countPhrase } from "@/lib/i18n";
 import { shownMarkers, type AlignmentMarkers } from "../alignment-markers";
 import type { CassetteWindow } from "../cassette";
 import type { Job, Loading, PatternSlot, Placement } from "../ebeam-jobs";
+import { layerKey } from "../exposure-layer-pick";
 import { factRun, NBSP, withUnit } from "../fact-run";
-import { displayLayoutName } from "../layout-name";
-import { patternKey } from "../loading-pattern-list";
-import { layerRun } from "../loading-view";
 import { patternFrame } from "../pattern-frame";
 import { displayNameFor, type PersonNames } from "../person-name";
+import { inThousands, midpoint, plainNumber, span } from "../plain-number";
+import type { RequirementSetName } from "../slot-requirements";
 import { mixedWindows } from "../substrate-thickness";
 import { factsBlock, tableBlock, type DocBlock, type Fact } from "./doc-model";
-import { exactFigure, exactMm, filled, point, type Voice } from "./voice";
+import { filled, point, type Voice } from "./voice";
 import { placementsOffTheFigure, windowFigure } from "./window-figure";
+import { layersText, readLayers, RULES_WITHOUT_A_SLOT } from "./written-layers";
 
 /**
  * One Batch as the pages somebody types it into the machine from, in the order
@@ -24,25 +25,39 @@ import { placementsOffTheFigure, windowFigure } from "./window-figure";
  *
  * THE COORDINATES ARE THE STORED ONES IN THE SCREEN'S OWN UNITS: millimetres
  * for where a chip sits, micrometres for everything the machine takes in
- * micrometres. Each column says which in its header.
+ * micrometres. Each column says which in its header. A stored figure is printed
+ * to its last digit, and one worked out here is worked out exactly, both by
+ * plain-number.ts.
  */
+
+/** The slot a Batch was built for, as far as its pages are read against it. */
+export interface BatchSlot {
+  readonly process: string;
+  readonly onDate: string;
+  readonly currentNa: number | null;
+  /** The 규약 a layout is checked against for this slot, which also says which layers an exposure writes. */
+  readonly requirementSet: RequirementSetName | null;
+  /** Every step booked in the slot now. A placing of any other was put off or cancelled after it was placed. */
+  readonly requestedSteps: ReadonlySet<number>;
+}
 
 export interface BatchSheet {
   readonly loading: Loading;
   /** Whose chip each step pattern is on, by step. A step missing from it prints no name. */
   readonly owners: ReadonlyMap<number, PersonNames>;
-  /** The slot this Batch was built for, where it was built for one. */
-  readonly slot: { readonly process: string; readonly onDate: string; readonly currentNa: number | null } | null;
+  /** Null where the Batch was built for none. */
+  readonly slot: BatchSlot | null;
 }
 
 const CURRENT = "nA";
 const DOSE = "µC/cm²";
 
-export const doseText = (doseUcCm2: number) => withUnit(exactFigure(doseUcCm2), DOSE);
-export const currentText = (currentNa: number) => withUnit(exactFigure(currentNa), CURRENT);
+export const doseText = (doseUcCm2: number) => withUnit(plainNumber(doseUcCm2), DOSE);
+export const currentText = (currentNa: number) => withUnit(plainNumber(currentNa), CURRENT);
 
-export function batchBlocks({ loading, owners, slot }: BatchSheet, voice: Voice): readonly DocBlock[] {
+export function batchBlocks(sheet: BatchSheet, voice: Voice): readonly DocBlock[] {
   const { t } = voice;
+  const { loading, slot } = sheet;
   const windows = usedWindows(loading);
   return [
     { kind: "heading", level: 1, text: loading.name },
@@ -53,14 +68,14 @@ export function batchBlocks({ loading, owners, slot }: BatchSheet, voice: Voice)
         ? null
         : { label: t("betaPdfSlotCurrent"), value: currentText(slot.currentNa) },
     ]),
-    ...batchWarnings(loading, voice),
+    ...batchWarnings(sheet, voice),
     ...(windows.length === 0 ? [] : [{ kind: "text" as const, tone: "meta" as const, text: t("betaPdfFigureKey") }]),
     ...windows.map((win) => windowBlock(loading, win, voice)),
     ...chipBlocks(loading, voice),
-    ...patternBlocks(loading, owners, voice),
+    ...patternBlocks(sheet, voice),
     ...(loading.jobs.length === 0
       ? [{ kind: "text" as const, text: t("betaLoadingJobsNone") }]
-      : loading.jobs.map((job) => jobBlock(job, voice))),
+      : loading.jobs.map((job) => jobBlock(job, sheet, voice))),
   ];
 }
 
@@ -71,11 +86,30 @@ function usedWindows(loading: Loading): readonly CassetteWindow[] {
 }
 
 /** A placement whose pattern is alive and is not in this reader's own list, so its letter and its size are unknown to them. */
-const isUnnamed = (placement: Placement) => placement.letter === null && placement.pattern !== null;
+export const isUnnamed = (placement: Placement) => placement.letter === null && placement.pattern !== null;
+
+/** A placing of a step nobody has booked in this Batch's slot now, among the ones this reader may name. */
+const isNotRequested = (placement: Placement, slot: BatchSlot | null) =>
+  slot !== null &&
+  placement.letter !== null &&
+  placement.pattern?.kind === "step" &&
+  !slot.requestedSteps.has(placement.pattern.stepId);
+
+const rulesOf = (slot: BatchSlot | null) => (slot === null ? RULES_WITHOUT_A_SLOT : slot.requirementSet);
 
 /** Everything the builder warns of about the whole Batch, and what the figures under it cannot show. */
-function batchWarnings(loading: Loading, { t, lang }: Voice): readonly DocBlock[] {
-  const unnamed = loading.jobs.flatMap((job) => job.placements.filter(isUnnamed)).length;
+function batchWarnings({ loading, slot }: BatchSheet, { t, lang }: Voice): readonly DocBlock[] {
+  const placements = loading.jobs.flatMap((job) => job.placements);
+  const unnamed = placements.filter(isUnnamed).length;
+  const letters = [
+    ...new Set(placements.flatMap((one) => (one.letter !== null && isNotRequested(one, slot) ? [one.letter] : []))),
+  ];
+  const placed = new Set(placements.map((one) => one.letter));
+  const gone = loading.patterns.flatMap((pattern) => {
+    if (!placed.has(pattern.letter)) return [];
+    const { notInFile } = readLayers(pattern.layoutLayers, rulesOf(slot), pattern.exposedLayers);
+    return notInFile.length === 0 ? [] : [{ letter: pattern.letter, layers: notInFile.map(layerKey).join(", ") }];
+  });
   return [
     ...(loading.unresolvedPlacementCount === 0
       ? []
@@ -83,9 +117,11 @@ function batchWarnings(loading: Loading, { t, lang }: Voice): readonly DocBlock[
     ...mixedWindows(loading.chips).map(({ letter, thicknesses }) =>
       filled(t("betaLoadingMixedThickness"), {
         window: letter,
-        um: thicknesses.map((um) => withUnit(String(um), "µm")).join(", "),
+        um: thicknesses.map((um) => withUnit(plainNumber(um), "µm")).join(", "),
       }),
     ),
+    ...gone.map((one) => filled(t("betaPdfPatternNotInFile"), one)),
+    ...(letters.length === 0 ? [] : [filled(t("betaPdfNotRequestedLetters"), { letters: letters.join(", ") })]),
     ...(unnamed === 0 ? [] : [filled(t("betaPdfUnnamedPlacements"), { count: unnamed })]),
   ].map((text) => ({ kind: "warning", text }));
 }
@@ -99,7 +135,7 @@ function windowBlock(loading: Loading, win: CassetteWindow, { t }: Voice): DocBl
       {
         kind: "heading",
         level: 2,
-        text: `Window ${win.letter} · ${exactMm(win.widthUm)} × ${withUnit(exactMm(win.heightUm), "mm")}`,
+        text: `Window ${win.letter} · ${inThousands(win.widthUm)} × ${withUnit(inThousands(win.heightUm), "mm")}`,
       },
       { kind: "figure", figure },
       ...(off.length === 0
@@ -124,9 +160,9 @@ function chipBlocks(loading: Loading, { t }: Voice): readonly DocBlock[] {
       rows: loading.chips.map((chip) => [
         chip.name,
         chip.window.letter,
-        exactMm(chip.widthUm),
-        exactMm(chip.centerXUm),
-        chip.thicknessUm === null ? t("betaPdfUnknown") : exactFigure(chip.thicknessUm),
+        inThousands(chip.widthUm),
+        inThousands(chip.centerXUm),
+        chip.thicknessUm === null ? t("betaPdfUnknown") : plainNumber(chip.thicknessUm),
       ]),
     }),
   ];
@@ -143,7 +179,7 @@ function originOf(pattern: PatternSlot, owners: BatchSheet["owners"], { t, lang 
   ]);
 }
 
-function patternBlocks(loading: Loading, owners: BatchSheet["owners"], voice: Voice): readonly DocBlock[] {
+function patternBlocks({ loading, owners, slot }: BatchSheet, voice: Voice): readonly DocBlock[] {
   const { t } = voice;
   return [
     { kind: "heading", level: 3, text: t("betaLoadingPatternsHeading") },
@@ -161,12 +197,17 @@ function patternBlocks(loading: Loading, owners: BatchSheet["owners"], voice: Vo
         const frame = patternFrame(pattern);
         return [
           pattern.letter,
-          pattern.layoutName === null ? t("betaPdfNoLayout") : displayLayoutName(pattern.layoutName),
-          pattern.exposedLayers === null ? t("betaLoadingLayersAll") : layerRun(pattern.exposedLayers),
+          pattern.layoutName ?? t("betaPdfNoLayout"),
+          layersText(pattern.layoutLayers, rulesOf(slot), pattern.exposedLayers, voice),
           frame === null
             ? t("betaPdfUnknown")
-            : `${exactFigure(frame.widthUm)}${NBSP}×${NBSP}${exactFigure(frame.heightUm)}`,
-          frame === null ? t("betaPdfUnknown") : point(frame.centreXUm, frame.centreYUm),
+            : `${span(frame.region.xminUm, frame.region.xmaxUm)}${NBSP}×${NBSP}${span(frame.region.yminUm, frame.region.ymaxUm)}`,
+          frame === null
+            ? t("betaPdfUnknown")
+            : point(
+                midpoint(frame.region.xminUm, frame.region.xmaxUm),
+                midpoint(frame.region.yminUm, frame.region.ymaxUm),
+              ),
           originOf(pattern, owners, voice),
         ];
       }),
@@ -176,8 +217,8 @@ function patternBlocks(loading: Loading, owners: BatchSheet["owners"], voice: Vo
 
 function markerFacts(markers: AlignmentMarkers, { t }: Voice): readonly Fact[] {
   return [
-    { label: t("betaPdfMarkerArm"), value: withUnit(exactFigure(markers.armUm), "µm") },
-    { label: t("betaPdfMarkerWidth"), value: withUnit(exactFigure(markers.widthUm), "µm") },
+    { label: t("betaPdfMarkerArm"), value: withUnit(plainNumber(markers.armUm), "µm") },
+    { label: t("betaPdfMarkerWidth"), value: withUnit(plainNumber(markers.widthUm), "µm") },
   ];
 }
 
@@ -185,19 +226,23 @@ function markerFacts(markers: AlignmentMarkers, { t }: Voice): readonly Fact[] {
 function chipMarkText(marks: AlignmentMarkers | null, { t }: Voice): string {
   if (marks === null) return "";
   return factRun([
-    ...shownMarkers(marks).map(({ letter, at }) => `${letter} ${point(at.xUm, at.yUm)}`),
-    `${t("betaPdfMarkArm")} ${exactFigure(marks.armUm)}`,
-    `${t("betaPdfMarkWidth")} ${exactFigure(marks.widthUm)}`,
+    ...shownMarkers(marks).map(({ letter, at }) => `${letter} ${point(plainNumber(at.xUm), plainNumber(at.yUm))}`),
+    `${t("betaPdfMarkArm")} ${plainNumber(marks.armUm)}`,
+    `${t("betaPdfMarkWidth")} ${plainNumber(marks.widthUm)}`,
   ]);
 }
 
-/** What a placement is called, and the builder's own words for one that has lost its name. */
+/**
+ * What a placement is called, or what is known of one without a letter. Not the
+ * screen's `다른 사람의 패턴`: a request that was cancelled leaves this reader's
+ * sight too, so whose it is is one more thing the page cannot say.
+ */
 function placementName(placement: Placement, { t }: Voice): string {
   if (placement.letter !== null) return placement.letter;
-  return t(placement.pattern === null ? "betaLoadingMissingPattern" : "betaLoadingUnnamedPattern");
+  return t(placement.pattern === null ? "betaLoadingMissingPattern" : "betaPdfUnnamedPattern");
 }
 
-function jobBlock(job: Job, voice: Voice): DocBlock {
+function jobBlock(job: Job, { slot }: BatchSheet, voice: Voice): DocBlock {
   const { t } = voice;
   const floor = filled(t("betaLoadingScanStepFloor"), { min: job.minScanStep });
   return {
@@ -231,8 +276,8 @@ function jobBlock(job: Job, voice: Voice): DocBlock {
             ],
             rows: shownMarkers(job.markers).map(({ letter, at }) => [
               letter,
-              exactFigure(at.xUm),
-              exactFigure(at.yUm),
+              plainNumber(at.xUm),
+              plainNumber(at.yUm),
             ]),
           }),
         ],
@@ -247,25 +292,16 @@ function jobBlock(job: Job, voice: Voice): DocBlock {
           { header: t("betaPdfCentreXUm"), align: "end" },
           { header: t("betaPdfCentreYUm"), align: "end" },
           { header: t("betaPdfChipMarks") },
+          { header: t("betaPdfCheckState") },
         ],
         rows: job.placements.map((placement) => [
           placementName(placement, voice),
-          exactFigure(placement.centerXUm),
-          exactFigure(placement.centerYUm),
+          plainNumber(placement.centerXUm),
+          plainNumber(placement.centerYUm),
           chipMarkText(placement.chipMarks, voice),
+          isNotRequested(placement, slot) ? t("betaPdfNotRequestedPlacing") : "",
         ]),
       }),
     ],
   };
-}
-
-/** Every pattern a Batch's Jobs actually write, by its place in the list. */
-export function placedPatterns(loading: Loading): readonly { readonly pattern: PatternSlot; readonly doseUcCm2: number }[] {
-  const listed = new Map(loading.patterns.map((pattern) => [patternKey(pattern), pattern]));
-  return loading.jobs.flatMap((job) =>
-    job.placements.flatMap((placement) => {
-      const pattern = placement.pattern === null ? undefined : listed.get(patternKey(placement.pattern));
-      return pattern === undefined ? [] : [{ pattern, doseUcCm2: job.doseUcCm2 }];
-    }),
-  );
 }

@@ -1,16 +1,19 @@
 import type { Loading } from "../ebeam-jobs";
 import { EXPOSURE_KIND_RULES, type ExposureKind } from "../exposure-alignment";
 import { factRun, withUnit } from "../fact-run";
-import { layerRun } from "../loading-view";
 import { displayNameFor, type PersonNames } from "../person-name";
-import { batchBlocks, currentText, doseText, type BatchSheet } from "./batch-model";
+import { REQUIREMENT_SET_LABEL_KEYS } from "../slot-step-types";
+import { batchBlocks, currentText, doseText, type BatchSheet, type BatchSlot } from "./batch-model";
 import { factsBlock, tableBlock, type DocBlock, type PdfDocument } from "./doc-model";
-import { coverageOf, type Coverage, type RequestedExposure } from "./unplaced-exposures";
+import { slotChecks } from "./slot-checks";
+import type { RequestedExposure } from "./unplaced-exposures";
 import { filled, type Voice } from "./voice";
+import { layersText } from "./written-layers";
 
 /**
- * What the 담당자 takes to the machine for one slot: who asked for what, which of
- * it no Batch writes, and then every Batch saved for the slot.
+ * What the 담당자 takes to the machine for one slot: what has to be looked at
+ * before anything is exposed, who asked for what, and then every Batch saved for
+ * the slot.
  */
 
 export interface SlotRequest extends RequestedExposure {
@@ -21,22 +24,17 @@ export interface SlotRequest extends RequestedExposure {
   readonly kind: ExposureKind;
 }
 
-export interface SlotSheet {
-  readonly process: string;
-  readonly onDate: string;
-  readonly currentNa: number | null;
-  /** The 규약 a layout is checked against for this slot, in the reader's words. */
-  readonly rules: string | null;
+export interface SlotSheet extends BatchSlot {
   readonly loadingCount: number | null;
   readonly requests: readonly SlotRequest[];
   readonly loadings: readonly Loading[];
   readonly owners: BatchSheet["owners"];
 }
 
-function requestedDoses(request: SlotRequest, { t }: Voice): string {
+function requestedDoses(request: SlotRequest, sheet: SlotSheet, voice: Voice): string {
   return request.groups
     .map((group) =>
-      factRun([doseText(group.doseUcCm2), group.layers === null ? t("betaLoadingLayersAll") : layerRun(group.layers)]),
+      factRun([doseText(group.doseUcCm2), layersText(request.layoutLayers, sheet.requirementSet, group.layers, voice)]),
     )
     .join("\n");
 }
@@ -58,53 +56,25 @@ function requestTable(sheet: SlotSheet, voice: Voice): readonly DocBlock[] {
       request.chipName,
       filled(t("betaPdfNthStep"), { n: request.position }),
       request.reservedMinutes === null ? "" : String(request.reservedMinutes),
-      requestedDoses(request, voice),
+      requestedDoses(request, sheet, voice),
       t(EXPOSURE_KIND_RULES[request.kind].labelKey),
     ]),
   });
 }
 
-function missingText(coverage: Exclude<Coverage, { kind: "placed" }>, { t }: Voice): string {
-  if (coverage.kind === "absent") return t("betaPdfUnplacedWhole");
-  return coverage.missing
-    .map((dose) => factRun([doseText(dose.doseUcCm2), dose.layers === null ? "" : layerRun(dose.layers)]))
-    .join("\n");
-}
-
-function unplacedBlocks(sheet: SlotSheet, voice: Voice): readonly DocBlock[] {
-  const { t } = voice;
-  if (sheet.requests.length === 0) return [];
-  const left = sheet.requests.flatMap((request) => {
-    const coverage = coverageOf(request, sheet.loadings);
-    return coverage.kind === "placed" ? [] : [{ request, coverage }];
-  });
-  if (left.length === 0) return [{ kind: "text", text: t("betaPdfAllPlaced") }];
-  return [
-    { kind: "warning", text: t("betaPdfUnplacedWarning") },
-    ...tableBlock({
-      columns: [{ header: t("betaPdfChip") }, { header: t("betaPdfStep") }, { header: t("betaPdfUnplacedPart") }],
-      rows: left.map(({ request, coverage }) => [
-        request.chipName,
-        filled(t("betaPdfNthStep"), { n: request.position }),
-        missingText(coverage, voice),
-      ]),
-    }),
-  ];
-}
-
 export function slotDocument(sheet: SlotSheet, voice: Voice): PdfDocument {
   const { t } = voice;
   const name = factRun([sheet.process, sheet.onDate, "e-beam Job"]);
-  const slot = { process: sheet.process, onDate: sheet.onDate, currentNa: sheet.currentNa };
   return {
     name,
     blocks: [
       { kind: "title", text: name },
+      ...slotChecks(sheet, voice),
       ...factsBlock([
         { label: t("betaSlotsDate"), value: sheet.onDate },
         { label: t("betaPdfProcess"), value: sheet.process },
         sheet.currentNa === null ? null : { label: t("betaSlotsBeamCurrent"), value: currentText(sheet.currentNa) },
-        { label: t("betaPdfLayoutRules"), value: sheet.rules ?? t("betaSlotsRequirementSetNone") },
+        { label: t("betaPdfLayoutRules"), value: t(sheet.requirementSet === null ? "betaSlotsRequirementSetNone" : REQUIREMENT_SET_LABEL_KEYS[sheet.requirementSet]) },
         sheet.loadingCount === null ? null : { label: t("betaSlotsLoadingCount"), value: String(sheet.loadingCount) },
         {
           label: t("betaPdfSavedBatches"),
@@ -113,10 +83,9 @@ export function slotDocument(sheet: SlotSheet, voice: Voice): PdfDocument {
       ]),
       { kind: "heading", level: 1, text: t("betaPdfRequests") },
       ...requestTable(sheet, voice),
-      ...unplacedBlocks(sheet, voice),
       ...sheet.loadings.flatMap((loading): readonly DocBlock[] => [
         { kind: "pageBreak" },
-        ...batchBlocks({ loading, owners: sheet.owners, slot }, voice),
+        ...batchBlocks({ loading, owners: sheet.owners, slot: sheet }, voice),
       ]),
     ],
   };

@@ -338,8 +338,31 @@ function loosened(chunk: readonly Strip[]): readonly (readonly Strip[])[] {
   return parts.flatMap((part) => (heightOf(part) <= BODY_HEIGHT ? [part] : part.map((strip) => [strip])));
 }
 
+/**
+ * The blocks with every warning that has something to say of the block under it
+ * saying it, where the two do not end on one page.
+ *
+ * ASKED OF THE LAYOUT AND NOT COUNTED IN ROWS, by laying out the document up to
+ * each of the two and comparing their pages: how many rows a page holds depends
+ * on how the names in them break.
+ */
+function withCutsSaid(blocks: readonly DocBlock[], faces: Faces): readonly DocBlock[] {
+  return blocks.reduce<readonly DocBlock[]>((said, block, at) => {
+    if (block.kind !== "warning" || block.whenCut === undefined || at + 1 >= blocks.length) return [...said, block];
+    const pagesTo = (upTo: readonly DocBlock[]) => pagesOfBlocks(upTo, faces).length;
+    const upTo = [...said, block];
+    return pagesTo(upTo) === pagesTo([...upTo, blocks[at + 1]])
+      ? upTo
+      : [...said, { ...block, text: `${block.text} ${block.whenCut}` }];
+  }, []);
+}
+
 /** The strips of a document on their pages, in page coordinates. */
 export function pagesOf(document: PdfDocument, faces: Faces): readonly (readonly PageOp[])[] {
+  return pagesOfBlocks(withCutsSaid(document.blocks, faces), faces);
+}
+
+function pagesOfBlocks(blocks: readonly DocBlock[], faces: Faces): readonly (readonly PageOp[])[] {
   const pages: PageOp[][] = [[]];
   let y = 0;
   const put = (strip: Strip) => {
@@ -353,7 +376,7 @@ export function pagesOf(document: PdfDocument, faces: Faces): readonly (readonly
     pages.push([]);
     y = 0;
   };
-  for (const chunk of chunksOf(runsOf(faces, document.blocks))) {
+  for (const chunk of chunksOf(runsOf(faces, blocks))) {
     if (chunk === null) {
       turn();
       continue;

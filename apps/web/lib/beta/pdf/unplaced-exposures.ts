@@ -1,96 +1,203 @@
-import type { Loading } from "../ebeam-jobs";
-import { layerKey, writtenLayers, type LayerId } from "../exposure-layer-pick";
+import type { Loading, PatternSlot } from "../ebeam-jobs";
+import { layerKey, type LayerId } from "../exposure-layer-pick";
+import type { LayoutLayer } from "../layout-analysis";
+import { patternKey } from "../loading-pattern-list";
+import { patternFrame, regionShortfalls } from "../pattern-frame";
 import type { ExposureGroupChoice } from "../slot-fit";
-import { placedPatterns } from "./batch-model";
+import type { RequirementSetName } from "../slot-requirements";
+import { readLayers } from "./written-layers";
 
 /**
- * Which of a slot's requested exposures no saved Batch writes.
+ * What the saved Batches leave open of one requested exposure.
  *
  * WHY IT IS ASKED AT ALL: the person at the machine works from the printed
- * Batches, so a request that is in none of them is a chip that comes back
- * unexposed with nothing on the paper to say so.
+ * Batches and does not look at the screen again. A request that is in none of
+ * them is a chip that comes back unexposed with nothing on the paper to say so.
  *
- * A HALF-PLACED REQUEST IS REPORTED, WITH THE HALF THAT IS MISSING. A step may
- * ask for one dose on its waveguides and another on its gratings, and each is a
- * Job of its own. Counting such a step as placed once any of it is placed would
- * hide the very case this exists for, and counting it as unplaced would send
- * somebody to build again what is already there. So the answer is a dose and
- * the layers of it that nothing writes.
+ * THREE ANSWERS AND NOT TWO. Placed, missing, and not known. A Batch does not
+ * say which request a placing answers, and the 담당자 may move a dose on the day,
+ * so where two requests differ only in their dose, or in nothing, the stored
+ * rows can leave more than one reading. Calling that placed sends out a chip
+ * half done and calling it missing exposes one twice, so it is said as what it
+ * is. NO FINDING AT ALL is the one answer that means everything is placed.
  *
- * WHAT COUNTS AS WRITING A LAYER is `writtenLayers`, the rule the booking is
- * priced by: a pattern that names no layer writes every one but the template's.
+ * REQUESTS ARE COUNTED AND SO ARE JOBS. Two lines of 240 µC/cm² on one layer are
+ * two exposures, booked and priced as two. On the other side a Job is one dose,
+ * and an array of the same pattern in it is one exposure in many places, so a
+ * Job answers one request for a layer however often it places it. The exception
+ * is the same dose asked for twice and placed twice in one Job, which may be
+ * both of them or an array of one.
  *
- * THE DOSE DECIDES ONLY BETWEEN TWO REQUESTS FOR ONE LAYER. The 담당자 may move
- * a dose on the day, so a layer placed at another dose than the one asked is
- * placed. But a dose test asks for one layer twice, and one placement of it is
- * then one of the two: a placement at an asked dose answers that dose, and each
- * one left over answers one more request, the nearest dose first.
+ * WHICH LAYERS either side writes is `readLayers`, the booking's own rule.
  */
 
 export interface RequestedExposure {
   readonly stepId: number;
-  readonly layoutLayers: readonly LayerId[];
+  readonly layoutLayers: readonly LayoutLayer[];
   /** Empty where no dose has been written yet, which leaves only whether the step is placed at all. */
   readonly groups: readonly ExposureGroupChoice[];
 }
 
-export interface MissingDose {
+/** One asked dose and the layers of it a finding is about. Null where the request named none and the file's are not known. */
+export interface OpenDose {
   readonly doseUcCm2: number;
-  /** Null where the drawing's layers are not known, so all that can be said is that the dose is missing. */
   readonly layers: readonly LayerId[] | null;
 }
 
-export type Coverage =
-  | { readonly kind: "placed" }
-  | { readonly kind: "absent" }
-  | { readonly kind: "partial"; readonly missing: readonly MissingDose[] };
+/** Why a placed exposure cannot be called placed. */
+export type Doubt = "whose" | "region" | "unmeasured" | "no_layer" | "no_dose";
 
-/** The asked doses nothing answers, out of the ones one layer is asked for and the ones it is placed at. */
-function unansweredDoses(asked: readonly number[], placed: readonly number[]): ReadonlySet<number> {
-  const open = new Set(asked.filter((dose) => !placed.includes(dose)));
-  for (const spare of new Set(placed.filter((dose) => !asked.includes(dose)))) {
-    const nearest = [...open].sort((a, b) => Math.abs(a - spare) - Math.abs(b - spare))[0];
-    if (nearest !== undefined) open.delete(nearest);
-  }
-  return open;
+export type Finding =
+  | { readonly kind: "absent" }
+  | { readonly kind: "missing" | "not_in_file" | "never_written"; readonly doses: readonly OpenDose[] }
+  | { readonly kind: "unsure"; readonly doubt: Doubt; readonly doses: readonly OpenDose[] };
+
+type Verdict = "placed" | "missing" | "whose" | "region";
+
+/** One Job, as far as it writes one layer. */
+interface Writing {
+  readonly doseUcCm2: number;
+  readonly places: number;
+  /** Whether a region it loads holds all of the layer. */
+  readonly whole: boolean;
 }
 
-export function coverageOf(step: RequestedExposure, loadings: readonly Loading[]): Coverage {
-  const placed = loadings.flatMap(placedPatterns).flatMap(({ pattern, doseUcCm2 }) =>
-    pattern.kind === "step" && pattern.stepId === step.stepId
-      ? [
-          {
-            doseUcCm2,
-            layers: new Set(writtenLayers(step.layoutLayers, pattern.exposedLayers ?? []).map(layerKey)),
-          },
-        ]
-      : [],
-  );
-  if (placed.length === 0) return { kind: "absent" };
+interface Asked {
+  readonly group: number;
+  readonly doseUcCm2: number;
+}
 
-  const asked = step.groups.map((group) => ({
-    doseUcCm2: group.doseUcCm2,
-    layers: writtenLayers(step.layoutLayers, group.layers ?? []),
-  }));
-  const layers = new Map(asked.flatMap((group) => group.layers.map((layer) => [layerKey(layer), layer] as const)));
-  const open = new Map(
-    [...layers.keys()].map((key) => [
+/** Stands for every layer of a file nobody has measured. */
+const EVERY_LAYER = "*";
+
+/** What each request for one layer comes to, by the request's place in the step. */
+function answersFor(asked: readonly Asked[], writings: readonly Writing[]): ReadonlyMap<number, Verdict> {
+  const verdicts = new Map<number, Verdict>();
+  const spare = [...writings].sort((a, b) => Number(b.whole) - Number(a.whole));
+  const extra = new Map<number, number>();
+  const answer = (one: Asked, at: number) => {
+    const [taken] = spare.splice(at, 1);
+    verdicts.set(one.group, taken.whole ? "placed" : "region");
+    extra.set(taken.doseUcCm2, (extra.get(taken.doseUcCm2) ?? 0) + taken.places - 1);
+  };
+  for (const one of asked) {
+    const at = spare.findIndex((writing) => writing.doseUcCm2 === one.doseUcCm2);
+    if (at !== -1) answer(one, at);
+  }
+  // One request for the layer and a Job that writes it at another dose: there is
+  // nothing else the Job could be for, and the dose was moved on the day.
+  if (asked.length === 1 && !verdicts.has(asked[0].group) && spare.length > 0) answer(asked[0], 0);
+
+  const open = asked.filter((one) => {
+    if (verdicts.has(one.group)) return false;
+    const again = extra.get(one.doseUcCm2) ?? 0;
+    if (again === 0) return true;
+    extra.set(one.doseUcCm2, again - 1);
+    verdicts.set(one.group, "whose");
+    return false;
+  });
+  // Requests of one dose stand for one another, so how many of them the spare
+  // Jobs could answer is known. Where the doses differ, which ones is not.
+  const alike = new Set(open.map((one) => one.doseUcCm2)).size <= 1;
+  open.forEach((one, at) => {
+    verdicts.set(one.group, spare.length > 0 && (!alike || at < spare.length) ? "whose" : "missing");
+  });
+  return verdicts;
+}
+
+/** The step's patterns each Job places, one entry a placing. */
+function placingsOf(stepId: number, loadings: readonly Loading[]) {
+  return loadings.flatMap((loading) => {
+    const listed = new Map(loading.patterns.map((pattern) => [patternKey(pattern), pattern]));
+    return loading.jobs.flatMap((job) => {
+      const patterns = job.placements.flatMap((placement): readonly PatternSlot[] => {
+        const pattern = placement.pattern === null ? undefined : listed.get(patternKey(placement.pattern));
+        return pattern?.kind === "step" && pattern.stepId === stepId ? [pattern] : [];
+      });
+      return patterns.length === 0 ? [] : [{ doseUcCm2: job.doseUcCm2, patterns }];
+    });
+  });
+}
+
+/** Whether the part of the file a pattern loads holds the whole of a layer. */
+function holds(pattern: PatternSlot, layer: LayoutLayer | undefined): boolean {
+  if (layer === undefined) return false;
+  const frame = patternFrame(pattern);
+  const { xmin, ymin, xmax, ymax } = layer.bbox;
+  return (
+    frame !== null &&
+    regionShortfalls(frame.region, { xminUm: xmin, yminUm: ymin, xmaxUm: xmax, ymaxUm: ymax }).length === 0
+  );
+}
+
+export function findingsOf(
+  step: RequestedExposure,
+  loadings: readonly Loading[],
+  rules: RequirementSetName | null,
+): readonly Finding[] {
+  const measured = step.layoutLayers.length > 0;
+  const groups = step.groups.map((group) => {
+    const reading = readLayers(step.layoutLayers, rules, group.layers);
+    const blindKeys = group.layers === null ? [EVERY_LAYER] : group.layers.map(layerKey);
+    return { ...group, reading, keys: measured ? reading.written.map(layerKey) : blindKeys };
+  });
+  const dosesOf = (pick: (group: (typeof groups)[number], at: number) => readonly LayerId[] | null) =>
+    groups.flatMap((group, at): readonly OpenDose[] => {
+      const layers = pick(group, at);
+      return layers !== null && layers.length === 0 ? [] : [{ doseUcCm2: group.doseUcCm2, layers }];
+    });
+  const found = (finding: Exclude<Finding, { kind: "absent" }>): readonly Finding[] =>
+    finding.doses.length === 0 ? [] : [finding];
+  const wrongLayers = [
+    ...found({ kind: "not_in_file", doses: dosesOf((group) => group.reading.notInFile) }),
+    ...found({ kind: "never_written", doses: dosesOf((group) => group.reading.neverWritten) }),
+  ];
+
+  const jobs = placingsOf(step.stepId, loadings);
+  if (jobs.length === 0) return [{ kind: "absent" }, ...wrongLayers];
+  if (groups.length === 0) return [{ kind: "unsure", doubt: "no_dose", doses: [] }];
+
+  const writes = (pattern: PatternSlot, key: string) =>
+    measured
+      ? readLayers(step.layoutLayers, rules, pattern.exposedLayers).written.some((layer) => layerKey(layer) === key)
+      : key === EVERY_LAYER ||
+        pattern.exposedLayers === null ||
+        pattern.exposedLayers.some((layer) => layerKey(layer) === key);
+  const layerOf = new Map(step.layoutLayers.map((layer) => [layerKey(layer), layer]));
+  const verdicts = new Map(
+    [...new Set(groups.flatMap((group) => group.keys))].map((key) => [
       key,
-      unansweredDoses(
-        asked.filter((group) => group.layers.some((layer) => layerKey(layer) === key)).map((group) => group.doseUcCm2),
-        placed.filter((one) => one.layers.has(key)).map((one) => one.doseUcCm2),
+      answersFor(
+        groups.flatMap((group, at) => (group.keys.includes(key) ? [{ group: at, doseUcCm2: group.doseUcCm2 }] : [])),
+        jobs.flatMap(({ doseUcCm2, patterns }): readonly Writing[] => {
+          const writing = patterns.filter((pattern) => writes(pattern, key));
+          return writing.length === 0
+            ? []
+            : [{ doseUcCm2, places: writing.length, whole: !measured || writing.some((one) => holds(one, layerOf.get(key))) }];
+        }),
       ),
     ]),
   );
-  const missing = asked.flatMap((group): readonly MissingDose[] => {
-    const left = group.layers.filter((layer) => open.get(layerKey(layer))?.has(group.doseUcCm2));
-    return left.length === 0 ? [] : [{ doseUcCm2: group.doseUcCm2, layers: left }];
-  });
-  // A layout with no measured layers leaves nothing to compare but the count of
-  // doses, and two doses are two Jobs whatever they write.
-  const unknown = asked.filter((group) => group.layers.length === 0).map((group) => group.doseUcCm2);
-  const unanswered = unansweredDoses(unknown, placed.map((one) => one.doseUcCm2));
-  const blind = [...unanswered].map((doseUcCm2) => ({ doseUcCm2, layers: null }));
-  const all = [...missing, ...blind];
-  return all.length === 0 ? { kind: "placed" } : { kind: "partial", missing: all };
+  /** The layers of each request that came to one verdict, or null for all of a file nobody has measured. */
+  const cameTo = (verdict: Verdict) =>
+    dosesOf((group, at) => {
+      const keys = group.keys.filter((key) => verdicts.get(key)?.get(at) === verdict);
+      if (keys.includes(EVERY_LAYER)) return null;
+      return measured
+        ? group.reading.written.filter((layer) => keys.includes(layerKey(layer))).map(({ layer, datatype }) => ({ layer, datatype }))
+        : (group.layers ?? []).filter((layer) => keys.includes(layerKey(layer)));
+    });
+  return [
+    ...found({ kind: "missing", doses: cameTo("missing") }),
+    ...found({ kind: "unsure", doubt: "whose", doses: cameTo("whose") }),
+    ...found({ kind: "unsure", doubt: "region", doses: cameTo("region") }),
+    ...found({ kind: "unsure", doubt: "unmeasured", doses: measured ? [] : cameTo("placed") }),
+    // `every layer` of a file that holds none this slot writes.
+    ...found({
+      kind: "unsure",
+      doubt: "no_layer",
+      doses: dosesOf((group) => (measured && group.layers === null && group.keys.length === 0 ? null : [])),
+    }),
+    ...wrongLayers,
+  ];
 }

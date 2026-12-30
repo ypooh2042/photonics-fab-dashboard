@@ -158,8 +158,10 @@ export default function BatchBar({
           flowStepId={loading.flowStepId}
         />
         {/* This Batch alone, whoever built it and whichever slot it is for: a
-            담당자 reading somebody else's prints it as they read it. */}
-        <PdfDownloadButton path={`/api/beta/ebeam-jobs/${loading.id}/pdf`} prominence="quiet" />
+            담당자 reading somebody else's prints it as they read it. Not while
+            one of this page's own commands is being saved, which is what the
+            file would be missing. */}
+        <PdfDownloadButton path={`/api/beta/ebeam-jobs/${loading.id}/pdf`} prominence="quiet" saving={busy} />
         <button
           type="button"
           className={actionClass({

@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import type { Lang } from "@/lib/i18n";
 import { bookingsForEditor, type ChipBookings, type StepBooking } from "../bookings";
 import { nameCatalogChoice } from "../catalog-details";
-import { commissionChipSizeMm, EBEAM_MODE_RULES } from "../commissions";
+import { EBEAM_MODE_RULES } from "../commissions";
 import { completionReviewOf } from "../completion-review";
 import {
   EXPOSURE_STEP,
@@ -18,9 +18,8 @@ import { AccountError } from "../errors";
 import { etchResultLine } from "../etch-measurement";
 import { measuredEtches } from "../etch-records";
 import { alignmentOf } from "../exposure-alignment";
-import { paramsAsRun } from "../exposure-current";
 import { FACT_SEPARATOR, NBSP, withUnit } from "../fact-run";
-import { defaultedParams, paramReadout, summarize, yesNoAnswers } from "../flow-fields";
+import { paramReadout, summarize, yesNoAnswers } from "../flow-fields";
 import { measuredValuesOf } from "../flow-readout";
 import {
   exposurePlansOf,
@@ -32,14 +31,14 @@ import {
   type FlowStepId,
 } from "../flows";
 import { labToday } from "../lab-time";
-import { displayLayoutName } from "../layout-name";
 import { materialName, materialViewsOf } from "../material-view";
 import { displayNameFor, type PersonNames } from "../person-name";
+import { plainNumber } from "../plain-number";
 import type { ActiveCaller } from "../session";
 import { exposuresOf } from "../slot-fit";
 import { slotHeadingKey } from "../slot-naming";
-import { REQUIREMENT_SET_LABEL_KEYS } from "../slot-step-types";
 import { asSlotRunner, readBookableSlot, type Slot, type SlotId } from "../slots";
+import { fixedChipSizeOf, stepAsShown } from "../step-as-shown";
 import { owedSays } from "../step-debt";
 import {
   catalogLabelFor,
@@ -54,7 +53,7 @@ import { resolveOptions } from "../step-catalog";
 import type { BatchSheet } from "./batch-model";
 import type { FlowSheet, FlowStepSheet } from "./flow-model";
 import type { SlotRequest, SlotSheet } from "./slot-model";
-import { exactFigure, voiceIn, type Voice } from "./voice";
+import { voiceIn, type Voice } from "./voice";
 
 /**
  * What the three documents are made from, read for one caller.
@@ -63,12 +62,21 @@ import { exactFigure, voiceIn, type Voice } from "./voice";
  * asks: `readChipFlow` for a flow, `readLoading` for a Batch and `asSlotRunner`
  * for a slot. A document adds no way to see something, so this file refuses
  * nothing itself and catches nothing either.
+ *
+ * A STEP IS PRINTED AS ITS PANE SHOWS IT and not as its row holds it, which is
+ * `stepAsShown`'s to say.
  */
 
 type SlotFacts = NonNullable<BatchSheet["slot"]>;
 
 function slotFacts(slot: Slot, { t }: Voice): SlotFacts {
-  return { process: t(slotHeadingKey(slot)), onDate: slot.schedule.onDate, currentNa: slot.beamCurrentNa };
+  return {
+    process: t(slotHeadingKey(slot)),
+    onDate: slot.schedule.onDate,
+    currentNa: slot.beamCurrentNa,
+    requirementSet: slot.requirementSet,
+    requestedSteps: new Set(bookingRows(slot.id).map((row) => row.step_id)),
+  };
 }
 
 export function batchSheetFor(caller: ActiveCaller, id: BatchId, voice: Voice): BatchSheet {
@@ -139,7 +147,6 @@ export function slotSheetFor(caller: ActiveCaller, slotId: SlotId, voice: Voice)
   const loadings = listSlotLoadings(caller, slotId);
   return {
     ...slotFacts(slot, voice),
-    rules: slot.requirementSet === null ? null : voice.t(REQUIREMENT_SET_LABEL_KEYS[slot.requirementSet]),
     loadingCount: slot.ebeamLoadingCount,
     requests: requestsOf(caller, slotId),
     loadings,
@@ -162,22 +169,24 @@ interface FlowContext {
   readonly batchNames: ReadonlyMap<number, readonly string[]>;
 }
 
+/** A step as the editor shows it, beside the row it is stored as. */
+interface ShownStep {
+  readonly stored: FlowStep;
+  readonly shown: FlowStep;
+}
+
 function bookingOf(step: FlowStep, booked: ChipBookings): StepBooking | null {
   const own = booked.steps.get(step.id);
   const body = step.commissionId === null ? undefined : booked.commissions.get(step.commissionId);
   return own ?? body ?? null;
 }
 
-function stepSheet(step: FlowStep, context: FlowContext): FlowStepSheet {
+function stepSheet({ stored, shown: step }: ShownStep, context: FlowContext): FlowStepSheet {
   const { named, voice, machines } = context;
   const { t, lang } = voice;
   const slot = bookingOf(step, context.booked)?.slot ?? null;
   const nameChoice = nameCatalogChoice([...named.values()], lang, t);
-  // Defaulted as the form is, so a box that opens answered is not a gap here.
-  const params = defaultedParams(
-    step.stepType,
-    paramsAsRun(step.stepType, step.plannedParams, slot?.beamCurrentNa ?? null),
-  );
+  const params = step.plannedParams;
   const machine = step.equipmentId === null ? null : (machines.get(step.equipmentId) ?? null);
   const materials = pickedCatalogsOf(step.stepType).flatMap((catalogKey) => {
     const [view] = materialViewsOf([catalogKey], step.plannedMaterials, named);
@@ -200,7 +209,7 @@ function stepSheet(step: FlowStep, context: FlowContext): FlowStepSheet {
   return {
     position: step.position,
     process: t(STEP_REGISTRY[step.stepType].label),
-    summary: said.length === 0 ? yesNoAnswers(step.stepType, step.plannedParams, t) : said.join(FACT_SEPARATOR),
+    summary: said.length === 0 ? yesNoAnswers(step.stepType, stored.plannedParams, t) : said.join(FACT_SEPARATOR),
     done: step.done,
     equipment: machine,
     materials,
@@ -217,21 +226,18 @@ function stepSheet(step: FlowStep, context: FlowContext): FlowStepSheet {
   };
 }
 
-/** The size the slot fixes for a commissioned chip, or every size the flow's own cuts give, in order. */
-function chipSizeText(steps: readonly FlowStep[], booked: ChipBookings): string {
-  const fixed = [...booked.commissions.values()]
-    .map((held) => commissionChipSizeMm(held.slot.requirementSet))
-    .find((size) => size !== null);
+/** Every size the flow's own cuts give, in order, or the one its slot settles where no step cuts it. */
+function chipSizeText(steps: readonly ShownStep[], fixedMm: number | null): string {
   const text = (width: number, height: number) =>
-    withUnit(`${exactFigure(width)}${NBSP}×${NBSP}${exactFigure(height)}`, "mm");
-  if (fixed !== undefined && fixed !== null) return text(fixed, fixed);
-  const cuts = steps.flatMap((step) => {
-    if (step.stepType !== "chip_prep") return [];
-    const { chipWidthMm, chipHeightMm } = step.plannedParams;
+    withUnit(`${plainNumber(width)}${NBSP}×${NBSP}${plainNumber(height)}`, "mm");
+  const cuts = steps.flatMap(({ shown }) => {
+    if (shown.stepType !== "chip_prep") return [];
+    const { chipWidthMm, chipHeightMm } = shown.plannedParams;
     return typeof chipWidthMm === "number" && typeof chipHeightMm === "number"
       ? [text(chipWidthMm, chipHeightMm)]
       : [];
   });
+  if (cuts.length === 0 && fixedMm !== null) return text(fixedMm, fixedMm);
   return [...new Set(cuts)].join(" → ");
 }
 
@@ -251,7 +257,7 @@ function layoutNameOf(chipId: ChipId): string | null {
         WHERE c.id = ?`,
     )
     .get(chipId) as { name: string } | undefined;
-  return row === undefined ? null : displayLayoutName(row.name);
+  return row?.name ?? null;
 }
 
 export function flowSheetFor(
@@ -265,10 +271,23 @@ export function flowSheetFor(
   const { chip, steps } = readChipFlow(caller, chipId);
   const booked = bookingsForEditor(caller, chipId);
   const named = namedMaterials(steps);
+  const commissionedChip = chip.ebeamMode === "commissioned";
+  const fixedChipSizeMm = fixedChipSizeOf(chip.ebeamMode, booked);
+  const shownSteps = steps.map(
+    (step): ShownStep => ({
+      stored: step,
+      shown: stepAsShown(step, {
+        commissionedChip,
+        fixedChipSizeMm,
+        slotBeamCurrentNa: bookingOf(step, booked)?.slot.beamCurrentNa ?? null,
+        named,
+      }),
+    }),
+  );
   const exposures = steps.filter((step) => step.stepType === EXPOSURE_STEP).map((step): FlowStepId => step.id);
   const saved = savedLoadingsForSteps(caller, exposures);
   const review = completionReviewOf(steps, {
-    commissionedChip: chip.ebeamMode === "commissioned",
+    commissionedChip,
     named,
     machinesByGroup: {},
     lang,
@@ -298,12 +317,12 @@ export function flowSheetFor(
     owner: displayNameFor(caller, lang),
     mode: t(EBEAM_MODE_RULES[chip.ebeamMode].badgeKey),
     substrate: substrateText(caller, chipId, voice),
-    chipSize: chipSizeText(steps, booked),
+    chipSize: chipSizeText(shownSteps, fixedChipSizeMm),
     layoutName: layoutNameOf(chipId),
     tags: chip.tags,
     closed: chip.completedAt !== null,
     madeOn: labToday(),
-    steps: steps.map((step) => stepSheet(step, context)),
+    steps: shownSteps.map((step) => stepSheet(step, context)),
     batches: includeJobs
       ? batchSheetsOf(
           caller,

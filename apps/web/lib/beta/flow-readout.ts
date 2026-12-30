@@ -5,7 +5,7 @@ import { etchResultLine } from "./etch-measurement";
 import { measuredEtches } from "./etch-records";
 import { paramsAsRun } from "./exposure-current";
 import { withUnit } from "./fact-run";
-import { describeLines, labelled, namedValue, type NamedValue } from "./flow-fields";
+import { describeLines, figureText, labelled, namedValue, type NamedValue } from "./flow-fields";
 import { namedMaterials, ownFlowSteps, slotCurrentsOf, type ChipId, type FlowStep } from "./flows";
 import { materialName, materialViewsOf } from "./material-view";
 import { measuredBoxesOf, offeredMeasurement, resistThicknessesIn } from "./measured-fields";
@@ -106,18 +106,18 @@ export function measuredValuesOf(
 ): readonly NamedValue[] {
   const figures = measuredBoxesOf(step.stepType, step.plannedParams).flatMap((box) => {
     const held = step.actualParams?.[box.key];
-    return held === undefined || held === null ? [] : [namedValue(t(box.label), String(held))];
+    return held === undefined || held === null ? [] : [namedValue(t(box.label), figureText(held))];
   });
   const coats = resistThicknessesIn(
     offeredMeasurement(step.stepType, step.plannedParams, step.actualParams),
   ).map((point) => ({
     label: [
       point.resist.kind === "typed" ? point.resist.text : (nameOf(point.resist.optionId) ?? ""),
-      point.rpm === undefined ? "" : withUnit(String(point.rpm), "rpm"),
+      point.rpm === undefined ? "" : withUnit(figureText(point.rpm), "rpm"),
     ]
       .filter((part) => part !== "")
       .join(" "),
-    value: namedValue(t("betaFlowFieldThicknessNm"), String(point.thicknessNm)).value,
+    value: namedValue(t("betaFlowFieldThicknessNm"), figureText(point.thicknessNm)).value,
   }));
   return [...figures, ...coats];
 }

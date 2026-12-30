@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
 import FlowPdfButton from "@/app/(beta)/chips/[id]/FlowPdfButton";
 import PdfDownloadButton from "@/app/(beta)/PdfDownloadButton";
+import BatchBar from "@/app/(beta)/loadings/BatchBar";
 import SlotHoldings from "@/app/(beta)/slots/SlotHoldings";
+import { estimateBatchExposure } from "../batch-exposure";
 import type { SlotContents } from "../bookings";
 import { downloadPdf, fileNameIn } from "./download";
+import { loadingOf, stepPattern } from "./loading-fixture";
 
 /** The presses that ask for a PDF: what they send first, what they say while it is made, and what they say when it is not. */
 
@@ -110,6 +113,27 @@ describe("a PDF button", () => {
     await press("PDF로 내려받기");
     expect(alert()).toBeNull();
     expect(saved).toHaveLength(1);
+  });
+});
+
+describe("the button of a Batch that is being saved", () => {
+  const loading = loadingOf({ patterns: [stepPattern("a", 1)] });
+  const bar = (saving: boolean) => (
+    <BatchBar loading={loading} summaries={[]} answer={estimateBatchExposure({ jobs: [] })} busy={saving} run={async () => true} />
+  );
+  const button = () => buttons().find((one) => /PDF|저장 중/.test(one.textContent ?? ""));
+
+  it("takes no press and says why, and gives the saved Batch once it is", async () => {
+    show(bar(true));
+    expect(button()?.textContent).toBe("저장 중...");
+    expect(button()?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button()?.click());
+    expect(asked).toEqual([]);
+    show(bar(false));
+    expect(button()?.textContent).toBe("PDF로 내려받기");
+    expect(asked).toEqual([]);
+    await act(async () => button()?.click());
+    expect(asked).toEqual(["/api/beta/ebeam-jobs/1/pdf"]);
   });
 });
 

@@ -133,4 +133,36 @@ describe("a placement off the window", () => {
     const loading = loadingOf({ patterns: [a], jobs: [job("Job1", "B", [placed(a, 90_000, 0)])] });
     expect(placementsOffTheFigure(windowFigure(loading, B))).toEqual(["Job1 a"]);
   });
+
+  /** Every number a page is drawn from, clipped or not. */
+  const numbersIn = (ops: readonly PageOp[]) =>
+    flat(ops).flatMap((op) => Object.values(op).filter((value): value is number => typeof value === "number"));
+
+  it("draws nothing of one that is wholly outside, however far, and keeps the others", () => {
+    const chipMarks = { ...TWO_MARKERS, armUm: 60, widthUm: 5, p: { xUm: -700, yUm: 0 }, q: { xUm: 700, yUm: 0 } };
+    for (const far of [1e25, -1e25, 1e308]) {
+      const loading = loadingOf({
+        patterns: [a, b],
+        chips: [seatedChip("먼 칩", "B", { centerXUm: far }), seatedChip("칩", "B")],
+        jobs: [job("Job1", "B", [placed(a, far, 0, chipMarks), placed(b, 0, 5_000)])],
+      });
+      const figure = windowFigure(loading, B);
+      const { ops } = windowDrawing(figure, 500, faces);
+      expect(Math.max(...numbersIn(ops).map(Math.abs))).toBeLessThan(2_000);
+      const letters = flat(ops).flatMap((op) => (op.kind === "text" ? [op.text] : []));
+      expect(letters).toContain("b");
+      expect(letters).toContain("칩");
+      expect(letters).not.toContain("a");
+      expect(letters).not.toContain("먼 칩");
+      expect(placementsOffTheFigure(figure)).toEqual(["Job1 a"]);
+    }
+  });
+
+  it("still draws the part inside of one that is larger than the figure", () => {
+    const vast = stepPattern("a", 1, { region: { xminUm: -1e25, yminUm: -1e25, xmaxUm: 1e25, ymaxUm: 1e25 } });
+    const loading = loadingOf({ patterns: [vast], jobs: [job("Job1", "B", [placed(vast, 0, 0)])] });
+    const { ops } = windowDrawing(windowFigure(loading, B), 500, faces);
+    expect(Math.max(...numbersIn(ops).map(Math.abs))).toBeLessThan(2_000);
+    expect(flat(ops).some((op) => op.kind === "rect" && op.stroke?.width === 0.9)).toBe(true);
+  });
 });

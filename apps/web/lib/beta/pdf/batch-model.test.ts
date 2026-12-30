@@ -3,7 +3,7 @@ import { TWO_MARKERS } from "../testing/marker-fixtures";
 import { batchBlocks, type BatchSheet } from "./batch-model";
 import { flatBlocks, type DocBlock, type Fact } from "./doc-model";
 import { job, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
-import { exactFigure, exactMm, voiceIn } from "./voice";
+import { voiceIn } from "./voice";
 
 /** What the page a Batch is typed in from says, in the order it is typed. Every name and figure is made up. */
 
@@ -42,7 +42,7 @@ describe("the pages of one Batch", () => {
     jobs: [job("Job1", "B", [placed(a, -11_250.5, 3_000, chipMarks), placed(a, 0, 0)], { scanStep: 12 })],
   });
   const blocks = blocksOf(
-    sheet(loading, { slot: { process: "e-beam 노광", onDate: "2026-01-05", currentNa: 5 } }),
+    sheet(loading, { slot: { process: "e-beam 노광", onDate: "2026-01-05", currentNa: 5, requirementSet: null, requestedSteps: new Set([11]) } }),
   );
 
   it("go from the cassette to the windows, the chips, the patterns and the Jobs", () => {
@@ -76,7 +76,7 @@ describe("the pages of one Batch", () => {
   it("give a pattern its region's size and centre and whose step it is", () => {
     expect(tableUnder(blocks, "패턴 목록")).toEqual([
       ["글자", "파일 이름", "노광 레이어", "영역 크기 (µm)", "영역 중심 (µm)", "어느 칩의 패턴"],
-      ["a", "coupler_a", "전체 레이어", "3000.5 × 400", "(-0.25, 0)", "가나다 · 시험칩 · 3번째 스텝"],
+      ["a", "coupler_a.gds", "전체 레이어 (1/0, 2/0)", "3000.5 × 400", "(-0.25, 0)", "가나다 · 시험칩 · 3번째 스텝"],
     ]);
   });
 
@@ -130,8 +130,8 @@ describe("what the builder warns of", () => {
   it("tells a pattern this reader may not name from one that is gone", () => {
     const loading = loadingOf({ patterns: [], jobs: [job("Job1", "B", [{ ...placed(a, 5, 5), letter: null }])] });
     const blocks = blocksOf(sheet(loading));
-    expect(tableUnder(blocks, "패턴 배치")[1]).toEqual(["(다른 사람의 패턴)", "5", "5"]);
-    expect(warnings(blocks)[0]).toContain("알 수 없는 배치: 1개");
+    expect(tableUnder(blocks, "패턴 배치")[1]).toEqual(["(지금 확인할 수 없는 패턴)", "5", "5"]);
+    expect(warnings(blocks)[0]).toContain("지금 확인할 수 없는 패턴의 배치: 1개");
   });
 });
 
@@ -148,10 +148,28 @@ describe("an empty Batch", () => {
 });
 
 describe("a figure on the page", () => {
-  it("is the stored one, less what a binary fraction leaves behind", () => {
-    expect(exactFigure(1234.5678)).toBe("1234.5678");
-    expect(exactFigure(0.1 + 0.2)).toBe("0.3");
-    expect(exactFigure(-0)).toBe("0");
-    expect(exactMm(-11_000.5)).toBe("-11.0005");
+  const one = stepPattern("a", 11, { region: { xminUm: 0.1, yminUm: -0.0000004, xmaxUm: 0.4, ymaxUm: 0.7 } });
+  const loading = loadingOf({
+    patterns: [one],
+    chips: [seatedChip("칩", "B", { widthUm: 12_345.678, centerXUm: -0.0005 })],
+    jobs: [
+      job("Job1", "B", [placed(one, 0.123456789, -0.0000004)], { currentNa: 5.12345678, doseUcCm2: 240.76543219 }),
+      job("Job2", "B", [placed(one, 0, 0)], { currentNa: 0.0000004, doseUcCm2: 0.0000004 }),
+    ],
+  });
+  const blocks = blocksOf(sheet(loading));
+
+  it("is the one that was stored, to its last digit and never as nothing", () => {
+    const said = facts(blocks).map((fact) => fact.value);
+    expect(said).toEqual(expect.arrayContaining(["5.12345678 nA", "240.76543219 µC/cm²", "0.0000004 nA", "0.0000004 µC/cm²"]));
+    expect(tableUnder(blocks, "패턴 배치")[1]).toEqual(["a", "0.123456789", "-0.0000004"]);
+  });
+
+  it("is moved into millimetres digit by digit", () => {
+    expect(tableUnder(blocks, "칩")[1].slice(2, 4)).toEqual(["12.345678", "-0.0000005"]);
+  });
+
+  it("has no binary fraction's tail where the page works it out", () => {
+    expect(tableUnder(blocks, "패턴 목록")[1].slice(3, 5)).toEqual(["0.3 × 0.7000004", "(0.25, 0.3499998)"]);
   });
 });

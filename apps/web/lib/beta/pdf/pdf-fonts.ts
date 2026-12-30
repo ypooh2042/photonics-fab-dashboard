@@ -59,12 +59,19 @@ function glyphsOf(document: Document, weight: Weight): GlyphSource {
   return held;
 }
 
+/** What ends a line, however it was typed. */
+const LINE_ENDS = /\r\n|[\r\u2028\u2029]/g;
 /**
- * Characters that draw nothing by themselves: controls, joiners, direction marks
- * and variation selectors. Dropped rather than spelled out, because a name
- * pasted from a messenger carries them unseen.
+ * Controls that draw nothing and stood between two things. A space takes their
+ * place: dropped, they leave `10` and `20` on the page as `1020`.
  */
-const UNSEEN = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufe00-\ufe0f\ufeff]/gu;
+const CONTROLS = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g;
+/**
+ * Characters that draw nothing by themselves and part nothing: joiners,
+ * direction marks and variation selectors. Dropped rather than spelled out,
+ * because a name pasted from a messenger carries them unseen.
+ */
+const UNSEEN = /[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff]/g;
 
 const spelledOut = (codePoint: number) => `[U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}]`;
 
@@ -117,7 +124,7 @@ export function openDocument(title: string): { readonly document: Document; read
       // NFC, because a file name off a Mac arrives with every syllable taken
       // apart into its letters, and the face has no way to put them together.
       legible: (text) =>
-        [...text.normalize("NFC").replaceAll("\t", " ").replace(UNSEEN, "")].map(drawn).join(""),
+        [...text.normalize("NFC").replace(LINE_ENDS, "\n").replace(CONTROLS, " ").replace(UNSEEN, "")].map(drawn).join(""),
     },
   };
 }

@@ -9,6 +9,7 @@ import {
   EXPOSURE_KIND_RULES,
 } from "./exposure-alignment";
 import type { FieldWidth } from "./field-width";
+import { plainNumber } from "./plain-number";
 import {
   COATING_THICKNESS_KEY,
   DEHYDRATION_DEFAULT,
@@ -2306,6 +2307,11 @@ export function stageFieldsOf(
  */
 export type ChoiceNamer = (choice: Choice) => string;
 
+/** A stored value in words: a number in digits with no exponent, which `String` turns to for a very small one. */
+export function figureText(value: unknown): string {
+  return typeof value === "number" ? plainNumber(value) : String(value);
+}
+
 /** A narrowing on the one shape this module reads out of a stored parameter, so nothing here casts. */
 function isChoice(value: unknown): value is Choice {
   if (typeof value !== "object" || value === null) return false;
@@ -2553,7 +2559,7 @@ export function stageFacts(
     const held = stage[box.key];
     if (held === undefined || held === null) return [];
     if (box.kind === "flag") return held === true ? [t(box.label)] : [];
-    return [labelled(t(box.label), String(held))];
+    return [labelled(t(box.label), figureText(held))];
   });
 }
 
@@ -2754,7 +2760,7 @@ function exposureRows(groups: readonly unknown[], t: (key: DictKey) => string): 
     rows: groups.map((group) => {
       const { doseUcCm2, layers } = (group ?? {}) as { doseUcCm2?: unknown; layers?: unknown };
       return [
-        doseUcCm2 === undefined || doseUcCm2 === null ? "?" : String(doseUcCm2),
+        doseUcCm2 === undefined || doseUcCm2 === null ? "?" : figureText(doseUcCm2),
         Array.isArray(layers) && layers.length > 0
           ? layers.map(gdsLayerText).join(" + ")
           : t("betaLoadingLayersAll"),
@@ -2772,7 +2778,7 @@ function alignMarkRows(params: Record<string, unknown>, t: (key: DictKey) => str
         ? []
         : MARKER_LETTERS.flatMap((letter) => {
             const at = alignment.marks[letter];
-            return at === undefined ? [] : [[letter, String(at.xUm), String(at.yUm)]];
+            return at === undefined ? [] : [[letter, figureText(at.xUm), figureText(at.yUm)]];
           }),
   };
 }
@@ -2804,7 +2810,7 @@ function stageRows(
           const figure = held[box.key];
           if (figure === undefined || figure === null) return "";
           if (box.kind === "flag") return figure === true ? t(box.label) : "";
-          return String(figure);
+          return figureText(figure);
         }),
       ];
     }),
@@ -2818,7 +2824,7 @@ function exposureLine(groups: readonly unknown[], sayDose: (dose: string) => str
       const { doseUcCm2, layers } = (group ?? {}) as { doseUcCm2?: unknown; layers?: unknown };
       // `?` for a group whose dose nobody has typed, which the card draws and
       // the save refuses, and which has no unit to carry either way.
-      const dose = doseUcCm2 === undefined || doseUcCm2 === null ? "?" : sayDose(String(doseUcCm2));
+      const dose = doseUcCm2 === undefined || doseUcCm2 === null ? "?" : sayDose(figureText(doseUcCm2));
       if (!Array.isArray(layers) || layers.length === 0) return dose;
       /* `unbroken` ON THE WHOLE GROUP, AND IT IS WHAT JOINING ON
          `FACT_SEPARATOR` ABOVE COSTS IF IT IS LEFT OFF. A dose and the layers
@@ -2852,7 +2858,7 @@ function alignMarksLine(params: Record<string, unknown>): string | null {
   if (alignment.kind === "plain") return null;
   const marks = MARKER_LETTERS.flatMap((letter) => {
     const at = alignment.marks[letter];
-    return at === undefined ? [] : [`${letter} ${at.xUm} ${at.yUm}`];
+    return at === undefined ? [] : [`${letter} ${figureText(at.xUm)} ${figureText(at.yUm)}`];
   });
   if (marks.length === 0) return null;
   return marks.map((mark) => unbroken(withUnit(mark, "µm"))).join(FACT_SEPARATOR);
@@ -2901,8 +2907,8 @@ function quantityLine(quantities: readonly unknown[]): string {
       if (value === undefined || value === null) return unbroken(called);
       const written =
         typeof unit === "string" && unit.trim() !== ""
-          ? withUnit(String(value), `${typeof prefix === "string" ? prefix : ""}${unit.trim()}`)
-          : String(value);
+          ? withUnit(figureText(value), `${typeof prefix === "string" ? prefix : ""}${unit.trim()}`)
+          : figureText(value);
       return `${unbroken(called)} ${written}`;
     })
     .filter((said) => said !== "")
@@ -3034,7 +3040,7 @@ function written(
               // the opposite of what the step records. It carries no unit in
               // either form, because its own label IS the figure.
               if (box.kind === "flag") return figure === true ? [{ box, said: null }] : [];
-              return [{ box, said: String(figure) }];
+              return [{ box, said: figureText(figure) }];
             });
             const figures = written.map(({ box, said }) =>
               said === null
@@ -3115,7 +3121,7 @@ function written(
       if (value === true) parts.push({ label: field.label, value: t(field.label), named: true });
       continue;
     }
-    const said = String(value);
+    const said = figureText(value);
     parts.push({ label: field.label, value: figured(t(field.label), said), detail: said, named: false });
   }
   return parts;
