@@ -92,6 +92,18 @@ export function patternFrame(pattern: {
   };
 }
 
+/**
+ * How far a placement moves its pattern's shapes from where the layout draws
+ * them, in micrometres with y upward. The frame's centre is what lands on the
+ * placement's coordinate, so a shape off that centre stays off it by as much.
+ */
+export function patternShift(
+  frame: { readonly centreXUm: number; readonly centreYUm: number },
+  at: { readonly centerXUm: number; readonly centerYUm: number },
+): { readonly xUm: number; readonly yUm: number } {
+  return { xUm: at.centerXUm - frame.centreXUm, yUm: at.centerYUm - frame.centreYUm };
+}
+
 export type RegionEdge = "left" | "right" | "bottom" | "top";
 
 export interface RegionShortfall {

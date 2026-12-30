@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { job, layer, loadingOf, placed, seatedChip, stepPattern } from "./loading-fixture";
+import { job, layer, layerAcross, loadingOf, placed, seatedChip, SQUARE, stepPattern, WIDENED } from "./loading-fixture";
 import { findingsOf, type RequestedExposure } from "./unplaced-exposures";
 
 /** What the saved Batches leave open of a request. No finding is the claim that it is placed, and a wrong one is a chip that comes back unexposed. */
@@ -140,6 +140,77 @@ describe("a placing that lands on nothing", () => {
     const both = job("Job1", "B", [placed(waveguides, 42_000, 0), placed(waveguides, 0, 0)], { doseUcCm2: 300 });
     expect(read([both], [chip], 300, 300)).toEqual(off("off_window"));
     expect(read([both], [chip], 300, 400)).toEqual([missing(400)]);
+  });
+});
+
+describe("a placing whose region holds more than its layers, or less", () => {
+  const chip = seatedChip("시험칩", "B", { widthUm: 22_000 });
+  type Over = Parameters<typeof stepPattern>[2];
+  /** One Job of one placing, read against a request for these layers. */
+  const read = (over: Over, x: number, y: number, layers: RequestedExposure["groups"][number]["layers"] = [WAVEGUIDES]) => {
+    const pattern = stepPattern("a", 11, over);
+    const jobs = [job("Job1", "B", [placed(pattern, x, y)], { doseUcCm2: 300 })];
+    return findingsOf(
+      asked([{ doseUcCm2: 300, layers }], [...pattern.layoutLayers]),
+      [loadingOf({ patterns: [pattern], chips: [chip], jobs })],
+      null,
+    );
+  };
+  const off = (doubt: "off_window" | "off_chip", ...layers: readonly (typeof WAVEGUIDES)[]) => [
+    { kind: "unsure", doubt, doses: [{ doseUcCm2: 300, layers: layers.length === 0 ? [WAVEGUIDES] : layers }] },
+  ];
+
+  it("is off where only its empty margin touches the window or the chip, as it is without the margin", () => {
+    for (const region of [null, WIDENED]) {
+      expect(read({ layoutLayers: [SQUARE], region }, 0, 17_000)).toEqual(off("off_window"));
+      expect(read({ layoutLayers: [SQUARE], region }, 20_000, 0)).toEqual(off("off_chip"));
+    }
+  });
+
+  it("is placed in the middle with a margin round it, and where some of the layer is on, but not by an edge", () => {
+    const wide = { layoutLayers: [SQUARE], region: WIDENED };
+    for (const [x, y] of [[0, 0], [18_399, 0], [-18_399, 0], [0, 16_399], [0, -16_399]]) {
+      expect(read(wide, x, y), `${x}, ${y}`).toEqual([]);
+    }
+    expect(read(wide, 18_400, 0)).toEqual(off("off_chip"));
+    expect(read(wide, 0, -16_400)).toEqual(off("off_window"));
+  });
+
+  it("follows a layer that lies to one side of its region the way the drawing does", () => {
+    const left = {
+      layoutLayers: [layerAcross(1, [0, 2_000], [0, 1_000])],
+      region: { xminUm: 0, yminUm: 0, xmaxUm: 20_000, ymaxUm: 12_000 },
+    };
+    expect(read(left, 0, 0)).toEqual([]);
+    expect(read(left, 12_000, 0)).toEqual([]);
+    expect(read(left, -12_000, 0)).toEqual(off("off_chip"));
+    expect(read(left, 0, 10_000)).toEqual([]);
+    expect(read(left, 0, -10_000)).toEqual(off("off_window"));
+  });
+
+  it("is judged by the part of the layer it loads", () => {
+    const part = { layoutLayers: [SQUARE], region: { ...WIDENED, xminUm: -7_400, xmaxUm: -5_000 } };
+    expect(read(part, -12_500, 0)).toEqual(off("off_chip"));
+    expect(read(part, -12_000, 0)).toMatchObject([{ kind: "unsure", doubt: "region" }]);
+    // None of the layer is loaded, so there is only the rectangle to go by.
+    const none = { layoutLayers: [SQUARE], region: { ...WIDENED, xminUm: 8_000 } };
+    expect(read(none, 0, 0)).toMatchObject([{ kind: "unsure", doubt: "region" }]);
+    expect(read(none, 13_000, 0)).toEqual(off("off_chip"));
+  });
+
+  it("is off only for the request whose layer misses, where another layer of it lands", () => {
+    const apart = {
+      layoutLayers: [layerAcross(1, [-9_000, -7_000], [-500, 500]), layerAcross(2, [7_000, 9_000], [-500, 500])],
+    };
+    expect(read(apart, 10_000, 0, [WAVEGUIDES])).toEqual([]);
+    expect(read(apart, 10_000, 0, [GRATINGS])).toEqual(off("off_chip", GRATINGS));
+    expect(read(apart, 10_000, 0, null)).toEqual(off("off_chip", GRATINGS));
+  });
+
+  it("is judged by its rectangle where nobody has measured the file, and not at all where it has none", () => {
+    expect(read({ layoutLayers: [], region: WIDENED }, 0, 17_000)).toMatchObject([{ doubt: "unmeasured" }]);
+    expect(read({ layoutLayers: [], region: WIDENED }, 0, 18_000)).toMatchObject([{ doubt: "off_window" }]);
+    expect(read({ layoutLayers: [], region: null }, 0, 18_000)).toMatchObject([{ doubt: "unmeasured" }]);
   });
 });
 

@@ -11,7 +11,7 @@ import type { CassetteWindow, SeatLetter } from "./cassette";
 import { patternKey, type PatternRef } from "./loading-pattern-list";
 import type { Loading, PatternSlot, PlacementId } from "./ebeam-jobs";
 import { chunkPatternPaths } from "./pattern-chunks";
-import { patternFrame, type PatternFrame } from "./pattern-frame";
+import { patternFrame, patternShift, type PatternFrame } from "./pattern-frame";
 import { cursorDecimals, type CursorReading } from "../cursor-readout";
 import { pointAt } from "../drawing-camera";
 import { deepestScale, scaleBar, type ScaleBar, type ZoomView } from "../preview-zoom";
@@ -510,7 +510,8 @@ export function patternTransform(
   frame: { readonly centreXUm: number; readonly centreYUm: number },
   at: { readonly centerXUm: number; readonly centerYUm: number },
 ): string {
-  return `scale(0.001) translate(${at.centerXUm - frame.centreXUm} ${frame.centreYUm - at.centerYUm})`;
+  const shift = patternShift(frame, at);
+  return `scale(0.001) translate(${shift.xUm} ${-shift.yUm})`;
 }
 
 /**
