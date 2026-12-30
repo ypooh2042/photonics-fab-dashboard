@@ -48,6 +48,8 @@ import {
   type StepStanding,
 } from "./step-commission";
 import { booksAsStandaloneStep } from "./slot-coverage";
+import type { FlowReader } from "./flow-shares";
+import { REQUIREMENT_SET_NAMES, type RequirementSetName } from "./slot-requirements";
 import type { SlotRunner } from "./slots";
 import type { ActiveCaller } from "./session";
 import { choiceSchema, listedIdOf, readStoredChoice, type Choice } from "./choice";
@@ -300,6 +302,8 @@ export interface ChipSummary extends Chip {
    * 가장 최근에 작업한 공정 by it.
    */
   readonly updatedAt: string;
+  /** Whether a read-only link to this flow opens now. flow-shares.ts owns the link. */
+  readonly shared: boolean;
 }
 
 export { MAX_FLOW_STEPS };
@@ -402,7 +406,8 @@ const SELECT_CHIPS = `
  */
 const SELECT_CHIP_SUMMARIES = `
   SELECT c.id, c.owner_user_id, c.name, c.layout_id, c.ebeam_mode, c.completed_at, ${TAGS_OF_C} AS tags, c.created_at,
-         l.original_filename AS layout_name, l.deleted_at AS layout_deleted_at, c.updated_at
+         l.original_filename AS layout_name, l.deleted_at AS layout_deleted_at, c.updated_at,
+         EXISTS (SELECT 1 FROM flow_shares s WHERE s.chip_id = c.id AND s.expires_at > datetime('now')) AS shared
     FROM chips c
     LEFT JOIN layouts l ON l.id = c.layout_id AND l.owner_user_id = c.owner_user_id`;
 
@@ -419,6 +424,7 @@ type SummaryRow = ChipRow & {
   layout_name: string | null;
   layout_deleted_at: string | null;
   updated_at: string;
+  shared: number;
 };
 
 function summaryFrom(row: SummaryRow, steps: readonly ChipProgressStep[]): ChipSummary {
@@ -430,6 +436,7 @@ function summaryFrom(row: SummaryRow, steps: readonly ChipProgressStep[]): ChipS
         : { name: row.layout_name, deleted: row.layout_deleted_at !== null },
     steps,
     updatedAt: row.updated_at,
+    shared: row.shared === 1,
   };
 }
 
@@ -750,8 +757,8 @@ export function chipsByLayout(caller: ActiveCaller): ReadonlyMap<LayoutId, reado
 /**
  * Not found and not yours answer identically, so this cannot be used to learn
  * that somebody else's chip exists. A flow is one person's statement of what
- * they intend to do to their own piece of substrate; nothing in this unit shares
- * one.
+ * they intend to do to their own piece of substrate. A link the owner made is
+ * `readChipFlowAsReader`'s to open and never this one's.
  */
 function readOwnChipRow(db: Database.Database, caller: ActiveCaller, id: ChipId): ChipRow {
   const row = db.prepare(`${SELECT_CHIPS} WHERE id = ? AND owner_user_id = ?`).get(id, caller.userId) as
@@ -771,6 +778,23 @@ function readOwnChipRow(db: Database.Database, caller: ActiveCaller, id: ChipId)
  */
 function assertOwnChip(db: Database.Database, caller: ActiveCaller, id: ChipId): void {
   readOwnChipRow(db, caller, id);
+}
+
+/** Which flow a page is showing, for a command to be held to: StepSeen's case, one table up. */
+export interface ChipSeen {
+  readonly chipId: ChipId;
+  readonly createdAt: string;
+}
+
+/**
+ * assertOwnChip for a page that may have been open since before its flow was
+ * deleted and its number given to another. That flow is gone, so the answer is
+ * the one a missing flow gets and not StepSeen's stale_state: there is nothing
+ * for the page to refresh to. Inside the caller's transaction, or the number
+ * could change hands after it was asked about.
+ */
+export function assertChipSeen(db: Database.Database, caller: ActiveCaller, seen: ChipSeen): void {
+  if (readOwnChipRow(db, caller, seen.chipId).created_at !== seen.createdAt) throw new AccountError("not_found");
 }
 
 /**
@@ -801,32 +825,78 @@ export function ownFlowSteps(caller: ActiveCaller): ReadonlyMap<ChipId, readonly
   return byChip;
 }
 
+/** What a chip's bookings decide about its steps, for `stepAsShown`. */
+export interface ChipSlots {
+  readonly ebeamMode: EbeamMode;
+  /** The slot each booked body is in, oldest booking first. */
+  readonly commissions: ReadonlyMap<CommissionId, { readonly slot: { readonly requirementSet: RequirementSetName | null } }>;
+  /** The current of the slot each booked step is in. A step in a window that runs no beam has no entry. */
+  readonly beamCurrents: ReadonlyMap<FlowStepId, number>;
+}
+
 /**
- * The beam current of the slot each booked step of these chips is in, by step. A
- * step no booking reaches has no entry, and neither has one in a window that
- * runs no beam.
+ * The slots these chips are booked into, by chip. A chip with no steps has no
+ * entry, and has nothing a slot could decide.
  *
  * A member of a commission is reached through its body's booking, by
  * `progressByChip`'s own joins and for its reasons, so every member of a booked
- * body has an entry; `paramsAsRun` is what knows only the exposure uses it. One
+ * body has a current; `paramsAsRun` is what knows only the exposure uses it. One
  * statement for the whole list, because the listing asks about every chip the
- * designer has. It asks no permission: every caller has already read the flows
- * it names.
+ * designer has. It asks no permission: every caller has already been allowed to
+ * read the flows, or the steps of them, that it names.
  *
  * A closed slot still answers, because the booking in it stands.
  */
-export function slotCurrentsOf(chipIds: readonly ChipId[]): ReadonlyMap<FlowStepId, number> {
+export function chipSlotsOf(chipIds: readonly ChipId[]): ReadonlyMap<ChipId, ChipSlots> {
   const rows = getDb()
     .prepare(
-      `SELECT s.id, sl.beam_current_na
+      `SELECT s.id, s.chip_id, s.commission_id, c.ebeam_mode,
+              cb.id AS body_booking_id, sl.beam_current_na, sl.requirement_set
          FROM flow_steps s
+         JOIN chips c ON c.id = s.chip_id
          LEFT JOIN bookings cb ON cb.commission_id = s.commission_id
          LEFT JOIN bookings sb ON sb.flow_step_id = s.id
-         JOIN slots sl ON sl.id = COALESCE(cb.slot_id, sb.slot_id)
-        WHERE s.chip_id IN (SELECT value FROM json_each(?)) AND sl.beam_current_na IS NOT NULL`,
+         LEFT JOIN slots sl ON sl.id = COALESCE(cb.slot_id, sb.slot_id)
+        WHERE s.chip_id IN (SELECT value FROM json_each(?))
+        ORDER BY s.chip_id, cb.id, s.position`,
     )
-    .all(JSON.stringify(chipIds)) as { id: number; beam_current_na: number }[];
-  return new Map(rows.map((row) => [row.id as FlowStepId, row.beam_current_na]));
+    .all(JSON.stringify(chipIds)) as ChipSlotRow[];
+  const byChip = new Map<ChipId, ChipSlotRow[]>();
+  for (const row of rows) {
+    byChip.set(row.chip_id as ChipId, [...(byChip.get(row.chip_id as ChipId) ?? []), row]);
+  }
+  return new Map(
+    [...byChip].map(([chipId, steps]) => [
+      chipId,
+      {
+        ebeamMode: ebeamModeSchema.parse(steps[0].ebeam_mode),
+        commissions: new Map(
+          steps.flatMap((row) =>
+            row.body_booking_id === null
+              ? []
+              : [[row.commission_id as CommissionId, { slot: { requirementSet: requirementSetSchema.parse(row.requirement_set) } }] as const],
+          ),
+        ),
+        beamCurrents: new Map(
+          steps.flatMap((row) =>
+            row.beam_current_na === null ? [] : [[row.id as FlowStepId, row.beam_current_na] as const],
+          ),
+        ),
+      },
+    ]),
+  );
+}
+
+const requirementSetSchema = z.enum(REQUIREMENT_SET_NAMES).nullable();
+
+interface ChipSlotRow {
+  readonly id: number;
+  readonly chip_id: number;
+  readonly commission_id: number | null;
+  readonly ebeam_mode: string;
+  readonly body_booking_id: number | null;
+  readonly beam_current_na: number | null;
+  readonly requirement_set: string | null;
 }
 
 /** One chip with its flow in order, which is the editor's whole read. */
@@ -847,6 +917,21 @@ export function readChipFlowAsRunner(runner: SlotRunner, id: ChipId): ChipFlow {
   const row = db.prepare(`${SELECT_CHIPS} WHERE id = ?`).get(id) as ChipRow | undefined;
   if (!row) throw new AccountError("not_found", { chipId: id, slotId: runner.slotId });
   return flowUnder(db, row);
+}
+
+/**
+ * One chip with its flow, for somebody the owner sent a link to, and what the
+ * chip was started on. The proof names the chip, so a page cannot ask for
+ * another. flow-shares.ts makes it.
+ */
+export function readChipFlowAsReader(reader: FlowReader): {
+  readonly flow: ChipFlow;
+  readonly substrate: MaterialChoice | null;
+} {
+  const db = getDb();
+  const row = db.prepare(`${SELECT_CHIPS} WHERE id = ?`).get(reader.chipId) as ChipRow | undefined;
+  if (!row) throw new AccountError("not_found", { chipId: reader.chipId });
+  return { flow: flowUnder(db, row), substrate: storedSubstrate(row.substrate) };
 }
 
 /**

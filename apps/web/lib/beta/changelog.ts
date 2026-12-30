@@ -38,6 +38,39 @@ export interface Release {
  */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.2",
+    date: "2026-12-30",
+    lines: [
+      // The flow summaries and the recommended Jobs read a step as its editor shows it.
+      {
+        kind: "fixed",
+        date: "2026-12-30",
+        ko: "공정 요약: 내 공정 목록, 공유 링크, 의뢰받은 플로우의 요약이 공정 편집 화면과 같은 값을 보여 줍니다. 슬롯을 예약한 의뢰 칩의 크기처럼 슬롯이나 재료가 정하는 값은 정해진 값으로 나옵니다. 식각의 하드 베이크와 레지스트 두께처럼 편집 화면이 미리 채워 주는 값도 나오고, 편집 화면에 없는 칸의 예전 값은 나오지 않습니다. 추천 Job도 슬롯이 정한 칩 크기로 배치합니다.",
+        en: "Flow summaries: the My process list, share links and the flows commissioned to you now show the same values as the flow's own page. A value a slot or a material settles, such as the size of a commissioned chip with a reserved slot, reads as settled. Values that page fills in for you, such as an etch's hard bake and resist thickness, are shown too, and old values of boxes it no longer shows are left out. Recommended Jobs also place the chip at the size the slot settles.",
+      },
+      // PDF downloads: a flow's own, and a slot's e-beam Jobs.
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "내 공정: 공정 플로우를 PDF로 내려받을 수 있습니다. 첫 쪽에 스텝 목록이 있고 스텝마다 파라미터와 실측값이 정리되며, 저장된 전자빔 Job도 함께 넣을 수 있습니다.",
+        en: "My flows: a process flow can now be downloaded as a PDF. The first page lists the steps, each step's parameters and measured values follow, and the saved e-beam Jobs can go in with them.",
+      },
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "공정 슬롯: 담당자가 슬롯에 저장된 전자빔 Job을 PDF로 내려받을 수 있습니다. 윈도우별 칩 배치 그림, 칩과 패턴의 중심 좌표, 도즈, 마커가 들어갑니다. 빠진 노광처럼 노광하기 전에 확인할 것은 첫 쪽 맨 위에 건수와 함께 나옵니다. 모의 JobMaker에서는 보고 있는 Batch 하나만 내려받습니다.",
+        en: "Process slots: a process manager can now download a slot's saved e-beam Jobs as a PDF, with a chip placement drawing for each window, chip and pattern centres, doses and markers. Anything to check before exposing, such as an exposure no Batch places, is counted and listed at the top of the first page. In the mock JobMaker, the button downloads only the Batch on screen.",
+      },
+      // flow-share: the read-only link
+      {
+        kind: "added",
+        date: "2026-12-30",
+        ko: "내 공정: 공정 편집 화면의 공유를 눌러 읽기 전용 링크를 만들 수 있습니다. 링크를 받은 분은 공용 비밀번호와 계정으로 로그인해 그 공정 하나의 최신 내용을 30일 동안 볼 수 있고, 고치거나 GDS 파일을 받을 수는 없습니다. 공유 중단을 누르면 링크가 바로 닫힙니다.",
+        en: "My process: press Share on a flow's page to make a read-only link. Whoever has it signs in with the shared password and their own account and reads that one flow, always up to date, for 30 days. They cannot change it or download the GDS file. Stop sharing closes the link at once.",
+      },
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-12-23",
     lines: [

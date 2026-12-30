@@ -3,6 +3,7 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
 import { AccountError } from "./errors";
+import type { FlowReader } from "./flow-shares";
 import type { UserId } from "./ids";
 import type { ActiveCaller } from "./session";
 import type { SlotRunner } from "./slots";
@@ -416,6 +417,27 @@ export function findLayoutFileAsRunner(
     db.prepare(`${SELECT_LAYOUT_FILES} WHERE id = ? AND deleted_at IS NULL`).get(id) as
       | LayoutFileRow
       | undefined,
+  );
+}
+
+/**
+ * The PNG preview of the layout a shared flow is drawn from.
+ *
+ * It takes no file id, so the proof opens one picture and there is no way to ask
+ * it for the GDS or for another layout's. The owner clause is
+ * SELECT_CHIP_SUMMARIES' second lock, for its reason.
+ */
+export function findPreviewFileAsReader(db: Database.Database, reader: FlowReader): LayoutFile | null {
+  return layoutFileFrom(
+    db
+      .prepare(
+        `${SELECT_LAYOUT_FILES}
+          WHERE kind = 'png' AND deleted_at IS NULL
+            AND id = (SELECT l.svg_file_id
+                        FROM chips c JOIN layouts l ON l.id = c.layout_id AND l.owner_user_id = c.owner_user_id
+                       WHERE c.id = ? AND l.deleted_at IS NULL AND l.analysis_state = 'ready')`,
+      )
+      .get(reader.chipId) as LayoutFileRow | undefined,
   );
 }
 

@@ -16,6 +16,7 @@ import {
 } from "./cassette";
 import { AccountError } from "./errors";
 import { nextName } from "./machine-names";
+import type { PersonNames } from "./person-name";
 import {
   flowStepIdSchema,
   listOwnPlaceableSteps,
@@ -74,8 +75,8 @@ import type { ActiveCaller } from "./session";
  * made a Job, `ensurePatternSlotsForBatch` reconciled a slot table and
  * `mirrorPatternSnapshot` copied one. Section 8 item 9 refuses to carry that
  * over, because a screen drawn twice would then hold two rows with nobody having
- * done anything. There are no GET routes on this surface at all, so the shape is
- * unreachable rather than merely avoided: a read is a server component calling
+ * done anything. The only GET routes on this surface answer a file's bytes, and
+ * the ones that print a loading go through these same reads: a read is a server component calling
  * `readLoading`, and every command hands back the whole loading so a page never
  * needs to read again to see what it just did.
  *
@@ -1189,6 +1190,61 @@ export function readSlotLoading(caller: ActiveCaller, slotId: SlotId): Loading |
     | undefined;
   if (row === undefined) return null;
   return loadingFrom(db, caller, row, row.owner_user_id === caller.userId);
+}
+
+/**
+ * Every loading built for this run, oldest first, for the person who runs it.
+ *
+ * ALL OF THEM, WHERE `readSlotLoading` ANSWERS THE OLDEST. That one opens a
+ * screen, which shows one Batch and has a select for the others; this one prints
+ * what the 담당자 carries to the machine, and a Batch left out of it is a
+ * cassette nobody loads. The refusal is the same.
+ */
+export function listSlotLoadings(caller: ActiveCaller, slotId: SlotId): readonly Loading[] {
+  const db = getDb();
+  if (asSlotRunner(readBookableSlot(db, caller, slotId), caller) === null) {
+    throw new AccountError("not_found");
+  }
+  const rows = db
+    .prepare("SELECT * FROM ebeam_batches WHERE slot_id = ? ORDER BY id")
+    .all(slotId) as BatchRow[];
+  return rows.map((row) => loadingFrom(db, caller, row, row.owner_user_id === caller.userId));
+}
+
+/** Whether this run has a loading at all, for a page that only decides what to offer. */
+export function slotHasLoading(slotId: SlotId): boolean {
+  return getDb().prepare("SELECT 1 FROM ebeam_batches WHERE slot_id = ? LIMIT 1").get(slotId) !== undefined;
+}
+
+/**
+ * Whose chip each step pattern in these loadings is on, by step.
+ *
+ * READ OFF THE PATTERNS AND NOT OFF THE PLACEMENTS, because a pattern is in the
+ * list only where this reader may place it: their own step, or one booked into a
+ * run they operate, whose holdings already name the requester. A placement of
+ * anything else keeps no name here, as it has no letter there.
+ */
+export function patternOwnersOf(loadings: readonly Loading[]): ReadonlyMap<number, PersonNames> {
+  const stepIds = [
+    ...new Set(
+      loadings.flatMap((loading) =>
+        loading.patterns.flatMap((pattern) => (pattern.kind === "step" ? [Number(pattern.stepId)] : [])),
+      ),
+    ),
+  ];
+  if (stepIds.length === 0) return new Map();
+  const rows = getDb()
+    .prepare(
+      `SELECT s.id AS step_id, u.display_name, u.display_name_en
+         FROM flow_steps s
+         JOIN chips c ON c.id = s.chip_id
+         JOIN users u ON u.id = c.owner_user_id
+        WHERE s.id IN (${stepIds.map(() => "?").join(", ")})`,
+    )
+    .all(...stepIds) as { step_id: number; display_name: string; display_name_en: string | null }[];
+  return new Map(
+    rows.map((row) => [row.step_id, { displayName: row.display_name, displayNameEn: row.display_name_en }]),
+  );
 }
 
 /**

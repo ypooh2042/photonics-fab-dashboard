@@ -1,0 +1,392 @@
+import { INK, type Faces, type PageOp } from "./page-ops";
+import type { FigureMark, FigurePlacement, WindowFigure } from "./window-figure";
+
+/**
+ * A window figure as lines on a page.
+ *
+ * ONE SCALE FOR BOTH AXES, so a distance measured on the paper is a distance on
+ * the cassette whichever way the ruler is laid. The width of the page sets it,
+ * and a figure too tall for a page sets it by its height instead.
+ */
+
+const LETTER_SIZE = 8;
+const NOTE_SIZE = 7;
+/** Room for the y figures on the left and for the +X at the right. */
+const LEFT_ROOM = 26;
+const RIGHT_ROOM = 20;
+/** Room for the chip names above the window and for the x figures under it. */
+const TOP_ROOM = 26;
+const BOTTOM_ROOM = 18;
+const LEGEND_LINE = 12;
+const MAX_FIGURE_HEIGHT = 420;
+
+/** One line style per Job, told apart without colour. The first is solid, because most windows hold one Job. */
+const JOB_DASHES: readonly (readonly number[] | undefined)[] = [undefined, [5, 2], [1.5, 1.5], [7, 2, 1.5, 2]];
+const AXIS_DASH = [3, 3];
+
+const jobDash = (index: number) => JOB_DASHES[index % JOB_DASHES.length];
+
+interface Scale {
+  readonly pt: number;
+  readonly x: (mm: number) => number;
+  readonly y: (mm: number) => number;
+}
+
+function scaleOf(figure: WindowFigure, width: number): Scale {
+  const { view } = figure;
+  const pt = Math.min(
+    (width - LEFT_ROOM - RIGHT_ROOM) / (view.right - view.left),
+    MAX_FIGURE_HEIGHT / (view.bottom - view.top),
+  );
+  return {
+    pt,
+    x: (mm) => LEFT_ROOM + (mm - view.left) * pt,
+    y: (mm) => TOP_ROOM + (mm - view.top) * pt,
+  };
+}
+
+/** Text with its middle, start or end at a point, and a white ground under it so a line through it does not spoil it. */
+function label(
+  faces: Faces,
+  text: string,
+  at: { readonly x: number; readonly y: number },
+  look: { readonly size: number; readonly bold?: boolean; readonly anchor?: "middle" | "end"; readonly ground?: boolean; readonly color?: string },
+): readonly PageOp[] {
+  const weight = look.bold ? "semibold" : "regular";
+  const width = faces.measure(weight, look.size)(text);
+  const x = at.x - (look.anchor === "middle" ? width / 2 : look.anchor === "end" ? width : 0);
+  const y = at.y - look.size * 0.6;
+  return [
+    ...(look.ground
+      ? [{ kind: "rect" as const, x: x - 1.5, y, width: width + 3, height: look.size * 1.2, fill: "#ffffff" }]
+      : []),
+    { kind: "text", x, y, text, size: look.size, weight, color: look.color ?? INK.text },
+  ];
+}
+
+/** As much of a name as its chip is wide. The table under the figure has all of it. */
+function shortened(text: string, width: number, measure: (text: string) => number): string {
+  if (measure(text) <= width) return text;
+  const characters = [...text];
+  let kept = characters.length - 1;
+  while (kept > 1 && measure(`${characters.slice(0, kept).join("")}…`) > width) kept -= 1;
+  return `${characters.slice(0, kept).join("")}…`;
+}
+
+function cross(mark: FigureMark, scale: Scale, width: number): readonly PageOp[] {
+  const [x, y, arm] = [scale.x(mark.x), scale.y(mark.y), mark.armMm * scale.pt];
+  const line = { kind: "line" as const, width, color: INK.text };
+  return [
+    { ...line, x1: x - arm, y1: y, x2: x + arm, y2: y },
+    { ...line, x1: x, y1: y - arm, x2: x, y2: y + arm },
+  ];
+}
+
+function markLabel(faces: Faces, mark: FigureMark, scale: Scale, suffix: string): readonly PageOp[] {
+  return label(
+    faces,
+    `${mark.letter}${suffix}`,
+    { x: scale.x(mark.x) + 3, y: scale.y(mark.y) - 5 },
+    { size: NOTE_SIZE, bold: true },
+  );
+}
+
+/** Placements whose letters would print on top of one another, gathered so each letter is read once. */
+function letterGroups(
+  placements: readonly FigurePlacement[],
+  scale: Scale,
+): readonly { readonly x: number; readonly y: number; readonly letters: readonly string[] }[] {
+  const groups: { readonly x: number; readonly y: number; readonly letters: readonly string[] }[] = [];
+  for (const one of placements) {
+    const at = groups.findIndex(
+      (group) =>
+        Math.abs(group.x - one.x) * scale.pt < LETTER_SIZE && Math.abs(group.y - one.y) * scale.pt < LETTER_SIZE,
+    );
+    if (at === -1) {
+      groups.push({ x: one.x, y: one.y, letters: [one.letter] });
+    } else if (!groups[at].letters.includes(one.letter)) {
+      groups[at] = { ...groups[at], letters: [...groups[at].letters, one.letter] };
+    }
+  }
+  return groups;
+}
+
+/** The window's own edge, its ticks and the two axes through its centre. */
+function frameOps(figure: WindowFigure, scale: Scale): readonly PageOp[] {
+  const { window: win } = figure;
+  const [left, right] = [scale.x(win.x), scale.x(win.x + win.width)];
+  const [top, bottom] = [scale.y(win.y), scale.y(win.y + win.height)];
+  const tick = { kind: "line" as const, width: 0.4, color: INK.muted };
+  const axis = { kind: "line" as const, width: 0.5, color: INK.muted, dash: AXIS_DASH };
+  return [
+    { ...axis, x1: left, y1: scale.y(0), x2: right, y2: scale.y(0) },
+    { ...axis, x1: scale.x(0), y1: top, x2: scale.x(0), y2: bottom },
+    ...figure.xTicks.flatMap(({ mm, label: text }) => {
+      const reach = text === null ? 2 : 4;
+      return [
+        { ...tick, x1: scale.x(mm), y1: top, x2: scale.x(mm), y2: top + reach },
+        { ...tick, x1: scale.x(mm), y1: bottom, x2: scale.x(mm), y2: bottom - reach },
+      ];
+    }),
+    ...figure.yTicks.flatMap(({ mm }) => {
+      const reach = mm % 5 === 0 ? 4 : 2;
+      return [
+        { ...tick, x1: left, y1: scale.y(mm), x2: left + reach, y2: scale.y(mm) },
+        { ...tick, x1: right, y1: scale.y(mm), x2: right - reach, y2: scale.y(mm) },
+      ];
+    }),
+    {
+      kind: "rect",
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+      stroke: { width: 1.2, color: INK.text },
+    },
+  ];
+}
+
+const ORIGIN = "(0, 0)";
+const ORIGIN_SIZE = 6;
+
+/**
+ * The origin's own figure, in the first corner of the axes no letter covers.
+ * A pattern is most often centred, so its letter sits on the origin, and the
+ * two printed over each other cost both. Where all four corners are taken the
+ * figure is left out: the axes cross there, and the sentence above the drawing
+ * says what the origin is.
+ */
+function originLabel(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
+  const letters = letterGroups(figure.jobs.flatMap((job) => job.placements), scale).map((group) => ({
+    x: scale.x(group.x),
+    y: scale.y(group.y),
+    half: faces.measure("semibold", LETTER_SIZE)(group.letters.join(", ")) / 2 + 2,
+  }));
+  const width = faces.measure("regular", ORIGIN_SIZE)(ORIGIN);
+  const corner = [
+    { x: 4, y: 9 },
+    { x: -4 - width, y: 9 },
+    { x: 4, y: -9 },
+    { x: -4 - width, y: -9 },
+  ]
+    .map((by) => ({ x: scale.x(0) + by.x, y: scale.y(0) + by.y }))
+    .find((at) =>
+      letters.every(
+        (letter) =>
+          letter.x + letter.half < at.x ||
+          letter.x - letter.half > at.x + width ||
+          Math.abs(letter.y - at.y) > (LETTER_SIZE + ORIGIN_SIZE) * 0.6,
+      ),
+    );
+  return corner === undefined ? [] : label(faces, ORIGIN, corner, { size: ORIGIN_SIZE, color: INK.muted });
+}
+
+/** The figures along the two edges and the two directions, all outside the drawing. */
+function scaleLabels(figure: WindowFigure, scale: Scale, faces: Faces, bottom: number): readonly PageOp[] {
+  const muted = { size: NOTE_SIZE, color: INK.muted };
+  const right = scale.x(figure.view.right);
+  return [
+    ...figure.xTicks.flatMap(({ mm, label: text }) =>
+      text === null ? [] : label(faces, text, { x: scale.x(mm), y: bottom + 7 }, { ...muted, anchor: "middle" }),
+    ),
+    ...figure.yTicks.flatMap(({ mm }) =>
+      mm % 5 !== 0
+        ? []
+        : label(
+            faces,
+            mm === 0 ? "0mm" : `${mm < 0 ? "+" : "-"}${Math.abs(mm)}mm`,
+            { x: LEFT_ROOM - 3, y: scale.y(mm) },
+            { ...muted, anchor: "end" },
+          ),
+    ),
+    ...label(faces, "+X →", { x: right + 2, y: scale.y(0) }, { size: NOTE_SIZE, bold: true }),
+    ...label(faces, "↑ +Y", { x: scale.x(0), y: TOP_ROOM - 5 }, { size: NOTE_SIZE, bold: true, anchor: "middle" }),
+  ];
+}
+
+function chipOps(figure: WindowFigure, scale: Scale): readonly PageOp[] {
+  return figure.chips.map(({ rect }) => ({
+    kind: "rect",
+    x: scale.x(rect.x),
+    y: scale.y(rect.y),
+    width: rect.width * scale.pt,
+    height: rect.height * scale.pt,
+    fill: INK.wash,
+    stroke: { width: 0.6, color: INK.muted },
+  }));
+}
+
+/** Each chip's name over the part of it that is drawn, and none over a chip that is not. */
+function chipNames(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
+  const { view } = figure;
+  return figure.chips.flatMap(({ name, rect }) => {
+    const [left, right] = [Math.max(rect.x, view.left), Math.min(rect.x + rect.width, view.right)];
+    if (left > right) return [];
+    return label(
+      faces,
+      shortened(name, Math.max((right - left) * scale.pt - 4, 24), faces.measure("semibold", NOTE_SIZE)),
+      { x: scale.x((left + right) / 2), y: TOP_ROOM - 16 },
+      { size: NOTE_SIZE, bold: true, anchor: "middle" },
+    );
+  });
+}
+
+function placementOps(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
+  const all = figure.jobs.flatMap((job) => job.placements);
+  return [
+    ...figure.jobs.flatMap((job, index) =>
+      job.placements.flatMap((one): readonly PageOp[] =>
+        one.rect === null
+          ? []
+          : [
+              {
+                kind: "rect",
+                x: scale.x(one.rect.x),
+                y: scale.y(one.rect.y),
+                width: one.rect.width * scale.pt,
+                height: one.rect.height * scale.pt,
+                stroke: { width: 0.9, color: INK.text, dash: jobDash(index) },
+              },
+            ],
+      ),
+    ),
+    ...all.flatMap((one) => one.chipMarks.flatMap((mark) => cross(mark, scale, 0.4))),
+    ...letterGroups(all, scale).flatMap((group) =>
+      label(
+        faces,
+        group.letters.join(", "),
+        { x: scale.x(group.x), y: scale.y(group.y) },
+        { size: LETTER_SIZE, bold: true, anchor: "middle", ground: true },
+      ),
+    ),
+  ];
+}
+
+function markerOps(figure: WindowFigure, scale: Scale, faces: Faces): readonly PageOp[] {
+  return figure.markers.flatMap((set) => {
+    const suffix = figure.markers.length > 1 ? ` (${set.jobs.join(", ")})` : "";
+    return set.marks.flatMap((mark) => [...cross(mark, scale, 0.9), ...markLabel(faces, mark, scale, suffix)]);
+  });
+}
+
+/** Which line belongs to which Job, where a window holds more than one. */
+function legendOps(figure: WindowFigure, top: number, width: number, faces: Faces): { readonly ops: readonly PageOp[]; readonly height: number } {
+  if (figure.jobs.length < 2) return { ops: [], height: 0 };
+  const measure = faces.measure("regular", NOTE_SIZE);
+  let x = LEFT_ROOM;
+  let row = 0;
+  const ops = figure.jobs.flatMap((job, index): readonly PageOp[] => {
+    const name = shortened(job.name, width - LEFT_ROOM - 40, measure);
+    const wide = 24 + measure(name) + 14;
+    if (x > LEFT_ROOM && x + wide > width) {
+      x = LEFT_ROOM;
+      row += 1;
+    }
+    const y = top + LEGEND_LINE * (row + 0.5);
+    const from = x;
+    x += wide;
+    return [
+      { kind: "line", x1: from, y1: y, x2: from + 20, y2: y, width: 0.9, color: INK.text, dash: jobDash(index) },
+      ...label(faces, name, { x: from + 24, y }, { size: NOTE_SIZE }),
+    ];
+  });
+  return { ops, height: LEGEND_LINE * (row + 1) };
+}
+
+/** How far past the clip a cut shape still reaches, so that no edge it does not have is drawn inside. */
+const PAST_THE_CLIP = 10;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What of the drawing a clip lets through, with every coordinate brought near it.
+ *
+ * A CENTRE CAN BE ANY NUMBER, because the builder stores what is typed, and
+ * pdfkit refuses one past 1e21 although the clip would have drawn nothing of it.
+ * So what is wholly outside is left out, and what is larger than the clip ends
+ * just past it. The table and the sentence under the figure still say where it is.
+ */
+function insideOf(clip: Box, ops: readonly PageOp[], faces: Faces): readonly PageOp[] {
+  const [left, right] = [clip.x, clip.x + clip.width];
+  const [top, bottom] = [clip.y, clip.y + clip.height];
+  const reaches = (x1: number, y1: number, x2: number, y2: number) =>
+    x1 <= right && x2 >= left && y1 <= bottom && y2 >= top;
+  const nearX = (x: number) => Math.min(right + PAST_THE_CLIP, Math.max(left - PAST_THE_CLIP, x));
+  const nearY = (y: number) => Math.min(bottom + PAST_THE_CLIP, Math.max(top - PAST_THE_CLIP, y));
+  return ops.flatMap((op): readonly PageOp[] => {
+    switch (op.kind) {
+      case "text":
+        return reaches(op.x, op.y, op.x + faces.measure(op.weight, op.size)(op.text), op.y + op.size) ? [op] : [];
+      case "line":
+        // Every line here runs along an axis, so its ends can be cut one by one.
+        return reaches(Math.min(op.x1, op.x2), Math.min(op.y1, op.y2), Math.max(op.x1, op.x2), Math.max(op.y1, op.y2))
+          ? [{ ...op, x1: nearX(op.x1), x2: nearX(op.x2), y1: nearY(op.y1), y2: nearY(op.y2) }]
+          : [];
+      case "rect": {
+        const [x2, y2] = [op.x + op.width, op.y + op.height];
+        if (!reaches(op.x, op.y, x2, y2)) return [];
+        const [x, y] = [nearX(op.x), nearY(op.y)];
+        return [{ ...op, x, y, width: nearX(x2) - x, height: nearY(y2) - y }];
+      }
+      case "clip":
+        return [{ ...op, ops: insideOf(op, op.ops, faces) }];
+    }
+  });
+}
+
+export function windowDrawing(
+  source: WindowFigure,
+  width: number,
+  faces: Faces,
+): { readonly height: number; readonly ops: readonly PageOp[] } {
+  const figure = legibleFigure(source, faces);
+  const scale = scaleOf(figure, width);
+  const { view } = figure;
+  const bottom = scale.y(view.bottom);
+  const clip = {
+    kind: "clip" as const,
+    x: scale.x(view.left) - 1,
+    y: TOP_ROOM - 1,
+    width: (view.right - view.left) * scale.pt + 2,
+    height: bottom - TOP_ROOM + 2,
+  };
+  const legend = legendOps(figure, bottom + BOTTOM_ROOM, width, faces);
+  return {
+    height: bottom + BOTTOM_ROOM + legend.height,
+    ops: [
+      {
+        ...clip,
+        ops: insideOf(
+          clip,
+          [
+            ...chipOps(figure, scale),
+            ...frameOps(figure, scale),
+            ...markerOps(figure, scale, faces),
+            ...originLabel(figure, scale, faces),
+            ...placementOps(figure, scale, faces),
+          ],
+          faces,
+        ),
+      },
+      ...chipNames(figure, scale, faces),
+      ...scaleLabels(figure, scale, faces, bottom),
+      ...legend.ops,
+    ],
+  };
+}
+
+/** Every name as one line, which is all the room a name has in a drawing. */
+function legibleFigure(figure: WindowFigure, faces: Faces): WindowFigure {
+  const oneLine = (name: string) => faces.legible(name).replaceAll("\n", " ");
+  return {
+    ...figure,
+    chips: figure.chips.map((chip) => ({ ...chip, name: oneLine(chip.name) })),
+    jobs: figure.jobs.map((job) => ({ ...job, name: oneLine(job.name) })),
+    markers: figure.markers.map((set) => ({ ...set, jobs: set.jobs.map(oneLine) })),
+  };
+}

@@ -18,7 +18,7 @@ import type { StepType } from "./step-registry";
  * under it, so an edit made while the step is booked leaves the plan alone.
  *
  * Imports no database, because the editor's rail is a client component. On the
- * server `slotCurrentsOf` in flows.ts is what knows which slot a step is in.
+ * server `chipSlotsOf` in flows.ts is what knows which slot a step is in.
  */
 
 /** A step's planned parameters as it will be run, given the current of the slot it is booked into or null for none. */

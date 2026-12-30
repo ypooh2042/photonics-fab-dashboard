@@ -18,6 +18,7 @@ import {
 import { AccountError } from "./errors";
 import { alignmentOf } from "./exposure-alignment";
 import {
+  chipSlotsOf,
   exposurePlansOf,
   flowStepIdSchema,
   listOwnPlaceableSteps,
@@ -43,6 +44,7 @@ import {
 import type { ActiveCaller } from "./session";
 import { exposuresOf } from "./slot-fit";
 import { asSlotRunner, readBookableSlot, slotIdSchema, type SlotId } from "./slots";
+import { fixedChipSizeOf } from "./step-as-shown";
 
 /**
  * 추천 Job 생성's server half: which steps are asked about, and the Batch the
@@ -144,9 +146,9 @@ function askedExposures(
  * The one exposure a step pane is open on.
  *
  * A COMMISSIONED CHIP RUNS AT ITS SLOT'S CURRENT AND IS CUT TO ITS SLOT'S SIZE,
- * which is lib/beta/step-locks.ts's rule for the same two boxes. Until a slot is
- * booked neither is decided, so the current reads as missing whatever the step
- * still holds.
+ * which is lib/beta/step-locks.ts's rule for the same two boxes. Until this step
+ * is booked its current is not decided, so it reads as missing whatever the step
+ * still holds. `exposuresOn` has the size.
  */
 function askedByStep(caller: ActiveCaller, stepId: FlowStepId): readonly AskedExposure[] {
   const { chip, step } = readOwnStep(caller, stepId);
@@ -174,22 +176,32 @@ function askedBySlot(caller: ActiveCaller, slotId: SlotId): readonly AskedExposu
   });
 }
 
+/**
+ * What each step puts in a window. A commissioned chip is one piece, so the size
+ * any of its slots settled holds in every slot it goes to: a second body in a
+ * slot that states no size is still on the 22 mm chip its flow shows.
+ */
 function exposuresOn(
   steps: Parameters<typeof exposurePlansOf>[0],
   slot: { readonly beamCurrentNa: number | null; readonly chipSquareMm: number | null } | null,
 ): readonly AskedExposure[] {
-  const square = slot?.chipSquareMm ?? null;
-  return exposurePlansOf(steps).map(({ step, plannedParams, chipSizeMm, substrateThicknessUm }) => ({
-    stepId: step.stepId,
-    chipId: step.chipId,
-    chipName: step.chipName,
-    sizeMm: square === null ? chipSizeMm : { widthMm: square, heightMm: square },
-    thicknessUm: substrateThicknessUm,
-    layoutLayers: step.layoutLayers,
-    groups: exposuresOf(plannedParams),
-    alignment: alignmentOf(plannedParams),
-    currentNa: slot === null ? currentIn(plannedParams) : slot.beamCurrentNa,
-  }));
+  const booked = chipSlotsOf([...new Set(steps.map((step) => step.chipId))]);
+  return exposurePlansOf(steps).map(({ step, plannedParams, chipSizeMm, substrateThicknessUm }) => {
+    const held = booked.get(step.chipId);
+    const settled = held === undefined ? null : fixedChipSizeOf(held.ebeamMode, held);
+    const square = settled ?? slot?.chipSquareMm ?? null;
+    return {
+      stepId: step.stepId,
+      chipId: step.chipId,
+      chipName: step.chipName,
+      sizeMm: square === null ? chipSizeMm : { widthMm: square, heightMm: square },
+      thicknessUm: substrateThicknessUm,
+      layoutLayers: step.layoutLayers,
+      groups: exposuresOf(plannedParams),
+      alignment: alignmentOf(plannedParams),
+      currentNa: slot === null ? currentIn(plannedParams) : slot.beamCurrentNa,
+    };
+  });
 }
 
 function currentIn(plannedParams: Readonly<Record<string, unknown>>): number | null {
