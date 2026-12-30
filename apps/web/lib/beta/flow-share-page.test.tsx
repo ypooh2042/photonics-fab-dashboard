@@ -82,6 +82,16 @@ function signInAs(person: ActiveCaller | null): void {
   cookie = person === null ? undefined : mod.createSession(fixture.db, person.userId as never);
 }
 
+/** What a page open on this flow sends with a command about its link. */
+function seenOf(chipId: number) {
+  const row = fixture.db.prepare("SELECT created_at FROM chips WHERE id = ?").get(chipId) as { created_at: string };
+  return { chipId, createdAt: row.created_at };
+}
+
+function shareCommand(caller: ActiveCaller, wire: unknown) {
+  return mod.runFlowShareCommand(caller, mod.flowShareCommandSchema.parse(wire)).share;
+}
+
 function run(caller: ActiveCaller, wire: unknown) {
   return mod.runFlowCommand(caller, mod.flowCommandSchema.parse(wire));
 }
@@ -118,7 +128,9 @@ function scene() {
     note: "천천히",
     actualParams: {},
   });
-  return { layout, chip, step: step.id, token: mod.shareFlow(owner, chip).token };
+  const share = shareCommand(owner, { type: "share", ...seenOf(chip) });
+  if (share === null) throw new Error("no link");
+  return { layout, chip, step: step.id, token: share.token };
 }
 
 function pageOf(token: string): Promise<ReactElement> {
@@ -225,7 +237,7 @@ describe("the page", () => {
     const { token } = scene();
     signInAs(reader);
     const text = await textOf(token);
-    const ends = mod.readSharedFlow(reader, token)?.endsAt ?? "no end";
+    const ends = mod.readSharedFlow(reader, token, "ko")?.endsAt ?? "no end";
     for (const said of ["run A3", "사람 owner_one", "직접 공정", "SiN300", "ring", "ring.gds", "1. 칩 다이싱", "천천히", "0/1 스텝 완료", ends]) {
       expect(text, said).toContain(said);
     }
@@ -251,7 +263,7 @@ describe("the page", () => {
 
   it("is one page for every link that does not open", async () => {
     const stopped = scene();
-    mod.stopSharingFlow(owner, stopped.chip);
+    shareCommand(owner, { type: "stop", ...seenOf(stopped.chip), token: stopped.token });
     const expired = scene();
     fixture.db
       .prepare("UPDATE flow_shares SET created_at = datetime('now', '-31 days'), expires_at = datetime('now', '-1 days')")
@@ -320,8 +332,8 @@ describe("what a link holder still cannot have", () => {
     expect(await statusOf(mod.requestSheet, { id: String(sheet) })).toBe(404);
   });
 
-  it("is refused every write to the flow, and the link's own two commands", async () => {
-    const { chip, step } = scene();
+  it("is refused every write to the flow, and the link's own three commands", async () => {
+    const { chip, step, token } = scene();
     signInAs(reader);
     const writes = [
       { type: "rename_chip", chipId: chip, name: "taken" },
@@ -334,13 +346,15 @@ describe("what a link holder still cannot have", () => {
       { type: "delete_chip", chipId: chip, confirmName: "run A3" },
     ];
     for (const write of writes) expect(await statusOf(mod.flows, {}, write), write.type).toBe(404);
-    for (const type of ["share", "stop"]) expect(await statusOf(mod.shares, {}, { type, chipId: chip }), type).toBe(404);
-    expect(mod.readOwnShare(owner, chip)).not.toBeNull();
+    for (const type of ["read", "share", "stop"]) {
+      expect(await statusOf(mod.shares, {}, { type, ...seenOf(chip), token }), type).toBe(404);
+    }
+    expect(shareCommand(owner, { type: "read", ...seenOf(chip) })?.token).toBe(token);
   });
 
   it("loses the picture with the link", async () => {
     const { token, chip } = scene();
-    mod.stopSharingFlow(owner, chip);
+    shareCommand(owner, { type: "stop", ...seenOf(chip), token });
     signInAs(reader);
     expect(await statusOf(mod.preview, { token })).toBe(404);
   });

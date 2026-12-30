@@ -4691,6 +4691,8 @@ export const dictionary = {
     ko: "링크를 열려면 공용 비밀번호와 승인된 계정이 필요합니다. 링크는 만든 때부터 {days}일 동안 열립니다.",
     en: "Opening the link takes the shared password and an approved account. It works for {days} days from when you make it.",
   },
+  betaShareReading: { ko: "지금 열리는 링크가 있는지 확인하는 중...", en: "Checking for a link that works now..." },
+  betaShareReadAgain: { ko: "다시 확인", en: "Check again" },
   betaShareMake: { ko: "링크 만들기", en: "Make a link" },
   betaShareMaking: { ko: "만드는 중...", en: "Making..." },
   betaShareLink: { ko: "공유 링크", en: "Share link" },
@@ -4708,6 +4710,10 @@ export const dictionary = {
     en: "Stopping closes this link at once. Sharing again makes a new link.",
   },
   betaShareStopped: { ko: "공유를 중단했습니다.", en: "Sharing stopped." },
+  betaShareChanged: {
+    ko: "다른 창에서 새 링크가 만들어져 중단하지 않았습니다. 지금 열리는 링크는 아래와 같습니다.",
+    en: "A new link was made in another window, so nothing was stopped. The link that works now is below.",
+  },
   betaShareUnsaved: {
     ko: "아직 저장되지 않은 값이 있습니다. 링크에는 저장된 값만 보입니다.",
     en: "Some values are not saved yet. The link shows only what is saved.",

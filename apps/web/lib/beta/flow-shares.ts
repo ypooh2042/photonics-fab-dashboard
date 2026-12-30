@@ -2,20 +2,23 @@ import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
+import type { Lang } from "@/lib/i18n";
 import { recordFlowShareAudit } from "./audit";
+import { AccountError } from "./errors";
+import { flowReadoutOf, substrateNameOf, type StepReadout } from "./flow-readout";
 import {
-  assertOwnChip,
+  assertChipSeen,
   chipIdSchema,
   readChipFlowAsReader,
   type ChipFlow,
   type ChipId,
+  type ChipSeen,
 } from "./flows";
 import { FLOW_SHARE_DAYS, type FlowShareView } from "./flow-shares-link";
 import { formatLabTime } from "./lab-time";
 import { layoutAsReader, type SharedLayout } from "./layouts";
 import type { PersonNames } from "./person-name";
 import type { ActiveCaller } from "./session";
-import type { MaterialChoice } from "./step-registry";
 import { findPreviewFileAsReader, type LayoutFile } from "./storage";
 
 /**
@@ -34,7 +37,7 @@ declare const flowReaderBrand: unique symbol;
 /**
  * Proof that a live link to one flow was presented, in the shape of
  * `SlotRunner`: it names its subject, and the readers that take it have nothing
- * else to ask. Branded, so `asFlowReader` is its only producer.
+ * else to ask. Branded, so `underLink` is its only producer.
  */
 export interface FlowReader {
   readonly [flowReaderBrand]: true;
@@ -64,12 +67,14 @@ function liveShareOf(db: Database.Database, chipId: ChipId): ShareRow | undefine
     .get(chipId) as ShareRow | undefined;
 }
 
-/** The link a flow has right now, for its owner. */
-export function readOwnShare(caller: ActiveCaller, chipId: ChipId): FlowShareView | null {
+/** The link a flow has right now, for its owner. 공유 asks as it opens, because the page may be hours old. */
+export function readOwnShare(caller: ActiveCaller, seen: ChipSeen): FlowShareView | null {
   const db = getDb();
-  assertOwnChip(db, caller, chipId);
-  const row = liveShareOf(db, chipId);
-  return row === undefined ? null : viewOf(row);
+  return db.transaction((): FlowShareView | null => {
+    assertChipSeen(db, caller, seen);
+    const row = liveShareOf(db, seen.chipId);
+    return row === undefined ? null : viewOf(row);
+  })();
 }
 
 /**
@@ -77,10 +82,11 @@ export function readOwnShare(caller: ActiveCaller, chipId: ChipId): FlowShareVie
  * once, answers with the link the first one made, and its month does not start
  * again.
  */
-export function shareFlow(caller: ActiveCaller, chipId: ChipId): FlowShareView {
+export function shareFlow(caller: ActiveCaller, seen: ChipSeen): FlowShareView {
   const db = getDb();
+  const { chipId } = seen;
   const apply = db.transaction((): FlowShareView => {
-    assertOwnChip(db, caller, chipId);
+    assertChipSeen(db, caller, seen);
     const held = liveShareOf(db, chipId);
     if (held !== undefined) return viewOf(held);
     const made = db
@@ -103,17 +109,22 @@ export function shareFlow(caller: ActiveCaller, chipId: ChipId): FlowShareView {
 }
 
 /**
- * 공유 중단. The flow has no link afterwards, whichever one the page was showing.
- * A flow with none is left as it is, and only a link that still opened is
- * recorded as stopped.
+ * 공유 중단, for the link whose token the page was showing.
+ *
+ * A page left open while the link was stopped and made again elsewhere shows the
+ * old one, and its press would shut a link the designer has only just sent out.
+ * So another live link is left alone and the press refused. Where none is live
+ * the one shown is already shut, which is what was asked for.
  */
-export function stopSharingFlow(caller: ActiveCaller, chipId: ChipId): void {
+export function stopSharingFlow(caller: ActiveCaller, seen: ChipSeen, token: string): void {
   const db = getDb();
+  const { chipId } = seen;
   const apply = db.transaction(() => {
-    assertOwnChip(db, caller, chipId);
+    assertChipSeen(db, caller, seen);
     const live = liveShareOf(db, chipId);
-    db.prepare("DELETE FROM flow_shares WHERE chip_id = ?").run(chipId);
     if (live === undefined) return;
+    if (live.token !== token) throw new AccountError("stale_state");
+    db.prepare("DELETE FROM flow_shares WHERE chip_id = ?").run(chipId);
     recordFlowShareAudit(db, { kind: "user", userId: caller.userId }, {
       chipId,
       change: "stopped",
@@ -123,9 +134,13 @@ export function stopSharingFlow(caller: ActiveCaller, chipId: ChipId): void {
   apply.immediate();
 }
 
+const chipSeenShape = { chipId: chipIdSchema, createdAt: z.string().max(64) };
+
+/** `read` writes nothing. It is here because a page already open cannot ask a server component again. */
 export const flowShareCommandSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("share"), chipId: chipIdSchema }),
-  z.object({ type: z.literal("stop"), chipId: chipIdSchema }),
+  z.object({ type: z.literal("read"), ...chipSeenShape }),
+  z.object({ type: z.literal("share"), ...chipSeenShape }),
+  z.object({ type: z.literal("stop"), ...chipSeenShape, token: tokenSchema }),
 ]);
 
 export type FlowShareCommand = z.infer<typeof flowShareCommandSchema>;
@@ -136,59 +151,74 @@ export function runFlowShareCommand(
   command: FlowShareCommand,
 ): { readonly share: FlowShareView | null } {
   switch (command.type) {
+    case "read":
+      return { share: readOwnShare(caller, command) };
     case "share":
-      return { share: shareFlow(caller, command.chipId) };
+      return { share: shareFlow(caller, command) };
     case "stop":
-      stopSharingFlow(caller, command.chipId);
+      stopSharingFlow(caller, command, command.token);
       return { share: null };
   }
 }
 
 /**
- * Whether this token opens a flow. The one place that is asked.
+ * Runs `read` on the flow this token opens, or answers null where it opens none.
+ * The one place that is asked.
+ *
+ * ONE READ TRANSACTION AROUND THE QUESTION AND EVERYTHING READ BECAUSE OF THE
+ * ANSWER. A script, or a second server, can stop the link or delete the flow
+ * between two statements, and chips.id is given out again, so a proof carried
+ * past the moment it was checked could name somebody else's flow. `read`
+ * therefore has to return what the page needs and not something to look up later.
  *
  * It takes an ActiveCaller because a link is not enough by itself: `로그인도 해야
  * 볼 수 있음`. Any approved account will do, the flow's owner included.
  */
-export function asFlowReader(_caller: ActiveCaller, token: string): FlowReader | null {
+function underLink<T>(_caller: ActiveCaller, token: string, read: (reader: FlowReader) => T): T | null {
   const parsed = tokenSchema.safeParse(token);
   if (!parsed.success) return null;
-  const row = getDb()
-    .prepare(`SELECT chip_id FROM flow_shares WHERE token = ? AND ${LIVE}`)
-    .get(parsed.data) as { chip_id: number } | undefined;
-  return row === undefined ? null : ({ chipId: row.chip_id as ChipId } as FlowReader);
+  const db = getDb();
+  return db.transaction((): T | null => {
+    const row = db.prepare(`SELECT chip_id FROM flow_shares WHERE token = ? AND ${LIVE}`).get(parsed.data) as
+      | { chip_id: number }
+      | undefined;
+    return row === undefined ? null : read({ chipId: row.chip_id as ChipId } as FlowReader);
+  })();
 }
 
 export interface SharedFlow {
   readonly flow: ChipFlow;
-  /** What the chip was started on. The flow's own 칩 준비 may say otherwise. */
-  readonly substrate: MaterialChoice | null;
+  /** Every step in words, in the reader's language. */
+  readonly readout: readonly StepReadout[];
+  readonly substrate: string | null;
   readonly owner: PersonNames;
   readonly layout: SharedLayout | null;
   readonly endsAt: string;
 }
 
 /** Everything the link's page prints, as the flow stands now, or null for a link that does not open. */
-export function readSharedFlow(caller: ActiveCaller, token: string): SharedFlow | null {
-  const reader = asFlowReader(caller, token);
-  if (reader === null) return null;
-  const { expires_at, display_name, display_name_en } = getDb()
-    .prepare(
-      `SELECT s.expires_at, u.display_name, u.display_name_en
-         FROM flow_shares s JOIN chips c ON c.id = s.chip_id JOIN users u ON u.id = c.owner_user_id
-        WHERE s.chip_id = ?`,
-    )
-    .get(reader.chipId) as { expires_at: string; display_name: string; display_name_en: string | null };
-  return {
-    ...readChipFlowAsReader(reader),
-    owner: { displayName: display_name, displayNameEn: display_name_en },
-    layout: layoutAsReader(reader),
-    endsAt: formatLabTime(expires_at),
-  };
+export function readSharedFlow(caller: ActiveCaller, token: string, lang: Lang): SharedFlow | null {
+  return underLink(caller, token, (reader) => {
+    const { expires_at, display_name, display_name_en } = getDb()
+      .prepare(
+        `SELECT s.expires_at, u.display_name, u.display_name_en
+           FROM flow_shares s JOIN chips c ON c.id = s.chip_id JOIN users u ON u.id = c.owner_user_id
+          WHERE s.chip_id = ?`,
+      )
+      .get(reader.chipId) as { expires_at: string; display_name: string; display_name_en: string | null };
+    const { flow, substrate } = readChipFlowAsReader(reader);
+    return {
+      flow,
+      readout: flowReadoutOf(flow, lang),
+      substrate: substrateNameOf(flow, substrate, lang),
+      owner: { displayName: display_name, displayNameEn: display_name_en },
+      layout: layoutAsReader(reader),
+      endsAt: formatLabTime(expires_at),
+    };
+  });
 }
 
 /** The picture of the layout the link's flow is drawn from, and never another file. */
 export function readSharedPreview(caller: ActiveCaller, token: string): LayoutFile | null {
-  const reader = asFlowReader(caller, token);
-  return reader === null ? null : findPreviewFileAsReader(getDb(), reader);
+  return underLink(caller, token, (reader) => findPreviewFileAsReader(getDb(), reader));
 }

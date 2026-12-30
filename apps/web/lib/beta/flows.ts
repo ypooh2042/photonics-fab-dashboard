@@ -775,8 +775,25 @@ function readOwnChipRow(db: Database.Database, caller: ActiveCaller, id: ChipId)
  * a return value that went nowhere, which is a read to anybody skimming and an
  * assertion only to somebody who follows it.
  */
-export function assertOwnChip(db: Database.Database, caller: ActiveCaller, id: ChipId): void {
+function assertOwnChip(db: Database.Database, caller: ActiveCaller, id: ChipId): void {
   readOwnChipRow(db, caller, id);
+}
+
+/** Which flow a page is showing, for a command to be held to: StepSeen's case, one table up. */
+export interface ChipSeen {
+  readonly chipId: ChipId;
+  readonly createdAt: string;
+}
+
+/**
+ * assertOwnChip for a page that may have been open since before its flow was
+ * deleted and its number given to another. That flow is gone, so the answer is
+ * the one a missing flow gets and not StepSeen's stale_state: there is nothing
+ * for the page to refresh to. Inside the caller's transaction, or the number
+ * could change hands after it was asked about.
+ */
+export function assertChipSeen(db: Database.Database, caller: ActiveCaller, seen: ChipSeen): void {
+  if (readOwnChipRow(db, caller, seen.chipId).created_at !== seen.createdAt) throw new AccountError("not_found");
 }
 
 /**

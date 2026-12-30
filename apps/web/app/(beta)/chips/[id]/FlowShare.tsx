@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
@@ -9,14 +9,29 @@ import { fieldMarkup } from "@/lib/beta/field-markup";
 import { FLOW_SHARE_DAYS, flowSharePath, type FlowShareView } from "@/lib/beta/flow-shares-link";
 import DismissDialog from "../../DismissDialog";
 
+/** What the popup knows about the link. `unread` is a question the server did not answer. */
+type Known =
+  | { readonly at: "reading" }
+  | { readonly at: "unread"; readonly failure: PostFailure }
+  | { readonly at: "read"; readonly share: FlowShareView | null };
+
+type Note = "stopped" | "changed";
+const NOTE_KEYS = { stopped: "betaShareStopped", changed: "betaShareChanged" } as const;
+
 /**
  * 공유, and the popup that makes a read-only link to this flow, copies it and
  * stops it.
  *
- * The link is the page's `share` and is never kept here, so a refresh is what
- * moves the popup from one state to the other. It asks for one as it opens too:
- * the link may have run out, or been stopped in another tab, since this page was
- * drawn.
+ * THE LINK IS WHAT THE SERVER ANSWERED AND NEVER WHAT THE PAGE WAS DRAWN WITH.
+ * It may have run out, or been stopped or replaced in another tab, since then, so
+ * every opening asks and shows no address until the answer is in. A press that
+ * was refused or lost asks again too, because the popup can no longer tell what
+ * is true. It does not ask before a copy: Safari refuses a copy that had to wait.
+ *
+ * Every command says which flow this page is showing, and a stop says which link,
+ * so a tab left open cannot reach the ones made since. flow-shares.ts holds them
+ * to it. FlowEditor keys this on the flow, so a popup never carries over to
+ * another one.
  *
  * WHAT IS NOT SAVED YET GOES OUT FIRST, because the reader is shown the stored
  * flow. A box holding something the server will not store stays unsaved, and the
@@ -24,45 +39,69 @@ import DismissDialog from "../../DismissDialog";
  */
 export default function FlowShare({
   chipId,
-  share,
+  createdAt,
   onBeforeAsk,
 }: {
   readonly chipId: number;
-  readonly share: FlowShareView | null;
+  readonly createdAt: string;
   /** Saves what is waiting, and answers with whatever could not be saved. */
   readonly onBeforeAsk: () => Promise<readonly unknown[]>;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [known, setKnown] = useState<Known>({ at: "reading" });
   const [unsaved, setUnsaved] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [settling, startSettling] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
-  const [stopped, setStopped] = useState(false);
-  const busy = sending || settling;
+  const [note, setNote] = useState<Note | null>(null);
+  /** The opening whose answers are still wanted. An older one's are dropped. */
+  const opening = useRef(0);
+  /** A press still out. The next opening waits for it, or its read could come back older than the write. */
+  const writing = useRef<Promise<unknown>>(Promise.resolve());
+
+  const post = (command: { readonly type: "read" | "share" } | { readonly type: "stop"; readonly token: string }) =>
+    postBeta<{ share: FlowShareView | null }>("/api/beta/flow-shares", { ...command, chipId, createdAt });
 
   async function ask() {
-    const left = await onBeforeAsk();
-    setUnsaved(left.length > 0);
-    setFailure(null);
-    setStopped(false);
+    const mine = ++opening.current;
     setOpen(true);
-    router.refresh();
+    setKnown({ at: "reading" });
+    setUnsaved(false);
+    setBusy(false);
+    setFailure(null);
+    setNote(null);
+    const left = await onBeforeAsk();
+    await writing.current;
+    if (mine !== opening.current) return;
+    const answer = await post({ type: "read" });
+    if (mine !== opening.current) return;
+    setUnsaved(left.length > 0);
+    setKnown(answer.ok ? { at: "read", share: answer.data.share } : { at: "unread", failure: answer.failure });
   }
 
-  async function send(type: "share" | "stop") {
-    setSending(true);
+  async function send(command: { readonly type: "share" } | { readonly type: "stop"; readonly token: string }) {
+    const mine = opening.current;
+    setBusy(true);
     setFailure(null);
-    setStopped(false);
-    const result = await postBeta<unknown>("/api/beta/flow-shares", { type, chipId });
-    setSending(false);
-    if (!result.ok) {
-      setFailure(result.failure);
+    setNote(null);
+    const sent = post(command);
+    writing.current = sent;
+    const wrote = await sent;
+    // So 내 공정 does not come back out of the browser's cache with the old mark.
+    if (wrote.ok) router.refresh();
+    const now = wrote.ok ? wrote : await post({ type: "read" });
+    if (mine !== opening.current) return;
+    setBusy(false);
+    if (!now.ok) {
+      setKnown({ at: "unread", failure: now.failure });
       return;
     }
-    setStopped(type === "stop");
-    startSettling(() => router.refresh());
+    const { share } = now.data;
+    setKnown({ at: "read", share });
+    if (command.type === "stop" && share === null) setNote("stopped");
+    else if (command.type === "stop" && share?.token !== command.token) setNote("changed");
+    else if (!wrote.ok && !(command.type === "share" && share !== null)) setFailure(wrote.failure);
   }
 
   return (
@@ -78,10 +117,20 @@ export default function FlowShare({
       <DismissDialog open={open} heading={t("betaShareHeading")} onClose={() => setOpen(false)}>
         <p className="body">{t("betaShareScope")}</p>
         {unsaved ? <p className="notice">{t("betaShareUnsaved")}</p> : null}
-        {share === null ? (
-          <MakeLink busy={busy} stopped={stopped && !busy} onMake={() => void send("share")} />
+        <div role="status">
+          {known.at === "reading" ? <p className="notice">{t("betaShareReading")}</p> : null}
+          {note === null ? null : <p className="notice">{t(NOTE_KEYS[note])}</p>}
+        </div>
+        {known.at === "unread" ? <Unread failure={known.failure} onAgain={() => void ask()} /> : null}
+        {known.at !== "read" ? null : known.share === null ? (
+          <MakeLink busy={busy} onMake={() => void send({ type: "share" })} />
         ) : (
-          <LiveLink key={share.token} share={share} busy={busy} onStop={() => void send("stop")} />
+          <LiveLink
+            key={known.share.token}
+            share={known.share}
+            busy={busy}
+            onStop={(token) => void send({ type: "stop", token })}
+          />
         )}
         {failure ? (
           <p className="notice notice-error" role="alert">
@@ -93,16 +142,37 @@ export default function FlowShare({
   );
 }
 
-/* Each half takes the focus as it arrives, because the press that brought it is
+/* Each part takes the focus as it arrives, because the press that brought it is
    on a button that has just gone. */
+
+function Unread({ failure, onAgain }: { readonly failure: PostFailure; readonly onAgain: () => void }) {
+  const { t } = useLanguage();
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => again.current?.focus(), []);
+  return (
+    <>
+      <p className="notice notice-error" role="alert">
+        {t(failure.key)}
+      </p>
+      <div className="record-actions">
+        <button
+          ref={again}
+          type="button"
+          className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
+          onClick={onAgain}
+        >
+          {t("betaShareReadAgain")}
+        </button>
+      </div>
+    </>
+  );
+}
 
 function MakeLink({
   busy,
-  stopped,
   onMake,
 }: {
   readonly busy: boolean;
-  readonly stopped: boolean;
   readonly onMake: () => void;
 }) {
   const { t } = useLanguage();
@@ -111,7 +181,6 @@ function MakeLink({
   return (
     <>
       <p className="body">{t("betaShareNeeds").replace("{days}", String(FLOW_SHARE_DAYS))}</p>
-      <div role="status">{stopped ? <p className="notice">{t("betaShareStopped")}</p> : null}</div>
       <div className="record-actions">
         <button
           ref={make}
@@ -136,7 +205,7 @@ function LiveLink({
 }: {
   readonly share: FlowShareView;
   readonly busy: boolean;
-  readonly onStop: () => void;
+  readonly onStop: (token: string) => void;
 }) {
   const { t } = useLanguage();
   const boxId = useId();
@@ -194,7 +263,7 @@ function LiveLink({
           className={actionClass({ form: "labelled", prominence: "secondary", tone: "danger" })}
           aria-disabled={busy || undefined}
           onClick={() => {
-            if (!busy) onStop();
+            if (!busy) onStop(share.token);
           }}
         >
           {t(busy ? "betaShareStopping" : "betaShareStop")}

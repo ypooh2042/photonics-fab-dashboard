@@ -1,8 +1,9 @@
 // What only a browser can say about sharing a flow: that a value typed a moment
 // before 공유 is on the reader's page, that the link survives both logins and
 // lands on the flow, that the address can be copied by hand when the browser
-// blocks the copy, that a stopped link is shut on the next load, and that the
-// page asks for its picture without naming its own address.
+// blocks the copy, that a stopped link is shut on the next load, that the page
+// asks for its picture without naming its own address, and that a tab left open
+// reaches neither the link nor the flow made since.
 //
 // It CHANGES the scene and ends with one link that opens. Run it once, after
 // flow-share-scene.sh.
@@ -164,28 +165,25 @@ await box.waitFor();
 check("sharing again is another address", (await box.inputValue()) !== link);
 await press(owner.page, "닫기");
 await owner.page.goto(`${BASE}/chips/2`, { waitUntil: "networkidle" });
-const both = await owner.page.evaluate(() =>
-  Promise.all(
-    Array.from({ length: 6 }, () =>
-      fetch("/api/beta/flow-shares", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "share", chipId: 2 }),
-      }).then((response) => response.json()),
-    ),
-  ),
-);
+const send = (page, path, bodies) =>
+  page.evaluate(
+    ([to, all]) =>
+      Promise.all(
+        all.map((body) =>
+          fetch(to, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(
+            (response) => response.json(),
+          ),
+        ),
+      ),
+    [path, bodies],
+  );
+const empty = { chipId: 2, createdAt: sql("SELECT created_at FROM chips WHERE id = 2") };
+const both = await send(owner.page, "/api/beta/flow-shares", Array(6).fill({ type: "share", ...empty }));
 check("six presses at once answer with one link", new Set(both.map((one) => one.share.token)).size === 1 && shares() === 2);
 await reader.page.setViewportSize({ width: 1440, height: 900 });
 await reader.page.goto(`${BASE}/share/${both[0].share.token}`, { waitUntil: "networkidle" });
 await shoot(reader.page, "shared-empty-1440");
-await owner.page.evaluate(() =>
-  fetch("/api/beta/flow-shares", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ type: "stop", chipId: 2 }),
-  }),
-);
+await send(owner.page, "/api/beta/flow-shares", [{ type: "stop", ...empty, token: both[0].share.token }]);
 check(
   "each making and stopping is recorded once",
   audits() === "flow_share.created flow_share.stopped flow_share.created flow_share.created flow_share.stopped",
@@ -193,6 +191,82 @@ check(
 );
 
 check("no console problem", problems.length === 0, problems);
+problems.length = 0;
+
+// Two tabs on one flow. `old` is left showing a link while `owner.page` replaces it.
+const old = await owner.context.newPage();
+const oldDialog = old.locator("dialog[open]");
+const oldBox = oldDialog.getByRole("textbox", { name: "공유 링크" });
+await old.goto(`${BASE}/chips/1`, { waitUntil: "networkidle" });
+await press(old, "공유");
+await oldBox.waitFor();
+const before = await oldBox.inputValue();
+await owner.page.setViewportSize({ width: 1440, height: 900 });
+await owner.page.goto(`${BASE}/chips/1`, { waitUntil: "networkidle" });
+await press(owner.page, "공유");
+await press(owner.page, "공유 중단");
+await press(owner.page, "링크 만들기");
+await box.waitFor();
+const after = await box.inputValue();
+await press(old, "공유 중단");
+await oldDialog.getByText("다른 창에서 새 링크가 만들어져").waitFor();
+check("a tab left open does not stop the link made since", before !== after && sql("SELECT token FROM flow_shares") === after.split("/share/")[1]);
+check("and shows that link instead", (await oldBox.inputValue()) === after);
+await shoot(old, "dialog-changed-1440");
+await press(old, "닫기");
+await press(owner.page, "공유 중단");
+await dialog.getByText("공유를 중단했습니다.").waitFor();
+await press(old, "공유");
+await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
+check("opening the popup again shows no link stopped elsewhere", (await oldBox.count()) === 0);
+await press(old, "닫기");
+await press(owner.page, "링크 만들기");
+await box.waitFor();
+
+// The server slow, then not answering.
+let release;
+await old.route("**/api/beta/flow-shares", async (route) => {
+  await new Promise((go) => { release = go; });
+  await route.abort();
+});
+await old.setViewportSize({ width: 400, height: 860 });
+await press(old, "공유");
+await oldDialog.getByText("확인하는 중").waitFor();
+check("no address is shown while it is being read", (await oldBox.count()) === 0);
+await shoot(old, "dialog-reading-400");
+release();
+await oldDialog.getByRole("alert").waitFor();
+check("nor when it could not be", (await oldBox.count()) === 0);
+check("the focus is on reading it again", await oldDialog.getByRole("button", { name: "다시 확인" }).evaluate((el) => document.activeElement === el));
+await shoot(old, "dialog-unread-400");
+await old.unroute("**/api/beta/flow-shares");
+await press(old, "다시 확인");
+await oldBox.waitFor();
+check("reading again shows it", (await oldBox.inputValue()) === (await box.inputValue()));
+
+// A flow deleted under an open tab, and its number given to the next one.
+const make = (name) =>
+  send(owner.page, "/api/beta/flows", [
+    { type: "create_chip", name, layoutId: null, ebeamMode: "self_run", substrate: { kind: "typed", text: "SiN300" } },
+  ]);
+await make("지울 공정");
+const doomed = Number(sql("SELECT MAX(id) FROM chips"));
+await old.setViewportSize({ width: 1440, height: 900 });
+await old.goto(`${BASE}/chips/${doomed}`, { waitUntil: "networkidle" });
+await press(old, "공유");
+await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
+await old.waitForTimeout(1100);
+await send(owner.page, "/api/beta/flows", [{ type: "delete_chip", chipId: doomed, confirmName: "지울 공정" }]);
+await make("다음 공정");
+check("the next flow took the number", sql(`SELECT name FROM chips WHERE id = ${doomed}`) === "다음 공정");
+await press(old, "링크 만들기");
+await oldDialog.getByRole("alert").waitFor();
+check("a tab left open on a deleted flow does not share the next one", sql(`SELECT COUNT(*) FROM flow_shares WHERE chip_id = ${doomed}`) === "0");
+await shoot(old, "dialog-gone-1440");
+await send(owner.page, "/api/beta/flows", [{ type: "delete_chip", chipId: doomed, confirmName: "다음 공정" }]);
+// The browser logs each refusal this part asked for.
+const unasked = problems.filter((text) => !text.startsWith("Failed to load resource"));
+check("nothing else in the console", unasked.length === 0, unasked);
 await browser.close();
 console.log(failed.length === 0 ? "all checks passed" : `${failed.length} failed`);
 process.exit(failed.length === 0 ? 0 : 1);

@@ -5,7 +5,6 @@ import { translate, type DictKey, type Lang } from "@/lib/i18n";
 import { EBEAM_MODE_RULES } from "@/lib/beta/commissions";
 import { FACT_SEPARATOR, withUnit } from "@/lib/beta/fact-run";
 import { progressOf } from "@/lib/beta/flow-progress";
-import { flowReadoutOf, substrateNameOf } from "@/lib/beta/flow-readout";
 import { readSharedFlow, type SharedFlow } from "@/lib/beta/flow-shares";
 import { flowSharePath, flowSharePreviewPath } from "@/lib/beta/flow-shares-link";
 import { frameClass } from "@/lib/beta/page-frame";
@@ -39,7 +38,7 @@ export default async function SharedFlowPage({ params }: { params: Promise<{ tok
   const { token } = await params;
   const me = await requireActive(flowSharePath(token));
   const lang = await getServerLang();
-  const shared = readSharedFlow(me, token);
+  const shared = readSharedFlow(me, token, lang);
   return shared === null ? <ClosedLink lang={lang} /> : <OpenLink token={token} shared={shared} lang={lang} />;
 }
 
@@ -62,8 +61,8 @@ function OpenLink({
   readonly lang: Lang;
 }) {
   const t = (key: DictKey) => translate(key, lang);
-  const { chip, steps } = shared.flow;
-  const substrate = substrateNameOf(shared.flow, shared.substrate, lang);
+  const { substrate, flow } = shared;
+  const { chip, steps } = flow;
   const progress = progressOf(steps);
 
   return (
@@ -109,7 +108,7 @@ function OpenLink({
             </p>
           </>
         )}
-        <FlowReadout steps={flowReadoutOf(shared.flow, lang)} />
+        <FlowReadout steps={shared.readout} />
       </section>
     </>
   );
