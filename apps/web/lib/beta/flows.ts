@@ -25,6 +25,9 @@ import {
   type EquipmentId,
 } from "./equipment";
 import { exposureKindOf } from "./exposure-alignment";
+import { planFingerprint } from "./flow-file-fingerprint";
+import { flowFileListsFor } from "./flow-file-lists";
+import { checkFlowFile, type FlowFilePlan } from "./flow-file-read";
 import { blocksOf, flatten, movedBlockTo, type FlowBlock } from "./flow-blocks";
 import { matchesDeleteConfirmName } from "./confirm-phrase";
 import { compareTags, settleTags } from "./chip-tags";
@@ -950,20 +953,6 @@ export function readChipFlowAsReader(reader: FlowReader): {
  *
  * A set, because one resist is named by its coating step and again by every
  * exposure and etch after it, so the statement stays small on a long flow.
- *
- * WHAT KEEPS THIS UNDER resolveOptions' CAP IS THE ARITHMETIC AND NOT THE SET,
- * and the arithmetic has two terms rather than one. A flow holds at most
- * MAX_FLOW_STEPS steps; each names at most `catalogsOf` entries once, which
- * flows.test.ts pins so that raising either one fails a test instead of
- * throwing at a reader. That test is the half a change can get wrong by hand.
- *
- * The other term is the stage materials this also collects, up to
- * MAX_LIST_ENTRIES per step on the four recipes that have stages, and nothing
- * bounds how many DISTINCT rows those name. The set is what makes that term
- * survivable rather than arithmetic: it collapses to the number of catalog rows
- * the lab actually holds, which is a lab-timescale figure in the tens. So the
- * pinned arithmetic is a floor on the headroom and not the whole of it, and
- * MAX_RESOLVE_IDS is set well above it for that reason.
  */
 export function namedMaterials(steps: readonly FlowStep[]): ReadonlyMap<CatalogOptionId, CatalogOption> {
   const ids = new Set<CatalogOptionId>();
@@ -2574,6 +2563,77 @@ export function duplicateChip(
 }
 
 /**
+ * A flow made from a file (flow-file-read.ts), which is a text somebody else may
+ * have written.
+ *
+ * READ AGAIN HERE, and nothing of what the dialog was shown is taken: the lists
+ * can have moved since, and a caller can send a text it never had checked. In
+ * one transaction with the write, so what was read is what is made or nothing
+ * is.
+ *
+ * AND ONLY WHAT WAS SEEN IS MADE. `fingerprint` is the plan the preview showed
+ * (flow-file-fingerprint.ts). A recipe corrected between the two makes another
+ * plan of the same text, and then nothing is made and the dialog shows the new
+ * one.
+ *
+ * READ ONCE BEFORE THE LOCK AS WELL. `immediate` takes the write lock for the
+ * whole read, and a text of two hundred wrong steps held every other write in
+ * the lab for half a second before it was turned away.
+ *
+ * EVERY STEP GOES IN THROUGH `setStep`, the editor's own save. The file's reader
+ * holds the same rules in order to say them in words, and this is what keeps a
+ * rule added to the save from being one a file can walk past. No machine is
+ * filled in where the file names none, because a flow downloaded without one has
+ * to come back without one.
+ */
+export function createChipFromFile(
+  caller: ActiveCaller,
+  file: {
+    readonly text: string;
+    readonly name: string;
+    readonly layoutId: LayoutId | null;
+    readonly fingerprint: string;
+  },
+): Chip {
+  const db = getDb();
+
+  function seenPlan(): FlowFilePlan {
+    const read = checkFlowFile(file.text, flowFileListsFor(caller, listChipTags(caller)), "ko");
+    if (!read.ok) throw new AccountError("flow_file_invalid", { problems: read.problems.length + read.more });
+    if (planFingerprint(read.plan) !== file.fingerprint) throw new AccountError("flow_file_changed");
+    return read.plan;
+  }
+
+  const apply = db.transaction(() => {
+    const plan = seenPlan();
+    const chip = createChip(caller, {
+      name: file.name,
+      layoutId: file.layoutId,
+      ebeamMode: plan.ebeamMode,
+      substrate: createdSubstrate(caller, plan.substrate),
+      tags: plan.tags,
+    });
+    for (const block of plan.blocks) {
+      const commissionId = block.commission ? insertCommission(db, chip.id) : null;
+      for (const step of block.steps) {
+        const id = appendStep(db, chip.id, { stepType: step.stepType, commissionId, equipmentId: null });
+        setStep(caller, id, {
+          plannedParams: step.params,
+          plannedMaterials: step.materials,
+          note: step.note,
+          equipmentId: step.equipmentId as EquipmentId | null,
+        });
+      }
+    }
+    placeInOrder(db, chip.id, (blocks) => blocks);
+    return chip;
+  });
+
+  seenPlan();
+  return apply.immediate();
+}
+
+/**
  * A member's body in the copy, refused rather than quietly standalone.
  *
  * A miss is unreachable: the commissions were read in the same transaction as
@@ -3094,6 +3154,16 @@ export const flowCommandSchema = z.discriminatedUnion("type", [
     name: chipNameSchema,
     layoutId: layoutIdSchema.nullable(),
   }),
+  // The text and not what the dialog read out of it: createChipFromFile says why.
+  // Its length is checkFlowFile's to refuse, in words.
+  z.object({
+    type: z.literal("create_chip_from_file"),
+    text: z.string(),
+    name: chipNameSchema,
+    layoutId: layoutIdSchema.nullable(),
+    // The check's own answer. Required, so a command sent without a check makes nothing.
+    fingerprint: z.string().min(1).max(128),
+  }),
   // `seen` is optional here and required by the two deletes, which refuse its
   // absence as an out-of-date page. A 400 would tell the reader of one to check
   // what they entered.
@@ -3250,6 +3320,8 @@ function dispatchFlowCommand(caller: ActiveCaller, command: FlowCommand): FlowCo
     // designer pressed. The browser navigates by chip.id.
     case "duplicate_chip":
       return { chip: duplicateChip(caller, command.chipId, command.name, command.layoutId), step: null };
+    case "create_chip_from_file":
+      return { chip: createChipFromFile(caller, command), step: null };
     case "move_block": {
       const flow = moveBlock(caller, command.stepId, command.toPosition);
       return { chip: flow.chip, step: flow.steps.find((step) => step.id === command.stepId) ?? null };

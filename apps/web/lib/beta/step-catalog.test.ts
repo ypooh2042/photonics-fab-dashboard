@@ -298,6 +298,19 @@ describe("deleting an entry a record names", () => {
     expect(resolved?.retiredAt).not.toBeNull();
   });
 
+  it("answers for more ids than one statement binds, whichever run each is in", () => {
+    const insert = fixture.db.prepare(
+      "INSERT INTO step_catalog_options (catalog_key, label, details_json, created_by_user_id) VALUES ('metal', ?, '{}', ?)",
+    );
+    const ids = Array.from({ length: 1801 }, (_, index) => Number(insert.run(`금속 ${index}`, admin.userId).lastInsertRowid));
+    const resolved = mod.resolveOptions([...ids, 987_654] as never);
+    expect(resolved.size).toBe(1801);
+    expect([0, 899, 900, 1800].map((at) => resolved.get(ids[at] as never)?.label)).toEqual(
+      ["금속 0", "금속 899", "금속 900", "금속 1800"],
+    );
+    expect(mod.resolveOptions([]).size).toBe(0);
+  });
+
   /**
    * THE CHIP NAMES ITS SUBSTRATE AND NO STEP HAS TO. 0046 moved the substrate
    * off the prep step and onto the chip, because `기판 없는 칩은 없다` and a

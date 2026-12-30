@@ -2344,6 +2344,8 @@ export function describeLines(
   params: Record<string, unknown>,
   t: (key: DictKey) => string,
   nameChoice: ChoiceNamer,
+  /** What a dose with no layers prints after it. Null prints the dose alone, which is the card's own reading; a reader who cannot see the card has to be told. */
+  everyLayer: string | null = null,
 ): readonly string[] {
   const lines: string[] = [];
   const joined: string[] = [...materialNames];
@@ -2353,7 +2355,7 @@ export function describeLines(
     joined.length = 0;
   };
 
-  for (const entry of written(stepType, params, t, nameChoice)) {
+  for (const entry of written(stepType, params, t, nameChoice, everyLayer)) {
     const said = entry.detail ?? entry.value;
     if (entry.stages === undefined) {
       joined.push(entry.named ? said : labelled(t(entry.label), said));
@@ -2818,14 +2820,20 @@ function stageRows(
 }
 
 /** The exposure groups as one line, with the caller saying how a dose is written. The rail and the described line print the same one. */
-function exposureLine(groups: readonly unknown[], sayDose: (dose: string) => string): string {
+function exposureLine(
+  groups: readonly unknown[],
+  sayDose: (dose: string) => string,
+  everyLayer: string | null,
+): string {
   return groups
     .map((group) => {
       const { doseUcCm2, layers } = (group ?? {}) as { doseUcCm2?: unknown; layers?: unknown };
       // `?` for a group whose dose nobody has typed, which the card draws and
       // the save refuses, and which has no unit to carry either way.
       const dose = doseUcCm2 === undefined || doseUcCm2 === null ? "?" : sayDose(figureText(doseUcCm2));
-      if (!Array.isArray(layers) || layers.length === 0) return dose;
+      if (!Array.isArray(layers) || layers.length === 0) {
+        return everyLayer === null ? dose : unbroken(`${dose} ${everyLayer}`);
+      }
       /* `unbroken` ON THE WHOLE GROUP, AND IT IS WHAT JOINING ON
          `FACT_SEPARATOR` ABOVE COSTS IF IT IS LEFT OFF. A dose and the layers
          it writes are one group, which is what this function's own docblock
@@ -2936,6 +2944,7 @@ function written(
   params: Record<string, unknown>,
   t: (key: DictKey) => string,
   nameChoice: ChoiceNamer,
+  everyLayer: string | null = null,
 ): readonly Written[] {
   const parts: Written[] = [];
   for (const field of fieldsOf(stepType)) {
@@ -2968,7 +2977,7 @@ function written(
            box's own caption. The group's label carries no parenthesis, so
            nothing here says the unit twice. The layer is not a quantity and
            takes none. */
-        value: exposureLine(value, (dose) => figured(t("betaFlowFieldDoseUcCm2"), dose)),
+        value: exposureLine(value, (dose) => figured(t("betaFlowFieldDoseUcCm2"), dose), everyLayer),
         named: false,
         rows: exposureRows(value, t),
       });

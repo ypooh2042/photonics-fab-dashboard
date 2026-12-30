@@ -89,6 +89,7 @@ import FlowPdfButton from "./FlowPdfButton";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
 import FlowShare from "./FlowShare";
+import FlowFileDownload from "./FlowFileDownload";
 import StepDetail, { type Draft } from "./StepDetail";
 
 /**
@@ -1903,6 +1904,7 @@ export default function FlowEditor({
           />
           <FlowPdfButton chipId={chip.id} hasJobs={steps.some((step) => (step.rehearsals?.length ?? 0) > 0)} flush={flush} />
           <FlowShare key={`${chip.id} ${chip.createdAt}`} chipId={chip.id} createdAt={chip.createdAt ?? ""} onBeforeAsk={flush} />
+          <FlowFileDownload chipId={chip.id} name={chip.name} onBeforeDownload={flush} />
         </div>
       </div>
 
