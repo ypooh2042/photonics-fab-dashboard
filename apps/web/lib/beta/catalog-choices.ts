@@ -43,7 +43,8 @@ export function picksOf(catalogKey: CatalogKey, details: CatalogDetails): readon
  * Called inside the transaction that writes, so the list cannot move between the
  * check and the write. What was already held passes whatever became of it, which
  * setDeveloperResists says why: otherwise a recipe over an archived bottle could
- * never be saved again.
+ * never be saved again. The refusal names every pick at fault and not the first,
+ * so that a form lets go of all of them on the one refusal it shows.
  *
  * The catalog is checked and the narrowing inside it is not. A box offers an
  * exposure recipe only the resists ticked for that exposure, and a selectivity
@@ -58,11 +59,12 @@ export function refuseUnlistedPicks(
   const nameOf = (pick: CatalogPick) => `${pick.takes.join("|")} ${pick.id}`;
   const held = new Set(alreadyHeld.map(nameOf));
   const listing = db.prepare("SELECT catalog_key FROM step_catalog_options WHERE id = ? AND retired_at IS NULL").pluck();
-  for (const pick of picks) {
-    if (held.has(nameOf(pick))) continue;
+  const unlisted = picks.filter((pick) => {
+    if (held.has(nameOf(pick))) return false;
     const catalog = listing.get(pick.id) as CatalogKey | undefined;
-    if (catalog === undefined || !pick.takes.includes(catalog)) {
-      throw new AccountError("catalog_choice_unlisted", { optionId: pick.id });
-    }
+    return catalog === undefined || !pick.takes.includes(catalog);
+  });
+  if (unlisted.length > 0) {
+    throw new AccountError("catalog_choice_unlisted", { optionIds: [...new Set(unlisted.map((pick) => pick.id))] });
   }
 }

@@ -175,7 +175,7 @@ export type AccountErrorCode =
   | "equipment_manual_too_large";
 
 /** Non-secret detail that travels to the client beside the code. A password or a session token must never reach this object. */
-export type AccountErrorDetail = Record<string, string | number | boolean>;
+export type AccountErrorDetail = Record<string, string | number | boolean | readonly number[]>;
 
 /**
  * The only failure type the beta modules raise. A handler throws meaning and

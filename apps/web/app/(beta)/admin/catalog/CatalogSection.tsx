@@ -598,6 +598,22 @@ export default function CatalogSection({
     }
   }
 
+  /**
+   * Takes the resists a refusal named out of the open pen's pairing.
+   *
+   * After the refusal and never before it. A ticked resist that leaves the list
+   * takes its box along, so nothing on screen could untick it and every save
+   * would be refused; but dropping it before the manager has been told would
+   * save a pairing they did not choose, and an empty one opens the developer to
+   * every resist. A recipe's box still shows what it holds, so those stay put
+   * for the manager to change.
+   */
+  function letGoOf(optionIds: readonly number[]) {
+    setRenaming((open) =>
+      open === null ? null : { ...open, resistIds: open.resistIds.filter((id) => !optionIds.includes(id)) },
+    );
+  }
+
   function refusalNotice(from: Refusal["from"]) {
     return refusal?.from === from ? <p className="notice notice-error">{t(refusal.key)}</p> : null;
   }
@@ -733,12 +749,13 @@ export default function CatalogSection({
       ...(catalogKey === "resist"
         ? { spinCurve: reading.kind === "points" ? reading.points : null }
         : {}),
-      ...(catalogKey === "developer" ? { resistIds: pairingOf(draft) } : {}),
+      ...(catalogKey === "developer" ? { resistIds: draft.resistIds } : {}),
     });
 
     if (!result.ok) {
       setBusy(false);
       refuse("pen", result.failure);
+      letGoOf(result.failure.optionIds ?? []);
       return;
     }
 
@@ -1340,36 +1357,24 @@ export default function CatalogSection({
     });
   }
 
-  /**
-   * The pairing this pen saves: the ticks on screen, and what the developer
-   * already had that has no box.
-   *
-   * A resist ticked here that somebody then took off the list has no box to
-   * untick either, and the server refuses it every time, so it goes with its box
-   * once the list has been read again.
-   */
-  function pairingOf(draft: Draft): readonly CatalogOptionId[] {
-    return draft.resistIds.filter(
-      (id) => draft.opened.pairedResistIds.includes(id) || resists.some((resist) => resist.id === id),
-    );
-  }
-
   function pairingBoxes(option: CatalogOption, draft: Draft) {
-    if (resists.length === 0) return <p className="meta">{t("betaCatalogPairNoResists")}</p>;
-    const carried = pairingOf(draft).filter((id) => !resists.some((resist) => resist.id === id)).length;
+    const carried = draft.resistIds.filter((id) => !resists.some((resist) => resist.id === id)).length;
     return (
       <>
         <p className="caption-strong">{t("betaCatalogPairHeading")}</p>
         {draft.resistIds.length === 0 ? <p className="meta">{t("betaCatalogPairNone")}</p> : null}
         {/* A resist a flow step used is archived rather than erased and its
             pairing survives, so the draft can hold ids this list has no box
-            for. Saying how many stops the reader counting ticks against a
-            heading that disagrees with them, and the save carries them. */}
+            for. So can a tick made here before somebody took its resist off the
+            list, which the save sends and the server refuses. Saying how many
+            stops the reader counting ticks against a heading that disagrees with
+            them. */}
         {carried === 0 ? null : (
           <p className="meta">
             {t("betaCatalogPairKept")} {carried}
           </p>
         )}
+        {resists.length === 0 ? <p className="meta">{t("betaCatalogPairNoResists")}</p> : null}
         <div className={FIELD_PACK}>
           {resists.map((resist) => (
             <label className={pairingBox(option, resist).className} key={resist.id}>
@@ -1536,7 +1541,9 @@ export default function CatalogSection({
         <SpinCurveLinks
           subject={entryName(option)}
           name={labelFor(option, lang)}
-          imageFileId={option.imageFileId}
+          /* A row kept only for its open form is off the list, and an erased
+             entry's photo went with it, so the link would open a broken one. */
+          imageFileId={options.some((held) => held.id === option.id) ? option.imageFileId : null}
           spinCurve={option.spinCurve}
         />
       </div>

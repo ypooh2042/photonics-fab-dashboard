@@ -139,6 +139,19 @@ describe("a developer's pairing", () => {
   });
 });
 
+it("names every pick that is not on the list, so the form can let go of all of them at once", () => {
+  const kept = add("resist", "Kept");
+  const developer = add("developer", "D1");
+  const refused = (() => {
+    try {
+      return edit(developer.id, { label: "D1", resistIds: [NOWHERE, kept.id, NOWHERE + 1] });
+    } catch (error) {
+      return (error as { detail: unknown }).detail;
+    }
+  })();
+  expect(refused).toEqual({ optionIds: [NOWHERE, NOWHERE + 1] });
+});
+
 describe("bringing a recipe back with the other kind of answer", () => {
   const typed = { kind: "typed", text: "Free" };
 

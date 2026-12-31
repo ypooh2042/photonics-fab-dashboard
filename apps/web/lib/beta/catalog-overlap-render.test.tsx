@@ -41,6 +41,7 @@ interface Sent {
   readonly path: string;
   readonly version: unknown;
   readonly resistIds?: unknown;
+  readonly details?: unknown;
 }
 
 let root: Root;
@@ -51,16 +52,21 @@ let sent: Sent[];
 let stored: readonly ManagedOption[];
 let forced: (string | null)[] = [];
 
-const drawAs = (catalogKey: CatalogKey, options: readonly ManagedOption[], resists: readonly ManagedOption[] = []) =>
+const drawAs = (
+  catalogKey: CatalogKey,
+  options: readonly ManagedOption[],
+  resists: readonly ManagedOption[] = [],
+  offered: Readonly<Record<string, readonly ManagedOption[]>> = {},
+) =>
   act(async () =>
     root.render(
       <LanguageProvider initialLang="ko">
-        <CatalogSection catalogKey={catalogKey} options={options} resists={resists} masks={[]} offered={{}} named={[]} />
+        <CatalogSection catalogKey={catalogKey} options={options} resists={resists} masks={resists} offered={offered} named={[]} />
       </LanguageProvider>,
     ),
   );
 const draw = (options: readonly ManagedOption[]) => drawAs("resist", options);
-/** Answers the next requests with these refusals, in order, before the server's own rule applies again. */
+/** Answers the next requests with these refusals, in order, before the server's own rule applies again. The ids after a code are the picks it names. */
 const refuseNext = (...codes: (string | null)[]) => {
   forced = codes;
 };
@@ -99,9 +105,12 @@ beforeEach(async () => {
     vi.fn(async (path: string, init: RequestInit) => {
       const body = init.body instanceof FormData ? null : (JSON.parse(String(init.body)) as Sent);
       const version = body === null ? (init.body as FormData).get("version") : body.version;
-      sent.push({ method: init.method!, path, version, resistIds: body?.resistIds });
+      sent.push({ method: init.method!, path, version, resistIds: body?.resistIds, details: body?.details });
       const refusal = forced.shift() ?? null;
-      if (refusal !== null) return new Response(JSON.stringify({ error: { code: refusal } }), { status: 409 });
+      if (refusal !== null) {
+        const [code, ...ids] = refusal.split(" ");
+        return new Response(JSON.stringify({ error: { code, optionIds: ids.map(Number) } }), { status: 409 });
+      }
       const held = stored.find((option) => path.includes(`/catalog/${option.id}`));
       return held !== undefined && held.version === version
         ? new Response(JSON.stringify({ option: { ...held, version: "after-own-save" }, outcome: { kind: "erased", unpaired: [], stranded: [] } }))
@@ -229,21 +238,76 @@ it("shows a refusal in the form that asked and not in the other open one", async
   expect(notices()).toHaveLength(1);
 });
 
-it("lets go of a resist that left the list after it was ticked, and keeps the one the developer had", async () => {
-  const at = (id: number, label: string) => resist(label, `r${id}`, { id: catalogOptionIdSchema.parse(id) });
-  const developer = resist("D1", "v1", { catalogKey: "developer", pairedResistIds: [catalogOptionIdSchema.parse(90)] });
-  stored = [developer];
-  await drawAs("developer", stored, [at(20, "Stays"), at(21, "Goes")]);
+const PAIR_NONE = "아직 짝을 정하지 않아, 모든 레지스트에서 고를 수 있습니다.";
+const PAIR_KEPT = "목록에서 내려간 레지스트와의 짝";
+const at = (id: number, label: string) => resist(label, `r${id}`, { id: catalogOptionIdSchema.parse(id) });
+const developer = (...paired: number[]) =>
+  resist("D1", "v1", { catalogKey: "developer", pairedResistIds: paired.map((id) => catalogOptionIdSchema.parse(id)) });
+const tick = (id: number) =>
+  act(async () => page.querySelector<HTMLInputElement>(`input[name="resist_${id}"]`)!.click());
+/** The pen on a developer, with these ticks pressed over the list as it stood. */
+async function openPairing(paired: readonly number[], resists: readonly ManagedOption[], ...ticks: number[]) {
+  stored = [developer(...paired)];
+  await drawAs("developer", stored, resists);
   await press("현상액 · D1 · 항목 수정");
-  for (const name of ["resist_20", "resist_21"]) {
-    await act(async () => page.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.click());
-  }
-  refuseNext("catalog_choice_unlisted");
+  for (const id of ticks) await tick(id);
+}
+const form = () => page.querySelector("form")!.textContent;
+
+it.each([
+  ["another resist is left", [at(30, "OldMatch")]],
+  ["no resist is left", []],
+])("sends a tick whose resist left with a list some other save brought, when %s", async (_what, left) => {
+  await openPairing([30], [at(30, "OldMatch"), at(31, "NewMatch")], 30, 31);
+  // Another section saved and the page was read again before this form was ever sent.
+  await drawAs("developer", stored, left);
+  expect(form()).toContain(`${PAIR_KEPT} 1`);
+  expect(form()).not.toContain(PAIR_NONE);
+
+  refuseNext("catalog_choice_unlisted 31");
   await save();
-  expect(sent.at(-1)!.resistIds).toEqual([90, 20, 21]);
+  expect(sent.at(-1)!.resistIds).toEqual([31]);
   expect(notices()[0]).toContain("목록에서 빠져");
+  expect(form()).not.toContain(PAIR_KEPT);
+  expect(form()).toContain(PAIR_NONE);
+  await save();
+  expect(sent.at(-1)!.resistIds).toEqual([]);
+});
+
+it("lets go of every resist the refusal names and keeps the rest, the archived one it had included", async () => {
+  await openPairing([90], [at(20, "Stays"), at(21, "Goes"), at(22, "Goes too")], 20, 21, 22);
+  refuseNext("catalog_choice_unlisted 21 22");
+  await save();
+  expect(sent.at(-1)!.resistIds).toEqual([90, 20, 21, 22]);
   expect(router.refresh).toHaveBeenCalled();
   await drawAs("developer", stored, [at(20, "Stays")]);
+  expect(form()).toContain(`${PAIR_KEPT} 1`);
   await save();
   expect(sent.at(-1)!.resistIds).toEqual([90, 20]);
+});
+
+const listed = (optionId: number) => ({ kind: "listed", optionId });
+it.each<[CatalogKey, Record<string, unknown>]>([
+  ["photo_recipe", { resist: listed(21), developer: listed(22) }],
+  ["cleaning_recipe", { stages: [{ cleaning_chemistry: listed(21), durationMin: 5 }] }],
+  ["etch_chemistry", { selectivities: [{ resist: listed(21), ratio: 2 }] }],
+])("sends every other box of a %s as picked, though the list no longer has it", async (catalogKey, details) => {
+  stored = [resist("P1", "v1", { catalogKey, details })];
+  const options = [at(21, "Goes"), at(22, "Goes too")];
+  const all = { resist: options, developer: options, cleaning_chemistry: options };
+  await drawAs(catalogKey, stored, options, all);
+  await act(async () => page.querySelector<HTMLButtonElement>('[aria-label$="항목 수정"]')!.click());
+  await drawAs(catalogKey, stored, [], {});
+  await save();
+  expect(sent.at(-1)!.details).toEqual(details);
+});
+
+it("draws no picture link on a row kept only for its open form", async () => {
+  const link = () => [...page.querySelectorAll("button.text-link")].map((button) => button.textContent);
+  stored = [resist("R1", "v1", { imageFileId: 3 })];
+  await draw(stored);
+  await press(`${LIST} · R1 · 항목 수정`);
+  expect(link()).toEqual(["스핀 커브 사진"]);
+  await draw([]);
+  expect([nameBox()!.value, link()]).toEqual(["R1", []]);
 });

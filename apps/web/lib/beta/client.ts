@@ -15,12 +15,14 @@ export interface PostFailure {
   readonly retryAfterSeconds?: number;
   /** The admin's reason, when the server chose to disclose it. Free text they typed, not a code. */
   readonly note?: string;
+  /** The catalog entries a catalog_choice_unlisted refusal is about, so the form can let go of them. */
+  readonly optionIds?: readonly number[];
 }
 
 export type PostResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly failure: PostFailure };
 
 interface WireError {
-  error?: { code?: unknown; retryAfterSeconds?: unknown; note?: unknown };
+  error?: { code?: unknown; retryAfterSeconds?: unknown; note?: unknown; optionIds?: unknown };
 }
 
 export async function postBeta<T>(path: string, body: unknown): Promise<PostResult<T>> {
@@ -75,6 +77,9 @@ async function send<T>(path: string, init: RequestInit): Promise<PostResult<T>> 
       retryAfterSeconds:
         typeof payload.error?.retryAfterSeconds === "number" ? payload.error.retryAfterSeconds : undefined,
       note: typeof payload.error?.note === "string" ? payload.error.note : undefined,
+      optionIds: Array.isArray(payload.error?.optionIds)
+        ? payload.error.optionIds.filter((id): id is number => typeof id === "number")
+        : undefined,
     },
   };
 }
