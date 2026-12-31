@@ -41,17 +41,18 @@ export const RELEASES: readonly Release[] = [
     version: "1.2",
     date: "2026-12-30",
     lines: [
+      // The new-flow popup and the editor's ⁝ menu
       {
         kind: "changed",
         date: "2026-12-31",
-        ko: "플로우를 만드는 중에 창을 닫으면 내 공정에서 이름과 함께 결과를 알려 줍니다.",
-        en: "If you close the dialog while a flow is being created, My process shows the result with the flow’s name.",
+        ko: "내 공정: 제목 옆 +를 누르면 새 공정 플로우 창이 열립니다. 파일로 만들 때는 그 창의 ‘파일 입력’을 누릅니다.",
+        en: "My process: the + beside the heading now opens a new process flow window. To start from a file, press From file in it.",
       },
       {
         kind: "changed",
         date: "2026-12-31",
-        ko: "내 공정에서 +를 누르면 새 공정 플로우 창이 열립니다. 직접 입력하거나 ‘파일 입력’을 선택하세요. 편집기에서는 ⁝ 메뉴에 ‘플로우 PDF’, ‘링크 공유’, ‘JSON 받기’를 모았습니다. 파일을 만드는 동안 ⁝ 아래에 진행 상황이 보입니다.",
-        en: "Press + in My process to open the new flow dialog. Fill in the form or choose From file. In the editor, open the ⁝ menu for Flow PDF, Share link and Get JSON. Progress appears below ⁝ while your files are being prepared.",
+        ko: "공정 플로우 편집기: ‘플로우 PDF’, ‘링크 공유’, ‘JSON 받기’를 제목 줄 오른쪽 끝의 ⁝ 메뉴로 모았습니다.",
+        en: "Flow editor: Flow PDF, Share link and Get JSON are now in the ⁝ menu at the right end of the title row.",
       },
       // ── 플로우 파일 ──
       {
