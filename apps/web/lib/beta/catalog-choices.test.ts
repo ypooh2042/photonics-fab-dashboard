@@ -138,3 +138,19 @@ describe("a developer's pairing", () => {
     expect(edit(developer.id, { label: "D2", resistIds: [held.id] })).toMatchObject({ label: "D2", pairedResistIds: [held.id] });
   });
 });
+
+describe("bringing a recipe back with the other kind of answer", () => {
+  const typed = { kind: "typed", text: "Free" };
+
+  it.each(["listed to typed", "typed to listed"])("stores the new answer whole, %s, and keeps the boxes left blank", (way) => {
+    const resist = add("resist", "R1");
+    const [had, gives] = way === "listed to typed" ? [listed(resist.id), typed] : [typed, listed(resist.id)];
+    const recipe = add("photo_recipe", "P", { resist: had, developer: typed, developS: 60 });
+    archive(recipe.id);
+    const back = add("photo_recipe", "P", { resist: gives });
+    expect(back.id).toBe(recipe.id);
+    expect(back.details).toEqual({ resist: gives, developer: typed, developS: 60 });
+    const stored = fixture.db.prepare("SELECT details_json FROM step_catalog_options WHERE id = ?").pluck().get(recipe.id) as string;
+    expect(JSON.parse(stored).resist).toEqual(gives);
+  });
+});

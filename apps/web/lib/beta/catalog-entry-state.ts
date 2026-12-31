@@ -91,7 +91,7 @@ export function readEntryState(db: Database.Database, id: CatalogOptionId): Cata
 
 /**
  * JSON with every object's keys in one order. details_json keeps the order a
- * form happened to send, and json_patch on a revival makes another, so two equal
+ * form happened to send, and the merge on a revival makes another, so two equal
  * entries can be spelled two ways.
  */
 function canonical(value: unknown): string {

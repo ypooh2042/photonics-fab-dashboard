@@ -63,6 +63,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         date: "2027-01-01",
+        ko: "공정 항목 관리: 지운 레시피를 같은 이름으로 되살리면서 목록에서 고른 재료를 직접 입력으로, 또는 그 반대로 바꾸면 그 칸이 비던 문제를 고쳤습니다.",
+        en: "Process items: bringing a deleted recipe back under its name while switching a material from a listed pick to a typed one, or the other way round, no longer leaves that box empty.",
+      },
+      {
+        kind: "fixed",
+        date: "2027-01-01",
         ko: "관리자 메뉴: 계정 관리의 마지막 로그인 시각을 한국 시간으로 보여 줍니다. 전에는 9시간 이르게 나왔습니다.",
         en: "Admin menu: the last login time in Accounts is now shown in Korean time. It used to read nine hours early.",
       },

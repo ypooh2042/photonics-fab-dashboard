@@ -635,19 +635,23 @@ export function addCatalogOption(
       // curve is somebody's measurement, and a manager registering a name to
       // bring it back has no reason to be retyping one: COALESCE keeps what
       // the row holds unless this registration carried a curve of its own.
-      // json_patch rather than a replacement, for the reason COALESCE keeps the
+      // The fields are merged one level deep, for the reason COALESCE keeps the
       // curve: a field the manager left blank on the way back is a field they
-      // did not retype, not one they cleared. A value they did type wins.
+      // did not retype, not one they cleared. A value they did give replaces the
+      // old one whole. json_patch went inside it and left a typed answer holding
+      // the id of the entry it replaced, which reads back as no answer.
+      const held = db.prepare("SELECT details_json FROM step_catalog_options WHERE id = ?").pluck().get(target.id) as string;
+      const merged = JSON.stringify({ ...(JSON.parse(held) as Record<string, unknown>), ...input.details });
       db.prepare(
         `UPDATE step_catalog_options
             SET label = ?,
                 label_en = ?,
-                details_json = json_patch(details_json, ?),
+                details_json = ?,
                 spin_curve_json = COALESCE(?, spin_curve_json),
                 retired_at = NULL,
                 retired_by_user_id = NULL
           WHERE id = ?`,
-      ).run(input.label, input.labelEn, details, curve, target.id);
+      ).run(input.label, input.labelEn, merged, curve, target.id);
       recordEntryChange(db, editor, target.id, "catalog_entry.revived", before, readEntryState(db, target.id));
       return { option: readOption(db, target.id), revived: true };
     }
