@@ -557,7 +557,7 @@ export const dictionary = {
   // the entry's own name, so this catalog's rows carry no field at all.
   betaCatalogPolishPad: { ko: "연마 패드", en: "Polish pad" },
   // The symbol itself is the entry's name, so this names the list and not the
-  // quantity: 단위 관리는 사이트 관리자가 함.
+  // quantity.
   betaCatalogUnit: { ko: "단위", en: "Units" },
 
   betaErrCatalogImageTooLarge: {
@@ -608,9 +608,10 @@ export const dictionary = {
     ko: "설계자가 한 번에 고르는 공정 레시피를 만들고 그 조건을 적습니다. 레시피가 이름 대는 항목은 공정 항목 관리 탭에서 먼저 등록해야 합니다.",
     en: "Build the recipes a designer picks in one go and write down the conditions each one fixes. What a recipe names has to be registered on the items tab first.",
   },
-  // 단위 관리는 사이트 관리자가 함(각 단위별 SI 단위계 변환식을 관리함). The
-  // heading doubles as the word on the tab, which is the rule the other two
-  // follow.
+  // 각 단위별 SI 단위계 변환식을 관리함. Whoever edits the other two tabs edits
+  // this one, since 아냐 단위 관리는 열어줘도 되긴할듯 replaced 단위 관리는 사이트
+  // 관리자가 함. The heading doubles as the word on the tab, which is the rule
+  // the other two follow.
   betaCatalogUnitAdminHeading: { ko: "단위 관리", en: "Units" },
   betaCatalogUnitAdminIntro: {
     ko: "기타 공정의 파라미터에 쓸 단위를 등록하고, 그 단위가 어떤 양의 단위인지(SI 차원)와 SI 단위로 바꾸는 계수·오프셋을 적습니다. 단위 앞에 붙는 µ, m, k 같은 접두사는 고를 수 있게 이미 들어 있으므로, 접두사가 없는 기본 단위만 등록하면 됩니다.",
@@ -619,6 +620,9 @@ export const dictionary = {
   // 관리자 메뉴 안에 계정 관리/단위 관리를 넣으면 좋을듯. It names the strip
   // rather than listing what is on it, because what is on it is now four things
   // and a label that listed them would be a fifth list to keep in step.
+  //
+  // Only the site admin reads it. An operator's strip goes by `betaCatalogNav`,
+  // which `adminMenuFor` in admin-menu.ts decides.
   //
   // IT NAMES THE BAR ENTRY AS WELL AS THE STRIP, which is 기존 "계정 관리" 탭 ->
   // "관리자 메뉴" 탭으로 바꾸기. The two share one string because they are one
@@ -2245,8 +2249,8 @@ export const dictionary = {
     en: "One name appears on two rows. Each parameter needs a name of its own.",
   },
   betaFlowQuantityHint: {
-    ko: "이 공정이 기록하는 값을 직접 정합니다. 단위는 직접 적고, 앞에 붙는 접두사는 고르면 됩니다. 관리자가 등록한 단위는 단위 칸에서 바로 고를 수 있습니다.",
-    en: "Name the figures this step records. Type the unit and pick the prefix in front of it; the units the admin has registered are offered in the unit box.",
+    ko: "이 공정이 기록하는 값을 직접 정합니다. 단위는 직접 적고, 앞에 붙는 접두사는 고르면 됩니다. 등록된 단위는 단위 칸에서 바로 고를 수 있습니다.",
+    en: "Name the figures this step records. Type the unit and pick the prefix in front of it; registered units are offered in the unit box.",
   },
 
   // Unit 8's workbench hero said 레이아웃 올리기 and 내 레이아웃에서 보기 under

@@ -1,5 +1,6 @@
 /**
- * Everything an admin manages, as the one strip that reaches all of it.
+ * Everything an admin manages, as the one strip that reaches all of it, and the
+ * part of it a process operator manages.
  *
  * 관리자 메뉴 안에 계정 관리/단위 관리를 넣으면 좋을듯. The bar carried two flat
  * admin links and the catalog page carried a strip of its own tabs, so 계정 관리
@@ -10,8 +11,13 @@
  * THE STRIP WAS ALREADY THE MENU AND THIS UNIT ONLY WIDENED IT. Nothing moved
  * route: /admin/catalog and /admin/accounts are the two they were, and
  * both bar entries stay, so `currentEntry` and every bookmark are untouched. The
- * strip is rendered on both pages instead of on one, which is the whole change
- * and is why there is no new `requireAdmin` anywhere.
+ * strip is rendered on both pages instead of on one, which was the whole change.
+ *
+ * THE CATALOG'S THREE ARE THE OPERATORS' TOO, AND THE ROSTER IS NOT. The units
+ * were 단위 관리는 사이트 관리자가 함 until the owner changed it: 아냐 단위 관리는
+ * 열어줘도 되긴할듯. 계정 관리는 관리자 메뉴에서만, and then 아니 레시피 단위 보관하고
+ * 약품 레지스트 공정항목 관리도 운영 권한자가 쓸수있게 해줘. `adminMenuFor` below
+ * is that line, and session.ts's `canEditCatalog` is who it lets in.
  *
  * ONE CHOICE WORTH STATING: THE MENU IS DERIVED AND NOT LISTED. `ADMIN_MENU`
  * reads the catalog tabs back off `CATALOG_TAB_ORDER` and appends the accounts
@@ -33,7 +39,7 @@
  * ONE ROUTE AND A SEARCH PARAMETER, NOT TWO ROUTES. The precedent is the one
  * two-way split this surface already has: /slots/notices renders its
  * editor at `?edit=1` on the owner's 별도 탭을 만들지 말고. Two routes would
- * need a second `requireAdmin`, a second `offeredOptions` read and a redirect
+ * need a second gate, a second `offeredOptions` read and a redirect
  * to keep /admin/catalog alive, and this needs none of the four: the bare
  * URL the bar links to and a manager's bookmark is the default tab, so the
  * deep link keeps working by construction rather than by a redirect somebody
@@ -113,8 +119,8 @@ export interface AdminMenuEntry {
  *
  * 관리자 메뉴 안에 계정 관리/단위 관리를 넣으면 좋을듯, and 계정 관리 is last
  * because that is where the owner has put it twice. `NAV` already states the
- * same order for the two bar entries and says in its own words that the
- * `adminOnly` pair is not a block to be moved as one.
+ * same order for the two bar entries and says in its own words that the pair is
+ * not a block to be moved as one.
  *
  * DERIVED FROM THE CATALOG TABS RATHER THAN LISTED BESIDE THEM, which is what
  * keeps a fourth catalog role from arriving on the catalog page and not in the
@@ -138,3 +144,22 @@ export const ADMIN_MENU: readonly AdminMenuEntry[] = [
   })),
   { label: "betaAccountNavAdmin", href: ACCOUNTS_HREF },
 ];
+
+/** The strip as one reader is shown it, with the word it goes by to a screen reader. */
+export interface AdminMenuStrip {
+  readonly label: DictKey;
+  readonly entries: readonly AdminMenuEntry[];
+}
+
+/**
+ * The strip for the site admin, or for an operator who is not one.
+ *
+ * The operator's has no roster on it, because the page behind that link would
+ * send them home, and it is not called 관리자 메뉴, because it is not theirs. It
+ * goes by the bar's own word for this surface.
+ */
+export function adminMenuFor(isAdmin: boolean): AdminMenuStrip {
+  return isAdmin
+    ? { label: "betaAdminMenuLabel", entries: ADMIN_MENU }
+    : { label: "betaCatalogNav", entries: ADMIN_MENU.filter((entry) => entry.href !== ACCOUNTS_HREF) };
+}

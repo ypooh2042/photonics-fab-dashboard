@@ -4,7 +4,7 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
 import { AccountError } from "./errors";
-import type { AdminCaller } from "./session";
+import type { CatalogEditorCaller } from "./session";
 import { catalogStorageRoot } from "./storage";
 import type { CatalogOptionId } from "./step-registry";
 
@@ -203,7 +203,7 @@ const CARRIES_A_PICTURE: readonly string[] = ["resist"];
  * pointing at nothing, which costs a broken picture on every reader's page.
  */
 export function storeCatalogImage(
-  admin: AdminCaller,
+  editor: CatalogEditorCaller,
   optionId: CatalogOptionId,
   filename: string,
   bytes: Buffer,
@@ -238,7 +238,7 @@ export function storeCatalogImage(
     db.prepare(
       `INSERT INTO catalog_files (option_id, relative_path, byte_size, sha256, content_type, uploaded_by_user_id)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(optionId, relativePath, bytes.byteLength, sha256, reading.contentType, admin.userId);
+    ).run(optionId, relativePath, bytes.byteLength, sha256, reading.contentType, editor.userId);
     const row = catalogFileOf(db, optionId);
     if (row === null) throw new Error("the catalog file row vanished inside its own transaction");
     return row;

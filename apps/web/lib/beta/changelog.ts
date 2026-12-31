@@ -41,6 +41,13 @@ export const RELEASES: readonly Release[] = [
     version: "1.2",
     date: "2026-12-30",
     lines: [
+      // Process items, recipes and units, open to the operators
+      {
+        kind: "changed",
+        date: "2027-01-01",
+        ko: "공정 항목 관리: 공정 운영 권한이 있는 사람도 공정 항목, 레시피, 단위를 등록하고 고칠 수 있습니다. 위쪽 메뉴에 ‘공정 항목 관리’가 보입니다.",
+        en: "Process items: anyone with process operation rights can now add and edit process items, recipes and units. Process items appears in their top menu.",
+      },
       // The new-flow popup and the editor's ⁝ menu
       {
         kind: "changed",

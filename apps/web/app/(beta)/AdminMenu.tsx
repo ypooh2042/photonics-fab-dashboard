@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
-import { ADMIN_MENU } from "@/lib/beta/admin-menu";
+import { adminMenuFor } from "@/lib/beta/admin-menu";
 
 /**
  * The one strip that reaches everything an admin manages.
@@ -29,19 +29,23 @@ import { ADMIN_MENU } from "@/lib/beta/admin-menu";
 
 export default function AdminMenu({
   current,
+  isAdmin,
   lang,
 }: {
   /** The entry to mark, as the href exactly as `ADMIN_MENU` spells it. */
   readonly current: string;
+  /** Whether the reader is the site admin. An operator's strip leaves the roster out and is not called the admin menu. */
+  readonly isAdmin: boolean;
   readonly lang: Lang;
 }) {
   const t = (key: DictKey) => translate(key, lang);
+  const strip = adminMenuFor(isAdmin);
   return (
     // `.catalog-tabs` and `.text-link-nav` are the classes the catalog page's own
     // strip already wore, which is the point: this is that strip, widened, and a
     // second set of rules for it would be a second look for one control.
-    <nav className="catalog-tabs" aria-label={t("betaAdminMenuLabel")}>
-      {ADMIN_MENU.map((entry) => (
+    <nav className="catalog-tabs" aria-label={t(strip.label)}>
+      {strip.entries.map((entry) => (
         <Link
           key={entry.href}
           className="text-link-nav"
@@ -60,7 +64,7 @@ export default function AdminMenu({
              than by this attribute. The attribute stays, because the other half
              of the measurement did not move and because a name that is unique
              by luck is a name the next page can take. */
-          aria-label={`${t("betaAdminMenuLabel")} · ${t(entry.label)}`}
+          aria-label={`${t(strip.label)} · ${t(entry.label)}`}
           aria-current={entry.href === current ? "page" : undefined}
         >
           {t(entry.label)}

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listedChoice, typedChoice, type Choice } from "./choice";
 import { MAX_FLOW_NAME, MAX_STEP_NOTE, paramEntriesOf } from "./flow-file-format";
 import { fullSteps } from "./flow-file-testing";
-import type { ActiveCaller, AdminCaller } from "./session";
+import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { STEP_TYPES, type CatalogKey } from "./step-registry";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
@@ -23,7 +23,7 @@ type Modules = typeof import("./flows") &
 let fixture: MigratedDb;
 let mod: Modules;
 let designer: ActiveCaller;
-let admin: AdminCaller;
+let admin: CatalogEditorCaller;
 
 function insertPerson(username: string): ActiveCaller {
   const id = Number(
@@ -164,7 +164,7 @@ beforeEach(async () => {
     ...(await import("./flow-file-lists")),
   };
   designer = insertPerson("designer_one");
-  admin = insertPerson("admin_one") as unknown as AdminCaller;
+  admin = insertPerson("admin_one") as unknown as CatalogEditorCaller;
 });
 
 afterEach(() => fixture.close());

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountErrorCode } from "./errors";
-import type { ActiveCaller, AdminCaller } from "./session";
+import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { CATALOG_KEYS, type CatalogOptionId } from "./step-registry";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
@@ -33,7 +33,7 @@ type Modules = {
 
 let fixture: MigratedDb;
 let mod: Modules;
-let admin: AdminCaller;
+let admin: CatalogEditorCaller;
 let designer: ActiveCaller;
 
 function insertUser(username: string): number {
@@ -172,7 +172,7 @@ beforeEach(async () => {
     renameCatalogOptionSchema: catalog.renameCatalogOptionSchema,
   };
   recordsWritten = 0;
-  admin = caller("verify_admin", "admin") as unknown as AdminCaller;
+  admin = caller("verify_admin", "admin") as unknown as CatalogEditorCaller;
   designer = caller("verify_designer", "none") as unknown as ActiveCaller;
 });
 

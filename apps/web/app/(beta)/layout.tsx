@@ -6,7 +6,7 @@ import { getServerLang } from "@/lib/i18n-server";
 import { translate, type DictKey } from "@/lib/i18n";
 import { displayNameFor } from "@/lib/beta/person-name";
 import { visibleNav } from "@/lib/beta/page-frame";
-import { resolveSession } from "@/lib/beta/session";
+import { canEditCatalog, resolveSession } from "@/lib/beta/session";
 import { THEME_COOKIE, themeChoice } from "@/lib/beta/theme";
 
 /**
@@ -37,7 +37,10 @@ export default async function BetaLayout({ children }: { children: React.ReactNo
   return (
     <div className="beta-root" data-theme={theme}>
       <BetaNav
-        entries={visibleNav(signedIn?.office === "admin")}
+        entries={visibleNav({
+          isAdmin: signedIn?.office === "admin",
+          editsCatalog: signedIn !== null && canEditCatalog(signedIn),
+        })}
         act={
           signedIn ? (
             <Link className="text-link-nav" href="/account">

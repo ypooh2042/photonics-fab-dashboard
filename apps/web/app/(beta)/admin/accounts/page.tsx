@@ -58,7 +58,7 @@ export default async function BetaAdminAccountsPage() {
           the catalog had to go back up to it. `ACCOUNTS_HREF` rather than the
           literal, so this page and the menu cannot come to spell one route two
           ways. */}
-      <AdminMenu current={ACCOUNTS_HREF} lang={lang} />
+      <AdminMenu current={ACCOUNTS_HREF} isAdmin lang={lang} />
       {accounts.length === 0 ? <p className="notice">{t("betaAdminEmpty")}</p> : null}
       <div className={RECORD_LIST}>
         {current.map(({ account, names }) => (

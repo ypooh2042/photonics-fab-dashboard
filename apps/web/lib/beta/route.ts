@@ -3,6 +3,7 @@ import type { ZodType } from "zod";
 import { AccountError, STATUS_FOR, type AccountErrorCode } from "./errors";
 import {
   asAdminCaller,
+  asCatalogEditorCaller,
   asEquipmentEditorCaller,
   asNoticeEditorCaller,
   asOperatorCaller,
@@ -10,6 +11,7 @@ import {
   type ActiveCaller,
   type AdminCaller,
   type Caller,
+  type CatalogEditorCaller,
   type EquipmentEditorCaller,
   type NoticeEditorCaller,
   type OperatorCaller,
@@ -71,6 +73,11 @@ export type RouteSpec<I, P, O> =
       /** The notices' disjunction, branded apart so a registry write cannot be handed a notice editor by accident. */
       readonly auth: "equipment_editor";
       readonly handler: (input: I, params: P, caller: EquipmentEditorCaller) => Promise<O>;
+    })
+  | (SpecBase<I, P> & {
+      /** The same disjunction once more, for the process items, the recipes and the units. */
+      readonly auth: "catalog_editor";
+      readonly handler: (input: I, params: P, caller: CatalogEditorCaller) => Promise<O>;
     });
 
 function errorResponse(code: AccountErrorCode, detail: Record<string, unknown>, retryAfterSeconds?: number) {
@@ -212,6 +219,11 @@ export function defineRoute<I, P, O>(spec: RouteSpec<I, P, O>): RouteHandler {
           const { input, params } = await parseRequest(spec, request, context);
           return NextResponse.json(await spec.handler(input, params, caller));
         }
+        case "catalog_editor": {
+          const caller = asCatalogEditorCaller(await resolveActiveCaller());
+          const { input, params } = await parseRequest(spec, request, context);
+          return NextResponse.json(await spec.handler(input, params, caller));
+        }
       }
     } catch (error) {
       return toErrorResponse(error);
@@ -226,8 +238,9 @@ export function defineRoute<I, P, O>(spec: RouteSpec<I, P, O>): RouteHandler {
  *
  * Three auth levels rather than one, because the uploads on this surface answer
  * to three different people: a layout and a dicing request document are a
- * designer's own, the picture on a catalog entry is the site admin's, and a
- * machine's photo and manual are anyone's who may edit the machine registry.
+ * designer's own, the picture on a catalog entry is anyone's who may edit the
+ * catalog, and a machine's photo and manual are anyone's who may edit the
+ * machine registry.
  *
  * A form field arrives as a string or a File and nothing else, so the entries
  * go to the schema untouched. The schema is still mandatory, so an upload
@@ -236,7 +249,11 @@ export function defineRoute<I, P, O>(spec: RouteSpec<I, P, O>): RouteHandler {
 export function defineFormRoute<I, P, O>(
   spec: { readonly params?: ZodType<P> } & (
     | { readonly auth: "active"; readonly input: ZodType<I>; readonly handler: (input: I, params: P, caller: ActiveCaller) => Promise<O> }
-    | { readonly auth: "admin"; readonly input: ZodType<I>; readonly handler: (input: I, params: P, caller: AdminCaller) => Promise<O> }
+    | {
+        readonly auth: "catalog_editor";
+        readonly input: ZodType<I>;
+        readonly handler: (input: I, params: P, caller: CatalogEditorCaller) => Promise<O>;
+      }
     | {
         readonly auth: "equipment_editor";
         readonly input: ZodType<I>;
@@ -246,17 +263,17 @@ export function defineFormRoute<I, P, O>(
 ): RouteHandler {
   // Each branch resolves and narrows its caller before the body is read, which
   // is defineRoute's rule and matters more here: the bodies on this shape are
-  // uploads, so a designer posting to an admin route would otherwise have
-  // megabytes read off the wire before the office check refused them.
+  // uploads, so a designer posting to an editor's route would otherwise have
+  // megabytes read off the wire before the capability check refused them.
   return async (request, context) => {
     try {
       const active = await resolveActiveCaller();
       const rawParams = await context.params;
       const params = spec.params ? parseWith(spec.params, rawParams) : (undefined as unknown as P);
-      if (spec.auth === "admin") {
-        const admin = asAdminCaller(active);
+      if (spec.auth === "catalog_editor") {
+        const editor = asCatalogEditorCaller(active);
         return NextResponse.json(
-          await spec.handler(parseWith(spec.input, await readForm(request)), params, admin),
+          await spec.handler(parseWith(spec.input, await readForm(request)), params, editor),
         );
       }
       if (spec.auth === "equipment_editor") {

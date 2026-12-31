@@ -12,7 +12,7 @@ import { defineRoute } from "@/lib/beta/route";
  * entry the lab's past steps already name, back under its own id.
  */
 export const POST = defineRoute({
-  auth: "admin",
+  auth: "catalog_editor",
   input: newCatalogOptionSchema,
-  handler: async (input, _params, admin) => addCatalogOption(admin, input),
+  handler: async (input, _params, editor) => addCatalogOption(editor, input),
 });

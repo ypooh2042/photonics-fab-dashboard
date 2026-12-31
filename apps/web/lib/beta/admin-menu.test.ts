@@ -1,4 +1,7 @@
+import { JSDOM } from "jsdom";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import AdminMenu from "@/app/(beta)/AdminMenu";
 import { dictionary } from "@/lib/i18n";
 import {
   ACCOUNTS_HREF,
@@ -6,6 +9,7 @@ import {
   CATALOG_TABS,
   CATALOG_TAB_DEFAULT,
   CATALOG_TAB_ORDER,
+  adminMenuFor,
   catalogTabHref,
   catalogTabOf,
 } from "./admin-menu";
@@ -147,5 +151,50 @@ describe("the admin menu", () => {
     for (const href of [catalogTabHref(CATALOG_TAB_DEFAULT), ACCOUNTS_HREF]) {
       expect(currentEntry(href)?.href, href).toBe(href);
     }
+  });
+});
+
+/**
+ * 계정 관리는 관리자 메뉴에서만. The operators have the catalog's three and no
+ * link to a page that would send them home, and the strip does not tell them
+ * they are standing in the admin's menu.
+ */
+describe("the strip each reader is shown", () => {
+  const drawn = (isAdmin: boolean) => {
+    const html = renderToStaticMarkup(AdminMenu({ current: catalogTabHref("recipe"), isAdmin, lang: "ko" }));
+    const nav = new JSDOM(html).window.document.querySelector("nav")!;
+    const links = [...nav.querySelectorAll("a")];
+    return {
+      name: nav.getAttribute("aria-label"),
+      words: links.map((link) => link.textContent),
+      names: links.map((link) => link.getAttribute("aria-label")),
+      current: links.filter((link) => link.getAttribute("aria-current") === "page").map((link) => link.textContent),
+    };
+  };
+
+  it("leaves the admin's strip as it was", () => {
+    expect(adminMenuFor(true).entries).toEqual(ADMIN_MENU);
+    expect(drawn(true)).toEqual({
+      name: "관리자 메뉴",
+      words: ["공정 항목 관리", "공정 레시피 관리", "단위 관리", "계정 관리"],
+      names: [
+        "관리자 메뉴 · 공정 항목 관리",
+        "관리자 메뉴 · 공정 레시피 관리",
+        "관리자 메뉴 · 단위 관리",
+        "관리자 메뉴 · 계정 관리",
+      ],
+      current: ["공정 레시피 관리"],
+    });
+  });
+
+  it("gives an operator the three catalog tabs and never says 관리자 메뉴 or 계정 관리", () => {
+    const strip = drawn(false);
+    expect(strip.words).toEqual(["공정 항목 관리", "공정 레시피 관리", "단위 관리"]);
+    expect(strip.current).toEqual(["공정 레시피 관리"]);
+    for (const said of [strip.name, ...strip.names]) {
+      expect(said).not.toContain("관리자 메뉴");
+      expect(said).not.toContain("계정 관리");
+    }
+    expect(new Set(strip.names).size).toBe(3);
   });
 });

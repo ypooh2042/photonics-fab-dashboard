@@ -21,16 +21,16 @@ import { defineRoute } from "@/lib/beta/route";
  * a body of `{}` or a wrong name deletes nothing.
  */
 export const PATCH = defineRoute({
-  auth: "admin",
+  auth: "catalog_editor",
   params: catalogOptionIdParamSchema,
   input: renameCatalogOptionSchema,
-  handler: async (input, params, admin) => ({ option: renameCatalogOption(admin, params.id, input) }),
+  handler: async (input, params, editor) => ({ option: renameCatalogOption(editor, params.id, input) }),
 });
 
 export const DELETE = defineRoute({
-  auth: "admin",
+  auth: "catalog_editor",
   params: catalogOptionIdParamSchema,
   input: z.object({ confirmName: z.string().max(512) }),
-  handler: async ({ confirmName }, params, admin) =>
-    deleteCatalogOption(admin, params.id, confirmName),
+  handler: async ({ confirmName }, params, editor) =>
+    deleteCatalogOption(editor, params.id, confirmName),
 });

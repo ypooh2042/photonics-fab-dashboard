@@ -73,14 +73,21 @@ export function frameClass(measure: Measure): string {
 export interface NavEntry {
   readonly href: string;
   readonly label: DictKey;
-  /** Whether only a site admin sees it. */
-  readonly adminOnly: boolean;
+  /** Who sees it. The site admin sees all three kinds. */
+  readonly audience: "everyone" | "catalog_editor" | "admin";
+}
+
+/** What the bar asks about its reader. The answers are session.ts's, which this file cannot import: the bar is a client component. */
+export interface NavReader {
+  readonly isAdmin: boolean;
+  /** Whether the reader may edit the process items, the recipes and the units, which `canEditCatalog` decides. */
+  readonly editsCatalog: boolean;
 }
 
 /**
  * The surfaces, in the owner's order: what a process is, when a machine is
- * free, what the designer drew, and the chip they are building. The two admin
- * entries follow because they are a different job. 공정 장비 came on 12-19,
+ * free, what the designer drew, and the chip they are building. The two that not
+ * everybody sees follow because they are a different job. 공정 장비 came on 12-19,
  * when the owner asked for the tab; it sits beside 공정 정보 because both are
  * the lab's standing reference, and that position is the root's default rather
  * than the owner's.
@@ -90,20 +97,23 @@ export interface NavEntry {
  * place is edited in that place, and a destination in the bar for it was a
  * ninth way into a surface that has one.
  *
- * The order is his and not a derivation, which is why `adminOnly` is not a
+ * The order is his and not a derivation, which is why the last two are not a
  * block that can be moved as one: the roster's entry sits last among them
  * rather than first, which is where he put 계정 관리 when he named the pair.
  * This list is the only place the order is stated, so the bar, the
  * current-page lookup and the home tray cannot disagree about it.
  */
 export const NAV: readonly NavEntry[] = [
-  { href: "/steps", label: "betaStepsNav", adminOnly: false },
-  { href: "/equipment", label: "betaEquipmentNav", adminOnly: false },
-  { href: "/slots", label: "betaSlotsNav", adminOnly: false },
-  { href: "/layouts", label: "betaLayoutsNav", adminOnly: false },
-  { href: "/chips", label: "betaChipsNav", adminOnly: false },
-  { href: "/admin/catalog", label: "betaCatalogNav", adminOnly: true },
-  /* 기존 "계정 관리" 탭 -> "관리자 메뉴" 탭으로 바꾸기. 여기 페이지 안에 단위
+  { href: "/steps", label: "betaStepsNav", audience: "everyone" },
+  { href: "/equipment", label: "betaEquipmentNav", audience: "everyone" },
+  { href: "/slots", label: "betaSlotsNav", audience: "everyone" },
+  { href: "/layouts", label: "betaLayoutsNav", audience: "everyone" },
+  { href: "/chips", label: "betaChipsNav", audience: "everyone" },
+  { href: "/admin/catalog", label: "betaCatalogNav", audience: "catalog_editor" },
+  /* The admin's own entry, and the one above is not: the operators edit the
+     catalog too, and 계정 관리는 관리자 메뉴에서만.
+
+     기존 "계정 관리" 탭 -> "관리자 메뉴" 탭으로 바꾸기. 여기 페이지 안에 단위
      관리/계정 관리가 있어서 그쪽에서 사이트 관리자가 관리할 수 있도록 함. The
      route has not moved and nor has the page it opens; what moved is what the
      word claims. This entry leads to the admin menu, whose strip reaches the
@@ -118,11 +128,20 @@ export const NAV: readonly NavEntry[] = [
      `betaCatalogAdminHeading` already make one entry up and for the same
      reason: the bar's label names the whole surface and the heading names the
      half you are standing on. */
-  { href: "/admin/accounts", label: "betaAdminMenuLabel", adminOnly: true },
+  { href: "/admin/accounts", label: "betaAdminMenuLabel", audience: "admin" },
 ];
 
-export function visibleNav(isAdmin: boolean): readonly NavEntry[] {
-  return isAdmin ? NAV : NAV.filter((entry) => !entry.adminOnly);
+export function visibleNav(reader: NavReader): readonly NavEntry[] {
+  return NAV.filter((entry) => {
+    switch (entry.audience) {
+      case "everyone":
+        return true;
+      case "catalog_editor":
+        return reader.editsCatalog;
+      case "admin":
+        return reader.isAdmin;
+    }
+  });
 }
 
 /**

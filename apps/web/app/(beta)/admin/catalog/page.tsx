@@ -9,7 +9,7 @@ import { offeredOptions, resolveOptions } from "@/lib/beta/step-catalog";
 import { CATALOG_KEYS, catalogKeysOfRole } from "@/lib/beta/step-registry";
 import { CATALOG_TABS, catalogTabHref, catalogTabOf } from "@/lib/beta/admin-menu";
 import type { StageOption } from "../../RecipeStagesField";
-import { requireAdmin } from "@/lib/beta/session";
+import { requireCatalogEditor } from "@/lib/beta/session";
 import { frameClass } from "@/lib/beta/page-frame";
 import { RECORD_LIST } from "@/lib/beta/record-shape";
 import AdminMenu from "../../AdminMenu";
@@ -43,9 +43,10 @@ import CatalogSection from "./CatalogSection";
  * registering its name again rather than finding its row here;
  * lib/beta/catalog-lifecycle.ts says why that keeps one id per material.
  *
- * requireAdmin still gates the page even though the read no longer needs an
- * admin, because adding, renaming and deleting are the office's, and a page
- * offering them to a designer would be a page whose every control answers 403.
+ * requireCatalogEditor gates the page even though the read needs nobody in
+ * particular, because adding, renaming and deleting are the operators' and the
+ * site admin's, and a page offering them to a designer would be a page whose
+ * every control answers 403.
  *
  * In this Next.js `searchParams` is a promise and awaiting it opts this page
  * into request-time rendering, which it already was by reading a session
@@ -56,8 +57,8 @@ export default async function BetaAdminCatalogPage({
 }: {
   readonly searchParams: Promise<{ tab?: string | string[] }>;
 }) {
-  const admin = await requireAdmin("/admin/catalog");
-  const listing = offeredOptions(admin);
+  const editor = await requireCatalogEditor("/admin/catalog");
+  const listing = offeredOptions(editor);
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
   const tab = catalogTabOf((await searchParams).tab);
@@ -146,7 +147,7 @@ export default async function BetaAdminCatalogPage({
           the owner's: 관리자 메뉴 안에 계정 관리/단위 관리를 넣으면 좋을듯. One
           string for the heading and the link, which is the rule NavEntry already
           states for the bar. */}
-      <AdminMenu current={catalogTabHref(tab)} lang={lang} />
+      <AdminMenu current={catalogTabHref(tab)} isAdmin={editor.office === "admin"} lang={lang} />
 
       <p className="body">{t(CATALOG_TABS[tab].intro)}</p>
 

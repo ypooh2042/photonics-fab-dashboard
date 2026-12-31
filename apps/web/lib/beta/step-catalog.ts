@@ -13,7 +13,7 @@ import {
 } from "./catalog-lifecycle";
 import { matchesDeleteConfirmName } from "./confirm-phrase";
 import { AccountError } from "./errors";
-import type { ActiveCaller, AdminCaller } from "./session";
+import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import {
   CATALOG_KEYS,
   catalogKeySchema,
@@ -37,8 +37,8 @@ import {
  * developer_resists rows that configure them.
  *
  * The rows are the vocabulary half of the registry: which cleaning chemistries
- * the lab stocks and which resists it spins. An admin adds to them from inside
- * the site and nothing here needs a deploy, which is the whole reason the table
+ * the lab stocks and which resists it spins. A catalog editor adds to them from
+ * inside the site and nothing here needs a deploy, which is the whole reason the table
  * exists.
  *
  * Two reads, because there are two different questions and conflating them is
@@ -579,7 +579,7 @@ function archivedIn(db: Database.Database, catalogKey: CatalogKey): ArchivedEntr
  * constrains.
  */
 export function addCatalogOption(
-  admin: AdminCaller,
+  editor: CatalogEditorCaller,
   input: NewCatalogOption,
 ): { readonly option: CatalogOption; readonly revived: boolean } {
   const db = getDb();
@@ -616,7 +616,7 @@ export function addCatalogOption(
         `INSERT INTO step_catalog_options (catalog_key, label, label_en, details_json, spin_curve_json, created_by_user_id)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.catalogKey, input.label, input.labelEn, details, curve, admin.userId);
+      .run(input.catalogKey, input.label, input.labelEn, details, curve, editor.userId);
     return { option: readOption(db, Number(result.lastInsertRowid) as CatalogOptionId), revived: false };
   });
 
@@ -683,7 +683,7 @@ export type CatalogOptionRename = z.infer<typeof renameCatalogOptionSchema>;
  * histories on a typo.
  */
 export function renameCatalogOption(
-  admin: AdminCaller,
+  editor: CatalogEditorCaller,
   id: CatalogOptionId,
   input: CatalogOptionRename,
 ): CatalogOption {
@@ -730,7 +730,7 @@ export function renameCatalogOption(
       // Inside this transaction, so a pairing naming an entry that is not a
       // listed resist takes the names back out with it. Half a saved pen is the
       // state the pen exists to make unreachable.
-      if (input.resistIds !== undefined) setDeveloperResists(admin, id, { resistIds: input.resistIds });
+      if (input.resistIds !== undefined) setDeveloperResists(editor, id, { resistIds: input.resistIds });
       return readOption(db, id);
     } catch (error) {
       if (isUniqueViolation(error)) throw new AccountError("catalog_option_exists", { optionId: id });
@@ -849,7 +849,7 @@ function developersLeftStranded(db: Database.Database, id: CatalogOptionId): rea
  * the browser.
  */
 export function deleteCatalogOption(
-  admin: AdminCaller,
+  editor: CatalogEditorCaller,
   id: CatalogOptionId,
   confirmName: string,
 ): { readonly outcome: DeleteOutcome; readonly option: CatalogOption } {
@@ -871,7 +871,7 @@ export function deleteCatalogOption(
         `UPDATE step_catalog_options
             SET retired_at = datetime('now'), retired_by_user_id = ?
           WHERE id = ? AND retired_at IS NULL`,
-      ).run(admin.userId, id);
+      ).run(editor.userId, id);
       return { outcome, option: readOption(db, id) };
     }
 
@@ -923,11 +923,11 @@ export interface DeveloperResists {
  * everything.
  */
 export function setDeveloperResists(
-  admin: AdminCaller,
+  editor: CatalogEditorCaller,
   developerId: CatalogOptionId,
   input: DeveloperResists,
 ): readonly CatalogOptionId[] {
-  void admin;
+  void editor;
   const db = getDb();
   return db.transaction(() => {
     const developer = readOption(db, developerId);

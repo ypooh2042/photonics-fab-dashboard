@@ -104,9 +104,18 @@ describe("the bar's destinations", () => {
     expect(dictionary.betaAdminMenuLabel.en).not.toBe(dictionary.betaAdminHeading.en);
   });
 
-  it("hides the admin surfaces from a designer and shows them to an admin", () => {
-    expect(visibleNav(false).some((entry) => entry.adminOnly)).toBe(false);
-    expect(visibleNav(true)).toEqual(NAV);
+  /**
+   * 아니 레시피 단위 보관하고 약품 레지스트 공정항목 관리도 운영 권한자가 쓸수있게
+   * 해줘, and before it 계정 관리는 관리자 메뉴에서만. An admin edits the catalog
+   * whether or not they hold the grant, which is session.ts's answer and arrives
+   * here as `editsCatalog`.
+   */
+  it("shows a designer five destinations, an operator the catalog too, and the admin all seven", () => {
+    const hrefs = (reader: Parameters<typeof visibleNav>[0]) => visibleNav(reader).map((entry) => entry.href);
+    const designer = ["/steps", "/equipment", "/slots", "/layouts", "/chips"];
+    expect(hrefs({ isAdmin: false, editsCatalog: false })).toEqual(designer);
+    expect(hrefs({ isAdmin: false, editsCatalog: true })).toEqual([...designer, "/admin/catalog"]);
+    expect(visibleNav({ isAdmin: true, editsCatalog: true })).toEqual(NAV);
   });
 
   it("keeps the flow menu active in JobMaker only on its route segment", () => {

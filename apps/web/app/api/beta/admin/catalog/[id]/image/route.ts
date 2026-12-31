@@ -19,10 +19,10 @@ import { catalogOptionIdParamSchema } from "@/lib/beta/step-registry";
 const uploadSchema = z.object({ file: z.file() });
 
 export const POST = defineFormRoute({
-  auth: "admin",
+  auth: "catalog_editor",
   params: catalogOptionIdParamSchema,
   input: uploadSchema,
-  handler: async ({ file }, params, admin) => {
+  handler: async ({ file }, params, editor) => {
     // Refused before the bytes are read, so an oversized upload is not
     // materialised in memory to be rejected afterwards.
     if (file.size > MAX_CATALOG_IMAGE_BYTES) {
@@ -31,7 +31,7 @@ export const POST = defineFormRoute({
         maxBytes: MAX_CATALOG_IMAGE_BYTES,
       });
     }
-    const stored = storeCatalogImage(admin, params.id, file.name, Buffer.from(await file.arrayBuffer()));
+    const stored = storeCatalogImage(editor, params.id, file.name, Buffer.from(await file.arrayBuffer()));
     return { fileId: stored.id };
   },
 });

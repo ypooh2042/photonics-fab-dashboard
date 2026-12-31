@@ -49,6 +49,7 @@ declare const adminBrand: unique symbol;
 declare const operatorBrand: unique symbol;
 declare const noticeEditorBrand: unique symbol;
 declare const equipmentEditorBrand: unique symbol;
+declare const catalogEditorBrand: unique symbol;
 
 /**
  * A caller whose account status grants full session capability. The status is
@@ -96,6 +97,18 @@ export function canEditNotices(caller: Caller): boolean {
 export type EquipmentEditorCaller = ActiveCaller & { readonly [equipmentEditorBrand]: true };
 
 export function canEditEquipment(caller: Caller): boolean {
+  return canEditNotices(caller);
+}
+
+/**
+ * 아니 레시피 단위 보관하고 약품 레지스트 공정항목 관리도 운영 권한자가 쓸수있게
+ * 해줘. The process items, the recipes and the units answer to the notices' rule
+ * too. The site admin was the only one who could write them until then, and the
+ * accounts still are the site admin's alone: 계정 관리는 관리자 메뉴에서만.
+ */
+export type CatalogEditorCaller = ActiveCaller & { readonly [catalogEditorBrand]: true };
+
+export function canEditCatalog(caller: Caller): boolean {
   return canEditNotices(caller);
 }
 
@@ -205,6 +218,13 @@ export async function requireAdmin(next: string): Promise<AdminCaller> {
   return caller as AdminCaller;
 }
 
+/** The page half of asCatalogEditorCaller. A reader who may not edit goes home, which is requireAdmin's answer. */
+export async function requireCatalogEditor(next: string): Promise<CatalogEditorCaller> {
+  const caller = await requireActive(next);
+  if (!canEditCatalog(caller)) redirect("/");
+  return caller as CatalogEditorCaller;
+}
+
 /** The admin narrowing for route handlers, which answer with a status code rather than a navigation. */
 export function asAdminCaller(caller: ActiveCaller): AdminCaller {
   if (caller.office !== "admin") throw new AccountError("forbidden");
@@ -225,6 +245,11 @@ export function asNoticeEditorCaller(caller: ActiveCaller): NoticeEditorCaller {
 export function asEquipmentEditorCaller(caller: ActiveCaller): EquipmentEditorCaller {
   if (!canEditEquipment(caller)) throw new AccountError("forbidden");
   return caller as EquipmentEditorCaller;
+}
+
+export function asCatalogEditorCaller(caller: ActiveCaller): CatalogEditorCaller {
+  if (!canEditCatalog(caller)) throw new AccountError("forbidden");
+  return caller as CatalogEditorCaller;
 }
 
 /**

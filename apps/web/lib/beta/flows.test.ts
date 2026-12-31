@@ -4,7 +4,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_TYPED_CHOICE } from "./choice";
 import { bookingFixOf, prepBefore } from "./booking-fix";
 import { COMMISSION_BODY } from "./commissions";
-import type { ActiveCaller, AdminCaller } from "./session";
+import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { STEP_TYPES, carriesRequestDocument, type CatalogOptionId } from "./step-registry";
 import { frontierAfterPress, progressOf } from "./flow-progress";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
@@ -116,7 +116,7 @@ function addOption(
   /** What the manager wrote on it. A resist's own class is the one field the server reads back here. */
   details?: Readonly<Record<string, unknown>>,
 ): CatalogOptionId {
-  const admin = insertPerson(`admin_${label.replace(/[^a-z0-9]/gi, "") || "x"}`) as unknown as AdminCaller;
+  const admin = insertPerson(`admin_${label.replace(/[^a-z0-9]/gi, "") || "x"}`) as unknown as CatalogEditorCaller;
   return mod.addCatalogOption(
     admin,
     mod.newCatalogOptionSchema.parse({
@@ -132,7 +132,7 @@ function addOption(
  * step already names keeps its row, which is the state every case below is
  * actually about.
  */
-function takeOffList(admin: AdminCaller, id: CatalogOptionId, label: string): void {
+function takeOffList(admin: CatalogEditorCaller, id: CatalogOptionId, label: string): void {
   mod.deleteCatalogOption(admin, id, label);
 }
 
@@ -1443,7 +1443,7 @@ describe("a step's materials", () => {
    */
   it("refuse an option the lab stopped offering, on a step that does not already name it", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const recipe = addOption("cleaning_recipe", "piranha");
     takeOffList(admin, recipe, "piranha");
     const chip = newChip(designer);
@@ -1470,7 +1470,7 @@ describe("a step's materials", () => {
    */
   it("stay savable on a step that already names an option the lab stopped offering", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const recipe = addOption("cleaning_recipe", "piranha");
     const chip = newChip(designer);
     const step = stepOfType(designer, chip.id, "cleaning");
@@ -1539,7 +1539,7 @@ describe("a step's materials", () => {
   /** Keeping what this step already names is not a licence to name it on the step beside it. */
   it("cannot be moved to another step once the lab stopped offering them", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const recipe = addOption("cleaning_recipe", "piranha");
     const chip = newChip(designer);
     const first = stepOfType(designer, chip.id, "cleaning", 1);
@@ -1815,7 +1815,7 @@ describe("a step's materials", () => {
 
   it("refuse a stage naming an option the lab stopped offering, on a step that does not already name it", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const piranha = addOption("cleaning_chemistry", "piranha");
     takeOffList(admin, piranha, "piranha");
     const chip = newChip(designer);
@@ -1841,7 +1841,7 @@ describe("a step's materials", () => {
    */
   it("stay savable on a step whose stage already names an option the lab stopped offering", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const piranha = addOption("cleaning_chemistry", "piranha");
     const chip = newChip(designer);
     const step = stepOfType(designer, chip.id, "cleaning");
@@ -1964,7 +1964,7 @@ describe("a step's materials", () => {
 
   it("keep a stage savable once the lab stops offering the metal it names", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const metal = addOption("metal", "cr");
     const chip = newChip(designer);
     const step = stepOfType(designer, chip.id, "metal_deposition");
@@ -1995,7 +1995,7 @@ describe("a step's materials", () => {
 
   it("refuse a withdrawn metal a stage did not already name", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const metal = addOption("metal", "cr");
     takeOffList(admin, metal, "cr");
     const chip = newChip(designer);
@@ -2033,7 +2033,7 @@ describe("a step's materials", () => {
 
   it("name every metal a deposition's stages hold, so a withdrawn one still reads", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("manager_one") as unknown as AdminCaller;
+    const admin = insertPerson("manager_one") as unknown as CatalogEditorCaller;
     const metal = addOption("metal", "cr");
     const chip = newChip(designer);
     const step = stepOfType(designer, chip.id, "metal_deposition");
@@ -2347,7 +2347,7 @@ describe("the resist an exposure step starts with", () => {
 
   it("is not inherited once the lab stops offering it, because a default nobody can save is worse than none", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const resist = addOption("resist", "zep520a");
     const chip = newChip(designer);
     coatWith(designer, chip.id, resist, 1);
@@ -2478,7 +2478,7 @@ describe("the substrate a chip is made of", () => {
    */
   it("fills a new prep step after the lab stops offering it, because the chip is still made of it", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const substrate = addOption("substrate", "SiN300");
     const chip = newChip(designer, "run A3", null, "self_run", {
       kind: "listed",
@@ -2499,7 +2499,7 @@ describe("the substrate a chip is made of", () => {
    */
   it("is still refused to a chip being created after the lab stops offering it", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const substrate = addOption("substrate", "SiN300");
     const held = newChip(designer, "run A3", null, "self_run", {
       kind: "listed",
@@ -2535,7 +2535,7 @@ describe("the substrate a chip is made of", () => {
   /** A copy is not a designer naming anything, so a withdrawn substrate travels rather than being refused. */
   it("travels to a duplicate as stored, including one the lab has withdrawn", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const substrate = addOption("substrate", "SiN300");
     const chip = newChip(designer, "run A3", null, "self_run", {
       kind: "listed",
@@ -2566,7 +2566,7 @@ describe("the substrate a chip is made of", () => {
 describe("the materials a flow names, read back", () => {
   it("still name a chemistry by name after the lab stopped offering it", () => {
     const designer = insertPerson("designer_one");
-    const admin = insertPerson("admin_retirer") as unknown as AdminCaller;
+    const admin = insertPerson("admin_retirer") as unknown as CatalogEditorCaller;
     const recipe = addOption("cleaning_recipe", "piranha");
     const chip = newChip(designer);
     const step = stepOfType(designer, chip.id, "cleaning");

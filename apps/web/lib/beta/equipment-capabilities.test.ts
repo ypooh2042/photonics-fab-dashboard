@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountErrorCode } from "./errors";
-import type { AdminCaller, EquipmentEditorCaller } from "./session";
+import type { CatalogEditorCaller, EquipmentEditorCaller } from "./session";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /** What a machine can run (0064), written and read through the machine's own commands. */
@@ -10,7 +10,7 @@ type Modules = typeof import("./equipment") & typeof import("./step-catalog");
 let fixture: MigratedDb;
 let mod: Modules;
 let operator: EquipmentEditorCaller;
-let admin: AdminCaller;
+let admin: CatalogEditorCaller;
 let creator: number;
 
 function insertUser(username: string): number {
@@ -81,7 +81,7 @@ beforeEach(async () => {
   vi.resetModules();
   mod = { ...(await import("./equipment")), ...(await import("./step-catalog")) };
   operator = caller("operator_one", "none", true) as unknown as EquipmentEditorCaller;
-  admin = caller("admin_one", "admin", false) as unknown as AdminCaller;
+  admin = caller("admin_one", "admin", false) as unknown as CatalogEditorCaller;
   creator = operator.userId;
 });
 
