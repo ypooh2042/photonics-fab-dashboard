@@ -1135,6 +1135,12 @@ export const dictionary = {
   // has booked, per step, where there is no count beside it to compare against.
   betaChipsUnslotted: { ko: "슬롯 미지정", en: "no slot" },
   betaChipsCreate: { ko: "공정 플로우 추가", en: "Add the flow" },
+  betaChipsCreated: { ko: "‘{name}’ 플로우를 만들었습니다.", en: "Created the flow “{name}”." },
+  betaChipsCreateFailed: { ko: "‘{name}’ 플로우를 만들지 못했습니다.", en: "Could not create the flow “{name}”." },
+  betaChipsFileRetry: {
+    ko: "‘{name}’ 플로우를 만들지 못했습니다. 파일을 다시 넣어 주세요.",
+    en: "Could not create the flow “{name}”. Please load the file again.",
+  },
   betaChipsCreating: { ko: "추가 중...", en: "Adding..." },
   betaChipsOpen: { ko: "공정 편집", en: "Open the flow" },
   /* THE OWNER'S OWN LABEL, IN BOTH LANGUAGES. `공정 플로우 목록 페이지에서 "Job

@@ -131,15 +131,16 @@ describe("파일 입력", () => {
     expect(host.querySelector("textarea")).toBeNull();
   });
 
+  async function drop() {
+    const event = new view.Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [new Blob(["{}"])] } });
+    await act(async () => { host.querySelector("dialog[open]")!.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+  }
+
   it("prevents a file drop from replacing the form and only checks it in the file pane", async () => {
     await show(<NewChipForm layouts={[]} substrates={[]} />);
     await add();
-    const drop = async () => {
-      const event = new view.Event("drop", { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [new Blob(["{}"])] } });
-      await act(async () => { host.querySelector("dialog[open]")!.dispatchEvent(event); });
-      expect(event.defaultPrevented).toBe(true);
-    };
     await drop();
     expect(post).not.toHaveBeenCalled();
     await press("파일 입력");
@@ -149,19 +150,144 @@ describe("파일 입력", () => {
     expect(host.textContent).toContain("오류 4건");
   });
 
-  it("keeps a pending creation across close and never follows a late success", async () => {
-    await checked(GOOD);
+  const made = { ok: true, data: { chip: { id: 42 } } };
+  const failed = { ok: false, failure: { key: "betaErrInternal" } };
+  const nameBox = () => host.querySelector<HTMLInputElement>('[name="name"]')!;
+  const select = (key: string) => host.querySelector<HTMLSelectElement>(`[name="${key}"]`)!;
+  const submit = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const notice = () => host.querySelector(':scope > [role="status"]')?.textContent;
+
+  async function draft() {
+    await show(<NewChipForm layouts={LAYOUTS} substrates={[{ id: 1, label: "Si", labelEn: "Si" }]} />);
+    await add();
+    await write(nameBox(), "초안");
+    await act(async () => {
+      host.querySelector<HTMLInputElement>('[type="radio"]')!.click();
+      for (const [key, value] of [["layoutId", "11"], ["substrate", "1"]]) {
+        const box = select(key);
+        box.value = value;
+        box.dispatchEvent(new view.Event("change", { bubbles: true }));
+      }
+    });
+    expect(submit().disabled).toBe(false);
+  }
+
+  async function pending() {
     let finish!: (value: unknown) => void;
     post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     await press("공정 플로우 추가");
+    return (value: unknown) => act(async () => finish(value));
+  }
+
+  it.each([false, true])("reports late manual success once and clears all four answers, reopened=%s", async (reopen) => {
+    await draft();
+    const finish = await pending();
+    await press("취소");
+    if (reopen) {
+      await add();
+      expect(nameBox().readOnly).toBe(true);
+      expect(host.querySelector("input:checked:disabled")).not.toBeNull();
+      expect(select("layoutId").disabled).toBe(true);
+      expect(select("substrate").disabled).toBe(true);
+      expect(submit().disabled).toBe(true);
+    }
+    await finish(made);
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(notice()).toContain("초안");
+    await add();
+    expect(notice()).toBeFalsy();
+    expect(nameBox().value).toBe("");
+    expect(host.querySelector("input:checked")).toBeNull();
+    expect(select("layoutId").value).toBe("");
+    expect(select("substrate").value).toBe("");
+    expect(submit().disabled).toBe(true);
+    expect(post).toHaveBeenCalledOnce();
+    await press("취소");
+    expect(notice()).toBeFalsy();
+  });
+
+  it("keeps the manual draft across a late file success and ignores files dropped during creation", async () => {
+    await draft();
+    await press("파일 입력");
+    post.mockResolvedValueOnce({ ok: true, data: GOOD });
+    await write(host.querySelector("textarea")!, "{}");
+    await press("검사");
+    await write(host.querySelector('input[type="text"]')!, "파일 이름");
+    const finish = await pending();
+    await drop();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('input[type="text"]')).not.toBeNull();
     await press("취소");
     await add();
     expect(button("파일 입력").disabled).toBe(true);
-    expect(post).toHaveBeenCalledTimes(2);
-    await act(async () => finish({ ok: true, data: { chip: { id: 42 } } }));
+    await finish(made);
     expect(push).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledOnce();
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(notice()).toContain("파일 이름");
+    await add();
     expect(button("파일 입력").disabled).toBe(false);
+    expect(nameBox().value).toBe("초안");
+    expect(host.querySelector("input:checked")).not.toBeNull();
+    expect(select("layoutId").value).toBe("11");
+    expect(select("substrate").value).toBe("1");
+  });
+
+  it.each([false, true])("keeps the draft and explains manual failure after closing, reopened=%s", async (reopen) => {
+    await draft();
+    const finish = await pending();
+    await press("취소");
+    if (reopen) await add();
+    await finish(failed);
+    const reason = host.querySelector(reopen ? 'dialog [role="alert"]' : ':scope > [role="alert"]')?.textContent;
+    expect(reason).toContain("서버 오류");
+    if (!reopen) {
+      expect(reason).toContain("초안");
+      await add();
+    }
+    expect(nameBox().value).toBe("초안");
+    expect(submit().disabled).toBe(false);
+  });
+
+  it.each([false, true])("identifies the failed file after closing, reopened=%s", async (reopen) => {
+    await checked(GOOD);
+    const finish = await pending();
+    await press("취소");
+    if (reopen) await add();
+    await finish({ ok: false, failure: { key: "betaErrFlowFileChanged" } });
+    const message = host.querySelector(reopen ? 'dialog [role="alert"]' : ':scope > [role="alert"]')?.textContent;
+    expect(message).toContain("보기 플로우");
+    if (reopen) {
+      expect(message).toContain("파일을 다시");
+      expect(message).not.toContain("다시 검사");
+      expect(button("파일 입력").disabled).toBe(false);
+    } else expect(message).toContain("목록이 바뀌어");
+  });
+
+  it("refreshes after unmount so that Back sees the new row", async () => {
+    await draft();
+    const finish = await pending();
+    await press("취소");
+    await unmount();
+    await finish(made);
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each(["missing id", "exception"])("unlocks both paths after %s and allows a retry", async (fault) => {
+    await draft();
+    if (fault === "exception") post.mockRejectedValueOnce(new Error("lost response"));
+    else post.mockResolvedValueOnce({ ok: true, data: { chip: {} } });
+    await press("공정 플로우 추가");
+    expect(push).not.toHaveBeenCalled();
+    expect(host.querySelector('dialog [role="alert"]')).not.toBeNull();
+    expect(button("파일 입력").disabled).toBe(false);
+    expect(submit().disabled).toBe(false);
+    post.mockResolvedValueOnce(made);
+    await press("공정 플로우 추가");
+    expect(push).toHaveBeenCalledWith("/chips/42");
   });
 
   it("checks a pasted text, shows what it makes and creates it under the name and layout chosen here", async () => {
@@ -374,5 +500,7 @@ describe("JSON 받기", () => {
     await press("JSON 받기");
     expect(await saved[0].text()).toBe("{}\n");
     expect(host.querySelector('dialog[open] [role="status"]')?.textContent).toContain('1번째 스텝(식각) · 장비: "식각기"');
+    await press("닫기");
+    expect(document.activeElement).toBe(host.querySelector('[aria-haspopup="menu"]'));
   });
 });

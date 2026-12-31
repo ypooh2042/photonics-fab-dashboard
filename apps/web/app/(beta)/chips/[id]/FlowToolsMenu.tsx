@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import ToolsMenu from "../../ToolsMenu";
@@ -25,8 +25,16 @@ export default function FlowToolsMenu({
 }) {
   const { t } = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
-  // A download error can arrive after focus has already left the menu.
-  const restoreFocus = () => trigger.current?.focus({ preventScroll: true });
+  // A late failure can interrupt typing. Preserve the field the browser
+  // restored. If it had no target, focus may still be on the close button
+  // until React removes it, so check after the dialog contents are gone.
+  const closing = useRef(false);
+  const restoreFocus = () => { closing.current = true; };
+  useLayoutEffect(() => {
+    if (!closing.current) return;
+    closing.current = false;
+    if (document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
+  });
   const pdf = useFlowPdf({ chipId, hasJobs, flush, restoreFocus });
   const share = useFlowShare({ chipId, createdAt, onBeforeAsk: flush });
   const file = useFlowFileDownload({ chipId, name, onBeforeDownload: flush, restoreFocus });

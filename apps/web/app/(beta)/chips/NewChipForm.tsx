@@ -8,7 +8,7 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { hasBlankTypedChoice, type Choice } from "@/lib/beta/choice";
 import { EBEAM_MODES, EBEAM_MODE_RULES, type EbeamMode } from "@/lib/beta/commissions";
 import { fieldMarkup } from "@/lib/beta/field-markup";
-import type { z } from "zod";
+import { z } from "zod";
 import type { flowCommandSchema } from "@/lib/beta/flows";
 import { FIELD_PACK } from "@/lib/beta/field-width";
 import { pickableLabel, type LayoutAnalysisState } from "@/lib/beta/layout-analysis-state";
@@ -16,6 +16,13 @@ import AddButton from "../AddButton";
 import ChoiceField, { type ChoiceOption } from "../ChoiceField";
 import GuideButton from "../guide/GuideButton";
 import FlowFileImport from "./FlowFileImport";
+
+const createdChip = z.object({ chip: z.object({ id: z.number().int().positive() }) });
+
+type Feedback =
+  | { where: "list"; name: string; failure?: PostFailure }
+  | { where: "form"; failure: PostFailure }
+  | { where: "file"; name: string };
 
 /**
  * Starts a chip. The layout box offers "no layout" first and defaults to it,
@@ -134,7 +141,7 @@ export default function NewChipForm({
    */
   const [substrate, setSubstrate] = useState<Choice | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<PostFailure | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   // A box sitting on 기타 with nothing typed in it is a legal form state and not
   // a legal command, which lib/beta/choice.ts holds. Blocked here with the
@@ -142,45 +149,70 @@ export default function NewChipForm({
   // server to answer invalid_input.
   const unanswered = substrate === undefined || hasBlankTypedChoice([substrate]);
 
-  // One request across both panes and across close/reopen. A closed dialog
-  // may still have created a row, but only its own opening may navigate.
+  // Closing before the answer cancels the jump, not the request. Once push
+  // has started, closing the dialog cannot undo the navigation. Keep the
+  // submit lock until the editor takes over in that case.
   async function create(
     command: Extract<z.input<typeof flowCommandSchema>, { type: "create_chip" | "create_chip_from_file" }>,
     refused: (error: PostFailure) => void | Promise<void>,
   ) {
     if (posting.current) return;
+    const request = { opening: opening.current, type: command.type, name: command.name.trim() };
     posting.current = true;
-    const mine = opening.current;
     setBusy(true);
-    const result = await postBeta<{ chip: { id: number } }>("/api/beta/flows", command);
-    if (!dialog.current) return;
-    const active = dialog.current.open && mine === opening.current;
-    if (result.ok) {
-      router.refresh();
-      if (active) {
-        router.push(`/chips/${result.data.chip.id}`);
+    setFeedback(null);
+    let navigating = false;
+    try {
+      const result = await postBeta<unknown>("/api/beta/flows", command).catch(() => null);
+      const parsed = result?.ok ? createdChip.safeParse(result.data) : null;
+      const active = dialog.current?.open && request.opening === opening.current;
+      if (parsed?.success) {
+        // Refresh even after leaving the list so Back sees the new row.
+        router.refresh();
+        if (active) {
+          router.push(`/chips/${parsed.data.chip.id}`);
+          navigating = true;
+        } else if (dialog.current) {
+          if (request.type === "create_chip") {
+            setName("");
+            setLayoutId("");
+            setEbeamMode(null);
+            setSubstrate(undefined);
+          }
+          dialog.current.close();
+          setFeedback({ where: "list", name: request.name });
+        }
         return;
       }
-    } else if (active) {
-      await refused(result.failure);
-    } else {
-      setFailure(result.failure);
+      const failure: PostFailure = result && !result.ok ? result.failure : { key: "betaErrInternal" };
+      if (active) {
+        await refused(failure);
+      } else if (!dialog.current?.open) {
+        setFeedback({ where: "list", name: request.name, failure });
+      } else if (request.type === "create_chip_from_file") {
+        // The reopened manual form cannot recheck a discarded preview.
+        setFeedback({ where: "file", name: request.name });
+      } else {
+        setFeedback({ where: "form", failure });
+      }
+    } finally {
+      if (!navigating) {
+        posting.current = false;
+        setBusy(false);
+      }
     }
-    posting.current = false;
-    setBusy(false);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (ebeamMode === null || substrate === undefined || unanswered) return;
-    setFailure(null);
     await create({
       type: "create_chip",
       name,
       layoutId: layoutId === "" ? null : Number(layoutId),
       ebeamMode,
       substrate,
-    }, setFailure);
+    }, (failure) => setFeedback({ where: "form", failure }));
   }
 
   const cancel = (
@@ -201,20 +233,26 @@ export default function NewChipForm({
           subject={t("betaChipsNewHeading")}
           onPress={() => {
             opening.current += 1;
-            setFailure(null);
+            setFeedback(null);
             setPane("form");
           }}
         />
         <GuideButton />
       </div>
-      {empty && !pane ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
-      {!pane && failure ? <p className="notice notice-error" role="alert">{t(failure.key)}</p> : null}
+      {!pane && feedback?.where === "list" ? (
+        feedback.failure ? (
+          <p className="notice notice-error" role="alert">
+            {t("betaChipsCreateFailed").replace("{name}", () => feedback.name)} {t(feedback.failure.key)}
+          </p>
+        ) : (
+          <p className="notice" role="status">{t("betaChipsCreated").replace("{name}", () => feedback.name)}</p>
+        )
+      ) : empty && !pane ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
       <dialog
         ref={dialog}
         className="slot-pick-dialog flow-file-dialog"
         aria-labelledby={headingId}
         onClose={() => {
-          setFailure(null);
           setPane(null);
           heading.current?.querySelector("button")?.focus();
         }}
@@ -235,7 +273,10 @@ export default function NewChipForm({
                 type="button"
                 className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
                 disabled={busy}
-                onClick={() => setPane("file")}
+                onClick={() => {
+                  setFeedback(null);
+                  setPane("file");
+                }}
               >
                 {t("betaFlowFileImport")}
               </button>
@@ -351,7 +392,13 @@ export default function NewChipForm({
                 {substrate === undefined ? <p className="meta">{t("betaChipsSubstrateUnanswered")}</p> : null}
               </div>
 
-              {failure ? <p className="notice notice-error" role="alert">{t(failure.key)}</p> : null}
+              {feedback && feedback.where !== "list" ? (
+                <p className="notice notice-error" role="alert">
+                  {feedback.where === "file"
+                    ? t("betaChipsFileRetry").replace("{name}", () => feedback.name)
+                    : t(feedback.failure.key)}
+                </p>
+              ) : null}
 
               <div className="record-actions">
                 <button

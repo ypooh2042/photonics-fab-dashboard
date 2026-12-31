@@ -44,6 +44,12 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2026-12-31",
+        ko: "플로우를 만드는 중에 창을 닫으면 내 공정에서 이름과 함께 결과를 알려 줍니다.",
+        en: "If you close the dialog while a flow is being created, My process shows the result with the flow’s name.",
+      },
+      {
+        kind: "changed",
+        date: "2026-12-31",
         ko: "내 공정에서 +를 누르면 새 공정 플로우 창이 열립니다. 직접 입력하거나 ‘파일 입력’을 선택하세요. 편집기에서는 ⁝ 메뉴에 ‘플로우 PDF’, ‘링크 공유’, ‘JSON 받기’를 모았습니다. 파일을 만드는 동안 ⁝ 아래에 진행 상황이 보입니다.",
         en: "Press + in My process to open the new flow dialog. Fill in the form or choose From file. In the editor, open the ⁝ menu for Flow PDF, Share link and Get JSON. Progress appears below ⁝ while your files are being prepared.",
       },

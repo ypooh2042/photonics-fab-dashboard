@@ -161,6 +161,24 @@ describe("the flow's menu", () => {
     expect(alert()).toBeTruthy();
   });
 
+  it.each(["플로우 PDF", "JSON 받기"])("returns from %s to the browser's focus or falls back to ⁝", async (item) => {
+    answer = async () => new Response("", { status: 500 });
+    show(<><input /><FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs={false} flush={async () => []} /></>);
+    const field = host.querySelector("input")!;
+    const trigger = host.querySelector('[aria-haspopup="menu"]')!;
+    for (const state of ["typing", "lost", "closing"]) {
+      await press(item);
+      // jsdom has no native restoration. Chromium can still have focus on
+      // 닫기 at the close event and lose it only when React removes the row.
+      const dismiss = host.querySelector<HTMLButtonElement>("dialog[open] button")!;
+      if (state === "typing") field.focus();
+      else dismiss.focus();
+      if (state === "lost") dismiss.blur();
+      await press("닫기");
+      expect(document.activeElement).toBe(state === "typing" ? field : trigger);
+    }
+  });
+
   it("asks nothing where there is no saved Job, and sends the unsaved edits first", async () => {
     const order: string[] = [];
     answer = async () => {
