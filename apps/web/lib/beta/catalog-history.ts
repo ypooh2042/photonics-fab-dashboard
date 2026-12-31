@@ -71,7 +71,11 @@ export interface CatalogHistoryLine {
   readonly catalog: string;
   /** What the entry was called once the change was made. */
   readonly entry: string;
-  /** What an edit changed, one phrase per box. Empty for the other five. */
+  /**
+   * What the change moved, one phrase per box. An edit has these, and so does a
+   * revival, whose form writes the other boxes too. A registration and an erase
+   * have one side, and a picture or an archive moves nothing a box holds.
+   */
   readonly changes: readonly string[];
 }
 

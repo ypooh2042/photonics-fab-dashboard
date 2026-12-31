@@ -12,10 +12,10 @@ import {
  * The document a dicing request goes out with, uploaded by the designer whose
  * chip the step belongs to.
  *
- * `auth: "active"` and not `"admin"`, which is the difference from the catalog's
- * image route next door: a spin curve is the lab's and the process manager
- * uploads it, and this sheet is one designer's statement about one step of
- * their own chip. The ownership check is the step's chip, inside
+ * `auth: "active"` and not `"catalog_editor"`, which is the difference from the
+ * catalog's image route: a spin curve is the lab's, and the site admin or a
+ * process operator uploads it, and this sheet is one designer's statement about
+ * one step of their own chip. The ownership check is the step's chip, inside
  * storeStepRequestDocument, because only a read can say whose chip it is.
  *
  * The step is named by the path and nowhere else, so the URL and the body
