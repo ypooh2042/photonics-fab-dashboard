@@ -86,10 +86,12 @@ append `?tab=recipe` or it will find no such section.
 
 ## How to get to it (user POV)
 
-The process manager signs in and opens `공정 항목 관리` in the bar, which is
-`/admin/catalog` and is admin-only. Under the page's own heading sits a
-two-link strip, `공정 항목 관리` then `공정 레시피 관리`, and the one you are on
-carries `aria-current="page"`. Each catalog of the tab you are on is a section
+The process manager is anybody with 공정 운영 권한, and the site admin. They sign
+in and open `공정 항목 관리` in the bar, which is `/admin/catalog`; a plain
+designer has no such entry and the URL sends them home. Under the page's own
+heading sits a strip, `공정 항목 관리`, `공정 레시피 관리`, `단위 관리`, and the
+one you are on carries `aria-current="page"`. The site admin's strip ends in
+`계정 관리` and is named `관리자 메뉴`; an operator's has neither. Each catalog of the tab you are on is a section
 with its name, the step types that draw on it, its entries, and a `+` beside the
 heading. The `+` opens that catalog's form: the two names, then a box per field
 this catalog carries, then the spin curve points for a resist. Each entry's row
@@ -116,9 +118,36 @@ The designer never opens this page. They see its effect at `/steps/<type>`,
 which lists what they can pick with each entry's fields beside it, and in the
 flow editor, where the material boxes offer what is on the list.
 
+At the foot of each tab `수정 기록` opens the last 50 changes to that tab's
+entries: when, who, what they did, and which boxes went from what to what.
+
+## The `version` every change carries
+
+A PATCH, a DELETE and an image upload each say which state of the entry they
+were opened on, and the server refuses the ones that have been overtaken. The
+page does this by itself. **A hand-driven call gets the value from one place:**
+
+```
+v=$(control-fab catalog-version <id>)
+control-fab api PATCH  /api/beta/admin/catalog/<id> "{\"version\":\"$v\",\"label\":\"X\"}"
+control-fab api DELETE /api/beta/admin/catalog/<id> "{\"version\":\"$v\",\"confirmName\":\"X\"}"
+curl -s -b <jar> -X POST -F "file=@<path>" -F "version=$v" <base>/api/beta/admin/catalog/<id>/image
+```
+
+There is no API that answers it. The verb runs the site's own `entryVersion`
+from the tree the instance was built from against the instance's database, so a
+probe asks for it the same way, through `execFileSync(CF, ["catalog-version", id])`.
+
+- **Read it right before the call.** Every change makes a new one, a picture
+  included, so two calls in a row need two reads.
+- **Without it** the answer is `409 stale_state`, which is what a window opened
+  before the site was updated gets.
+- **With an overtaken one** it is `409 catalog_entry_changed`. To drive that,
+  take the version, change the entry, then send the version you took.
+
 ## Driving it with control-fab
 
-Substitute your own port and jar for the literals below.
+Substitute your own port and jar for the literals below. `$v` is the section above.
 
 - **The scene.** `fixtures/commission-scene.sh` then `fixtures/catalog-scene.sh`
   leaves two resists, one developer and one etch entry, none of them carrying
@@ -152,18 +181,17 @@ Substitute your own port and jar for the literals below.
   says the count.
 - **The delete the server refuses.** `control-fab api DELETE /api/beta/admin/catalog/<id> '{}'`
   and `'{"confirmed":true}'` answer `400 invalid_input`, because the body does
-  not parse without `confirmName`. `'{"confirmName":"wrong"}'`, the sentence the
-  box used to ask for, and a **neighbouring entry's name** each answer
-  `400 confirmation_name_mismatch`. Either of this row's own two stored names is
+  not parse without `confirmName`. With `$v` beside it, `"confirmName":"wrong"`,
+  the sentence the box used to ask for, and a **neighbouring entry's name** each
+  answer `400 confirmation_name_mismatch`. Either of this row's own two stored names is
   accepted, so an entry carrying `피라냐` and `Piranha` goes with either.
-- **The refusal a person can actually reach**, which is a rename landing between
-  the two presses. Load the page, press the can, `PATCH
-  /api/beta/admin/catalog/<id>` both names from another session, then press
-  `삭제 확인`. The entry survives and the message lands **inside that row**,
-  under the warning that asked, rather than at the foot of the tab.
-  `confirmation_name_mismatch` carries its own sentence for this: the account
-  page's `confirmation_mismatch` tells the reader to type the phrase below, and
-  this page has neither a phrase nor a box.
+- **The refusal a person can actually reach**, which is somebody else's change
+  landing while a form is open. Load the page, press the can or open the pen,
+  change the entry from another session, then press `삭제 확인` or 저장. The entry
+  keeps the other person's change and `그 사이 다른 사람이 이 항목을 고치거나
+  지워서 반영하지 않았습니다` lands **inside that row**. What was typed stays in
+  the pen, and pressing 저장 again is refused again: only closing the pen and
+  opening it takes the new state.
 - **Revive.** Register the same name again through `추가`. The notice says it is
   being offered again, and `SELECT id, created_at` shows the original id and the
   original `created_at`, not a new row.
@@ -193,10 +221,10 @@ Substitute your own port and jar for the literals below.
   and the bytes must hash to the file you sent. Without the jar it is `401`.
 - **The upload refusals.** An SVG named `.svg`, an SVG named `.png` and a 5 MB
   PNG each go in with
-  `curl -s -b <jar> -X POST -F "file=@<path>" http://127.0.0.1:8099/api/beta/admin/catalog/1/image`
+  `curl -s -b <jar> -X POST -F "file=@<path>" -F "version=$v" http://127.0.0.1:8099/api/beta/admin/catalog/1/image`
   and answer `400 catalog_image_unreadable`, `400 catalog_image_unreadable` and
   `413 catalog_image_too_large`. The entry is named by the path and the form
-  carries the file and nothing else.
+  carries the file and the version.
 - **Add and remove a resist's selectivity.** From unit E the etch recipe carries
   a list of per-resist selectivities where it used to carry one scalar, added one
   resist at a time: 모든 레지스트에 대한 정보를 적도록 하진 말고, +버튼 눌러서
@@ -254,9 +282,9 @@ Substitute your own port and jar for the literals below.
   accepts an id it already holds while still refusing one newly stated. The
   collapsed row and the pen both say `목록에서 내려간 레지스트와의 짝 <n>`.
   Before this, that developer could never be saved again at all.
-- **The office boundary.** Signed in as the designer, the same upload and
+- **The office boundary.** Signed in as a designer without 공정 운영 권한, the same upload and
   `control-fab api PATCH /api/beta/admin/catalog/3 '{"label":"ZED-N50","resistIds":[2]}'`
-  both answer `403`, and `GET /api/beta/catalog-files/1` answers `200`. There is
+  both answer `403` before the version is looked at, and `GET /api/beta/catalog-files/1` answers `200`. There is
   no longer a `PUT .../resists`; the pairing rides the entry's own PATCH.
 - **The narrowing.** On a chip whose steps are not a commission, read the
   developer box as its options rather than its value:
@@ -329,7 +357,7 @@ Substitute your own port and jar for the literals below.
   `drive fields`. An exposure's layer rows and this page's own selectivity rows
   are what still carry it.
 - **A hand-driven PATCH stores the whole entry, so it clears what it omits.**
-  `control-fab api PATCH /api/beta/admin/catalog/<id> '{"label":"X"}'` against a
+  `control-fab api PATCH /api/beta/admin/catalog/<id> "{\"version\":\"$v\",\"label\":\"X\"}"` against a
   resist writes `spin_curve_json = NULL`, because the pen's contract is that an
   empty box is a cleared value and the route cannot tell an empty box from an
   absent field. Send `spinCurve` with every PATCH against a resist, or use the

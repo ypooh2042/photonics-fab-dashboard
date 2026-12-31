@@ -73,7 +73,8 @@ const id = {
   saw: machine("dicing", "Saw A"),
 };
 signIn("admin_u305", "AdminPass_123");
-const { outcome } = api("DELETE", `/api/beta/admin/catalog/${metal.Cr}`, { confirmName: "Cr" });
+const version = execFileSync(CF, ["catalog-version", String(metal.Cr)], { encoding: "utf8" }).trim();
+const { outcome } = api("DELETE", `/api/beta/admin/catalog/${metal.Cr}`, { confirmName: "Cr", version });
 signIn("operator_u305", "OperatorPass_123");
 
 const cookies = fs

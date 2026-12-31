@@ -25,7 +25,11 @@ DESIGN_PW='DesignPass_123'
 say() { printf '\n== %s\n' "$1"; }
 catalog() { "$CF" api POST /api/beta/admin/catalog "$1" >/dev/null; }
 flows() { "$CF" api POST /api/beta/flows "$1" >/dev/null; }
-photo() { curl -sf -o /dev/null -b "$JAR" -c "$JAR" -X POST -F "file=@${2:-$PHOTO}" "$BASE/api/beta/admin/catalog/$1/image"; }
+photo() { # photo <entry id> [png]
+  local version
+  version=$("$CF" catalog-version "$1")
+  curl -sf -o /dev/null -b "$JAR" -c "$JAR" -X POST -F "file=@${2:-$PHOTO}" -F "version=$version" "$BASE/api/beta/admin/catalog/$1/image"
+}
 
 say "two accounts, the second approved by the first"
 "$CF" login >/dev/null

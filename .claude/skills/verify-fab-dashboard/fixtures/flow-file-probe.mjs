@@ -14,12 +14,14 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const pkg = await import(process.env.FAB_VERIFY_PLAYWRIGHT ?? "playwright-core");
 const { chromium } = pkg.default ?? pkg;
 
 const PORT = process.env.FAB_VERIFY_PORT ?? "8099";
 const DIR = process.env.FAB_VERIFY_DIR ?? `/tmp/fab-verify${process.env.FAB_VERIFY_PORT ? `-${PORT}` : ""}`;
+const CF = path.join(path.dirname(fileURLToPath(import.meta.url)), "../control-fab");
 const BASE = `http://127.0.0.1:${PORT}`;
 const width = Number(process.argv[2] ?? 1440);
 const shots = process.argv[3];
@@ -36,6 +38,7 @@ const cookies = fs
 
 const sql = (query) =>
   execFileSync("sqlite3", [`file:${DIR}/data/fab_dashboard.sqlite?mode=ro`, query], { encoding: "utf8" }).trim();
+const versionOf = (id) => execFileSync(CF, ["catalog-version", String(id)], { encoding: "utf8" }).trim();
 const chips = () => Number(sql("SELECT COUNT(*) FROM chips"));
 
 const failed = [];
@@ -191,7 +194,7 @@ const recipe = JSON.parse(
 const [stage] = recipe.details.stages;
 const minutes = stage.durationMin + 5;
 const patched = await context.request.patch(`${BASE}/api/beta/admin/catalog/${recipe.id}`, {
-  data: { label: "보기 표준 세정", labelEn: "Example clean", details: { stages: [{ ...stage, durationMin: minutes }] } },
+  data: { version: versionOf(recipe.id), label: "보기 표준 세정", labelEn: "Example clean", details: { stages: [{ ...stage, durationMin: minutes }] } },
 });
 check("the recipe was corrected", patched.ok(), patched.status());
 const before = chips();
@@ -213,7 +216,9 @@ const solution = JSON.parse(
   sql("SELECT json_object('id', id, 'label', label, 'labelEn', label_en, 'details', json(details_json)) FROM step_catalog_options WHERE label_en = 'Example solution'"),
 );
 const renamed = `보기 용액 ${width}-${minutes}`; // a new name on every run, or there is nothing to refuse
-const rename = await context.request.patch(`${BASE}/api/beta/admin/catalog/${solution.id}`, { data: { ...solution, id: undefined, label: renamed } });
+const rename = await context.request.patch(`${BASE}/api/beta/admin/catalog/${solution.id}`, {
+  data: { ...solution, id: undefined, version: versionOf(solution.id), label: renamed },
+});
 check("the solution was renamed", rename.ok(), rename.status());
 const told409 = page.waitForResponse((answer) => answer.url().endsWith("/api/beta/flows") && answer.status() === 409);
 const again = page.waitForResponse((answer) => answer.url().endsWith("/flows/file/check"));

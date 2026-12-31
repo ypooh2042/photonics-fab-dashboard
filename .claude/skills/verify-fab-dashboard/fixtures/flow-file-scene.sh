@@ -16,7 +16,7 @@
 #   no-markers.gds   draws 1/0 alone, so a dose on 99/0 is on nothing in it
 #
 # ONE PERSON, the site admin, because the probe corrects the recipe between the
-# check and 공정 플로우 추가, and that is the admin's to do.
+# check and 공정 플로우 추가, and a plain designer may not.
 #
 # Usage, after `control-fab start --build` with the GDS fixtures in $DIR/gds,
 # once per started instance:
@@ -58,8 +58,9 @@ entry "{\"catalogKey\":\"cleaning_recipe\",\"label\":\"보기 표준 세정\",\"
 entry '{"catalogKey":"resist","label":"보기 옛 레지스트","labelEn":"Example old resist"}'
 old=$(id_of resist '보기 옛 레지스트')
 entry "{\"catalogKey\":\"photo_recipe\",\"label\":\"보기 옛 노광\",\"labelEn\":\"Example old exposure\",\"details\":{\"resist\":{\"kind\":\"listed\",\"optionId\":$old},\"developS\":60}}"
+version=$("$CF" catalog-version "$old")
 "$CF" api PATCH "/api/beta/admin/catalog/$old" \
-  '{"label":"보기 옛 레지스트","labelEn":"Example old resist","details":{"coatClass":"protectant"}}' >/dev/null
+  "{\"version\":\"$version\",\"label\":\"보기 옛 레지스트\",\"labelEn\":\"Example old resist\",\"details\":{\"coatClass\":\"protectant\"}}" >/dev/null
 machine Twin "Fab A"
 machine Twin "Fab B"
 machine "Twin · Fab A" "Fab C"

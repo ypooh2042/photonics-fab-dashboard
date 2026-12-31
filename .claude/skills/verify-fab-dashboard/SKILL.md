@@ -110,6 +110,7 @@ control-fab login                                   # shared site password, writ
 control-fab account-login <username> <password>     # beta account, adds the second cookie
 control-fab api POST /api/beta/... '{"json":true}'  # authenticated request, prints body then status, exits 22 on 4xx/5xx
 control-fab sql "SELECT ..."                        # read the verification database
+control-fab catalog-version <entry id>              # the `version` a hand-driven catalog PATCH, DELETE or image upload must carry
 control-fab drive buttons <url> /tmp/fab-verify/jar.txt [click labels]
 control-fab drive click <url> "<exact button label>" <out.png> /tmp/fab-verify/jar.txt
 control-fab drive form <url> '<fields json>' "<submit label>" <out.png> /tmp/fab-verify/jar.txt [reveal]

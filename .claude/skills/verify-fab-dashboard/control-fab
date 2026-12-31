@@ -310,6 +310,29 @@ cmd_api() { # cmd_api POST /api/beta/... '{"json":true}'
 
 cmd_sql() { sqlite3 "$DB" "$1"; }
 
+# The value a PATCH, a DELETE or a picture upload on one catalog entry has to
+# carry as `version`: which state of the entry the caller has seen. The page
+# gets it with the list. A script has no page, so this asks the site's own
+# function, in the tree the instance was built from, about this instance's
+# database. Nothing here spells the fingerprint a second time.
+#
+# Read it just before the write it is for. Taken earlier, it is how a run gets
+# the 409 somebody else's change earns.
+cmd_catalog_version() { # cmd_catalog_version <entry id>
+  local tree="$REPO" version
+  [[ "${1:-}" =~ ^[0-9]+$ ]] || die "usage: control-fab catalog-version <entry id>"
+  [ -d "$SERVE_DIR/apps/web" ] && tree="$SERVE_DIR"
+  version="$(cd "$tree/apps/web" && "$NODE_MODULES/.bin/tsx" -e '
+    import Database from "better-sqlite3";
+    import { entryVersion } from "./lib/beta/catalog-entry-state";
+    const [file, id] = process.argv.slice(-2);
+    const db = new Database(file, { readonly: true });
+    process.stdout.write(entryVersion(db, Number(id) as never) ?? "");
+  ' "$DB" "$1")" || die "could not read the version of catalog entry $1"
+  [ -n "$version" ] || die "no catalog entry $1"
+  printf '%s\n' "$version"
+}
+
 # Verification scaffolding, not a user path. ./admin_account is interactive, so a
 # scripted run installs the first admin directly. Everything the run then proves,
 # approval included, goes through the real HTTP surface.
@@ -382,9 +405,10 @@ case "${1:-}" in
   account-login) shift; cmd_account_login "$@" ;;
   api) shift; cmd_api "$@" ;;
   sql) shift; cmd_sql "$@" ;;
+  catalog-version) shift; cmd_catalog_version "$@" ;;
   seed-admin) shift; cmd_seed_admin "$@" ;;
   shot) shift; cmd_shot "$@" ;;
   drive) shift; cmd_drive "$@" ;;
   stop) cmd_stop ;;
-  *) say "usage: control-fab {start [--build]|doctor|login|account-login <user> <pw>|api <METHOD> <path> [body]|sql <query>|shot <path> <name> [light|dark] [width] [click labels]|drive <args>|stop}"; exit 2 ;;
+  *) say "usage: control-fab {start [--build]|doctor|login|account-login <user> <pw>|api <METHOD> <path> [body]|sql <query>|catalog-version <entry id>|shot <path> <name> [light|dark] [width] [click labels]|drive <args>|stop}"; exit 2 ;;
 esac
