@@ -241,9 +241,12 @@ export function recordFlowShareAudit(
  *
  * Several people edit it since the operators were let in, and the row itself has
  * no updated_at, so this is the only record of who wrote what is there now. Both
- * sides are the whole entry with its catalog and its names, because entity_id is
- * an id SQLite gives to another entry once this one is erased.
- * catalog-entry-state.ts builds them.
+ * sides are the whole entry with its catalog and its names, because entity_id
+ * leads to no row once the entry is erased. catalog-entry-state.ts builds them.
+ *
+ * It is also what keeps a number from being used twice: catalog-ids.ts reads the
+ * erased entries' ids and the replaced pictures' off these rows, so they may not
+ * be pruned.
  */
 export type CatalogAuditAction =
   | "catalog_entry.added"

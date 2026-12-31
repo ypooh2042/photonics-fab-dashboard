@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
 import { readEntryState, readSeenEntry, recordEntryChange, type CatalogEntryVersion } from "./catalog-entry-state";
+import { nextPictureId } from "./catalog-ids";
 import { AccountError } from "./errors";
 import type { CatalogEditorCaller } from "./session";
 import { catalogStorageRoot } from "./storage";
@@ -202,6 +203,11 @@ const CARRIES_A_PICTURE: readonly string[] = ["resist"];
  * after the row is replaced, not before: a crash between the two leaves a file
  * nothing references, which costs disk, where the other order leaves a row
  * pointing at nothing, which costs a broken picture on every reader's page.
+ *
+ * The bytes do not go away with a rollback, so a command that fails after
+ * writing them takes them off again, and only when it was the one that put them
+ * there: the name is built from the content, so a file already under it is one
+ * something else may be using.
  */
 export function storeCatalogImage(
   editor: CatalogEditorCaller,
@@ -211,7 +217,8 @@ export function storeCatalogImage(
   version: CatalogEntryVersion | undefined,
 ): CatalogFile {
   const db = getDb();
-  const { stored, previous } = db.transaction(() => {
+  let created: string | null = null;
+  const write = db.transaction(() => {
     const before = readSeenEntry(db, optionId, version);
     if (!CARRIES_A_PICTURE.includes(before.catalogKey)) {
       throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
@@ -230,22 +237,35 @@ export function storeCatalogImage(
     const relativePath = `o${optionId}-${sha256.slice(0, 16)}${extension}`;
 
     mkdirSync(catalogStorageRoot(), { recursive: true });
-    writeFileSync(path.join(catalogStorageRoot(), relativePath), bytes);
+    const target = path.join(catalogStorageRoot(), relativePath);
+    if (!existsSync(target)) created = relativePath;
+    writeFileSync(target, bytes);
 
     const held = catalogFileOf(db, optionId);
     // The picture already there, sent again. The row and the trail stay as they
     // are, and the bytes were still written, which mends a file lost off the disk.
     if (held !== null && before.picture === sha256) return { stored: held, previous: null };
 
+    // Read before the old row goes, because the trail has its number only once this change is recorded.
+    const nextId = nextPictureId(db);
     db.prepare("DELETE FROM catalog_files WHERE option_id = ?").run(optionId);
     db.prepare(
-      `INSERT INTO catalog_files (option_id, relative_path, byte_size, sha256, content_type, uploaded_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(optionId, relativePath, bytes.byteLength, sha256, reading.contentType, editor.userId);
+      `INSERT INTO catalog_files (id, option_id, relative_path, byte_size, sha256, content_type, uploaded_by_user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(nextId, optionId, relativePath, bytes.byteLength, sha256, reading.contentType, editor.userId);
     recordEntryChange(db, editor, optionId, "catalog_entry.pictured", before, readEntryState(db, optionId));
     const row = catalogFileOf(db, optionId);
     if (row === null) throw new Error("the catalog file row vanished inside its own transaction");
     return { stored: row, previous: held };
+  });
+
+  const { stored, previous } = (() => {
+    try {
+      return write();
+    } catch (error) {
+      if (created !== null) removeStoredFile(catalogStorageRoot(), created);
+      throw error;
+    }
   })();
 
   if (previous !== null && previous.relativePath !== stored.relativePath) removeCatalogFileBytes(previous);

@@ -140,14 +140,50 @@ describe("a form opened before somebody else's save", () => {
     expect(await save(kept.id, { label: "Cr", version: kept.version })).toMatchObject(CHANGED);
   });
 
-  it("cannot reach a new entry that was given the erased one's id", async () => {
-    const old = await add("metal", "Ti");
-    await remove(old.id, { confirmName: "Ti", version: old.version });
-    const next = await add("slurry", "Silica");
-    expect(next.id).toBe(old.id);
-    expect(await save(next.id, { label: "Ti", version: old.version })).toMatchObject(CHANGED);
-    expect(await remove(next.id, { confirmName: "Silica", version: old.version })).toMatchObject(CHANGED);
-    expect(labels()).toEqual(["Silica"]);
+  it("cannot reach an entry registered in the erased one's place, same name, boxes and second", async () => {
+    const old = await add("resist", "R1", { details: { tone: "positive" } });
+    await remove(old.id, { confirmName: "R1", version: old.version });
+    const next = await add("resist", "R1", { details: { tone: "positive" } });
+    expect(next.id).toBeGreaterThan(old.id);
+    for (const id of [old.id, next.id]) {
+      expect(await save(id, { label: "R9", version: old.version })).toMatchObject(CHANGED);
+      expect(await remove(id, { confirmName: "R1", version: old.version })).toMatchObject(CHANGED);
+      expect(await upload(id, old.version)).toMatchObject(CHANGED);
+    }
+    expect([labels(), pictures()]).toEqual([["R1"], 0]);
+  });
+
+  it("is refused over values that went away and came back", async () => {
+    const metal = await add("metal", "Before");
+    const away = (await save(metal.id, { label: "After", version: metal.version })).option!;
+    await save(metal.id, { label: "Before", version: away.version });
+    expect(await save(metal.id, { label: "Stale", version: metal.version })).toMatchObject(CHANGED);
+    expect(labels()).toEqual(["Before"]);
+  });
+
+  it("is refused over an entry that left the list and was brought back by its name", async () => {
+    const metal = await add("metal", "Ti");
+    await add("deposition_recipe", "Evaporation", { details: { stages: [{ metal: { kind: "listed", optionId: metal.id } }] } });
+    await remove(metal.id, { confirmName: "Ti", version: metal.version });
+    expect((await add("metal", "Ti")).id).toBe(metal.id);
+    expect(await save(metal.id, { label: "Stale", version: metal.version })).toMatchObject(CHANGED);
+  });
+});
+
+describe("a picture's address", () => {
+  const fileOf = (id: number) =>
+    (fixture.db.prepare("SELECT id FROM catalog_files WHERE option_id = ?").get(id) as { id: number }).id;
+
+  it("never comes to show another entry's picture, however the first one went", async () => {
+    const first = await add("resist", "R1");
+    await upload(first.id, first.version, 1);
+    const shown = fileOf(first.id);
+    await upload(first.id, versionOf(first.id), 2);
+    const replaced = fileOf(first.id);
+    await remove(first.id, { confirmName: "R1", version: versionOf(first.id) });
+    const next = await add("resist", "R2");
+    await upload(next.id, next.version, 3);
+    expect([replaced > shown, fileOf(next.id) > replaced]).toEqual([true, true]);
   });
 });
 

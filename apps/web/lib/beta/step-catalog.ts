@@ -11,6 +11,7 @@ import {
   type CatalogEntryVersion,
 } from "./catalog-entry-state";
 import { catalogFileOf, removeCatalogFileBytes } from "./catalog-files";
+import { nextEntryId } from "./catalog-ids";
 import { choiceSchema, listedChoice, listedIdOf } from "./choice";
 import {
   deleteOutcomeFor,
@@ -648,13 +649,11 @@ export function addCatalogOption(
       return { option: readOption(db, target.id), revived: true };
     }
 
-    const result = db
-      .prepare(
-        `INSERT INTO step_catalog_options (catalog_key, label, label_en, details_json, spin_curve_json, created_by_user_id)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(input.catalogKey, input.label, input.labelEn, details, curve, editor.userId);
-    const id = Number(result.lastInsertRowid) as CatalogOptionId;
+    const id = nextEntryId(db);
+    db.prepare(
+      `INSERT INTO step_catalog_options (id, catalog_key, label, label_en, details_json, spin_curve_json, created_by_user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, input.catalogKey, input.label, input.labelEn, details, curve, editor.userId);
     recordEntryChange(db, editor, id, "catalog_entry.added", null, readEntryState(db, id));
     return { option: readOption(db, id), revived: false };
   });
@@ -881,6 +880,21 @@ function developersLeftStranded(db: Database.Database, id: CatalogOptionId): rea
 }
 
 /**
+ * Every developer whose pairing names this entry, listed or not.
+ *
+ * developer_resists is the one table where erasing an entry changes another
+ * entry. Of the other foreign keys into step_catalog_options, catalog_files
+ * cascades and holds the erased entry's own picture, and equipment_capabilities
+ * does not cascade and is counted as a reference, so its entry is archived.
+ */
+function developersPairedWith(db: Database.Database, id: CatalogOptionId): readonly CatalogOptionId[] {
+  return db
+    .prepare("SELECT developer_option_id FROM developer_resists WHERE resist_option_id = ? ORDER BY developer_option_id")
+    .pluck()
+    .all(id) as CatalogOptionId[];
+}
+
+/**
  * Takes an entry off the list, which does one of two things.
  *
  * Nothing names it, so nothing is lost by taking the row with it: the name is
@@ -934,8 +948,17 @@ export function deleteCatalogOption(
     // and the bytes on disk do not. An archive keeps both: the entry comes back
     // under its own id and its curve comes back with it.
     const picture = catalogFileOf(db, id);
+    // The developers' pairings go with it too, and each of those is a change to
+    // a developer that somebody will look for in that developer's own history.
+    const paired = developersPairedWith(db, id).map((developer) => ({
+      developer,
+      before: readEntryState(db, developer),
+    }));
     db.prepare("DELETE FROM step_catalog_options WHERE id = ?").run(id);
     recordEntryChange(db, editor, id, "catalog_entry.erased", before, null);
+    for (const held of paired) {
+      recordEntryChange(db, editor, held.developer, "catalog_entry.edited", held.before, readEntryState(db, held.developer));
+    }
     return { outcome, option, picture };
   })();
 

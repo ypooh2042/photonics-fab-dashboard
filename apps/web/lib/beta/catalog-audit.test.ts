@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
+import { readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogEditorCaller } from "./session";
 import type { CatalogOptionId } from "./step-registry";
+import { catalogStorageRoot } from "./storage";
 import { seenNow, type WithSeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
@@ -153,6 +157,30 @@ describe("what each of the six leaves behind", () => {
     });
   });
 
+  it("records the pairing an erased resist takes with it, on every developer that named it", () => {
+    const resist = add("resist", "Curve", { labelEn: "Curve EN" });
+    const other = add("resist", "Other");
+    const [listed, archived, unpaired] = ["D1", "D2", "D3"].map((label) => add("developer", label));
+    for (const developer of [listed!, archived!]) edit(developer.id, { label: developer.label, resistIds: [other.id, resist.id] });
+    edit(unpaired!.id, { label: "D3", resistIds: [other.id] });
+    fixture.db.prepare("UPDATE step_catalog_options SET retired_at = datetime('now'), retired_by_user_id = 1 WHERE id = ?").run(archived!.id);
+    const already = trail().length;
+    mod.deleteCatalogOption(operator, resist.id, "Curve");
+    const left = trail().slice(already);
+    expect(left.map((row) => [row.action, row.entity_id])).toEqual([
+      ["catalog_entry.erased", resist.id],
+      ["catalog_entry.edited", listed!.id],
+      ["catalog_entry.edited", archived!.id],
+    ]);
+    for (const row of left.slice(1)) {
+      expect(row).toMatchObject({
+        actor: `user:${operator.userId}`,
+        before: { pairedResistIds: [resist.id, other.id], names: { [resist.id]: { label: "Curve", labelEn: "Curve EN" } } },
+        after: { pairedResistIds: [other.id] },
+      });
+    }
+  });
+
   it("records a picture by what its bytes are", () => {
     const resist = add("resist", "R1");
     mod.storeCatalogImage(operator, resist.id, "curve.png", png(1));
@@ -198,5 +226,22 @@ describe("what leaves nothing", () => {
     expect(() => mod.deleteCatalogOption(operator, metal.id, "Ti")).toThrow("no trail");
     expect(() => add("metal", "Au")).toThrow("no trail");
     expect(mod.offeredOptions(operator).metal.map((entry) => entry.label)).toEqual(["Ti"]);
+  });
+
+  it("leaves the disk as it was when a picture cannot be recorded", () => {
+    const resist = add("resist", "R1");
+    mod.storeCatalogImage(operator, resist.id, "curve.png", png(1));
+    const stored = () => readdirSync(catalogStorageRoot()).filter((name) => name.startsWith(`o${resist.id}-`)).sort();
+    const held = stored();
+    // A file from before, under the name the next upload builds for these bytes.
+    const lying = `o${resist.id}-${createHash("sha256").update(png(3)).digest("hex").slice(0, 16)}.png`;
+    writeFileSync(path.join(catalogStorageRoot(), lying), png(3));
+    fixture.db.exec(
+      "CREATE TRIGGER no_trail BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT, 'no trail'); END",
+    );
+    for (const fill of [2, 3]) {
+      expect(() => mod.storeCatalogImage(operator, resist.id, "curve.png", png(fill))).toThrow("no trail");
+    }
+    expect(stored()).toEqual([...held, lying].sort());
   });
 });
