@@ -54,6 +54,12 @@ export const RELEASES: readonly Release[] = [
         ko: "공정 플로우 편집기: ‘플로우 PDF’, ‘링크 공유’, ‘JSON 받기’를 제목 줄 오른쪽 끝의 ⁝ 메뉴로 모았습니다.",
         en: "Flow editor: Flow PDF, Share link and Get JSON are now in the ⁝ menu at the right end of the title row.",
       },
+      {
+        kind: "changed",
+        date: "2026-12-31",
+        ko: "공정 설명과 안내 문구: ‘이 랩’, ‘랩’으로 적던 곳을 ‘우리 연구실’, ‘레이아웃 템플릿’처럼 알기 쉬운 말로 바꿨습니다.",
+        en: "Process descriptions and hints: places that said “this lab” or “the lab template” now say “our lab” and “the layout template”.",
+      },
       // ── 플로우 파일 ──
       {
         kind: "added",

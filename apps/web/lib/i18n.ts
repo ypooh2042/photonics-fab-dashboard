@@ -364,8 +364,8 @@ export const dictionary = {
   // an empty box and the convention lived in prose, so the number was typed from
   // memory every time. The box opens on it and says where it comes from.
   betaLayoutsConvertGapHint: {
-    ko: "이 랩은 SiN 300 nm 기준으로 5 µm를 씁니다. 레이아웃 설계 규약의 생성 규칙이고, 다른 막이나 다른 선폭이면 값을 바꾸세요.",
-    en: "This lab uses 5 µm for SiN 300 nm. It is a generation rule in the layout design rules, so change it for another film or another linewidth.",
+    ko: "우리 연구실은 SiN 300 nm 기준으로 5 µm를 씁니다. 레이아웃 설계 규약의 생성 규칙이고, 다른 막이나 다른 선폭이면 값을 바꾸세요.",
+    en: "Our lab uses 5 µm for SiN 300 nm. It is a generation rule in the layout design rules, so change it for another film or another linewidth.",
   },
   betaLayoutsConvertPickLayer: {
     ko: "변환할 레이어를 하나 이상 고르세요. 고르지 않은 레이어는 그대로 복사됩니다.",
@@ -376,8 +376,8 @@ export const dictionary = {
   // marker layer to untick it, and here nothing is ticked to start with and
   // converting either of them is the one gesture this dialog must not offer.
   betaLayoutsConvertTemplateNote: {
-    ko: "정렬 마커와 필드 블록 레이어는 목록에 없습니다. 랩 템플릿이 그린 것이라 변환 대상이 아닙니다.",
-    en: "The align-marker and field-block layers are not on this list. The lab template drew them, so they are not what this converts.",
+    ko: "정렬 마커와 필드 블록 레이어는 목록에 없습니다. 레이아웃 템플릿이 그린 것이라 변환 대상이 아닙니다.",
+    en: "The align-marker and field-block layers are not on this list. The layout template drew them, so they are not what this converts.",
   },
   betaLayoutsConvertNoLayer: {
     ko: "변환할 레이어가 없습니다. 이 레이아웃이 그리는 레이어가 모두 정렬 마커나 필드 블록입니다.",
@@ -3821,8 +3821,8 @@ export const dictionary = {
      is written and is now drawn, so a frame that is blank is a frame whose dose
      took the field blocks, or whose layout draws nothing but the template. */
   betaFlowExposureLayersAllTemplate: {
-    ko: "그릴 패턴이 없습니다. 이 도즈가 가져가는 레이어가 모두 랩 템플릿이 그린 것입니다.",
-    en: "There is no pattern to draw. Every layer this dose takes was drawn by the lab template.",
+    ko: "그릴 패턴이 없습니다. 이 도즈가 가져가는 레이어가 모두 레이아웃 템플릿이 그린 것입니다.",
+    en: "There is no pattern to draw. Every layer this dose takes was drawn by the layout template.",
   },
   // Unit 98, as unit D leaves it and as the photolitho step still reads it. The
   // card chooses which layers the step's one dose writes, and after unit H it
@@ -4011,8 +4011,8 @@ export const dictionary = {
   // holding it: 전자빔리소그래피는 어차피 날짜 지정만 하고 시작 시각 지정을
   // 안하는데 뭐하러 시간을 넣었어.
   betaTimetableIntro: {
-    ko: "랩이 정기적으로 내보내는 run의 주기와 요일입니다. 요일은 시작일이 정합니다.",
-    en: "How often each of the lab's standing runs goes out. The weekday is the start date's.",
+    ko: "우리 연구실이 정기적으로 내보내는 run의 주기와 요일입니다. 요일은 시작일이 정합니다.",
+    en: "How often each of our lab's standing runs goes out. The weekday is the start date's.",
   },
   // WHAT A SAVE DOES, AND NOTHING ABOUT WHAT TO DO AFTERWARDS.
   //
