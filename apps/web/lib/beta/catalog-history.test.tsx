@@ -63,9 +63,10 @@ describe("reading the catalog's trail", () => {
 
     expect(read("material").map(({ who, what, catalog: list, entry }) => [who, what, list, entry])).toEqual([
       ["운영자", "삭제", "레지스트 및 기타 보호제", "R1"],
-      ["운영자", "그림", "레지스트 및 기타 보호제", "R1"],
-      ["운영자", "등록", "레지스트 및 기타 보호제", "R1"],
+      ["운영자", "이미지 올림", "레지스트 및 기타 보호제", "R1"],
+      ["운영자", "추가", "레지스트 및 기타 보호제", "R1"],
     ]);
+    expect(read("material", "en").map((line) => line.what)).toEqual(["Deleted", "Uploaded image", "Added"]);
     expect(read("unit").map((line) => line.entry)).toEqual(["mTorr"]);
     expect(read("recipe")).toEqual([]);
     expect(newest("material", "en")).toMatchObject({ who: "Operator", what: "Deleted", entry: "Resist one" });
@@ -101,7 +102,7 @@ describe("reading the catalog's trail", () => {
     const solution = add("cleaning_chemistry", "SPM", { labelEn: "Piranha" });
     fixture.db.prepare("UPDATE step_catalog_options SET retired_at = datetime('now'), retired_by_user_id = 1 WHERE id = ?").run(solution.id);
     add("cleaning_chemistry", "SPM");
-    expect(newest("material")).toMatchObject({ what: "되살림", changes: ["영문 이름: Piranha → 비어 있음"] });
+    expect(newest("material")).toMatchObject({ what: "복원", changes: ["영문 이름: Piranha → 비어 있음"] });
   });
 
   it("says a list changed without spelling it out, emptied or not", () => {
@@ -191,19 +192,26 @@ describe("the history under a tab", () => {
     const button = body.querySelector("button")!;
     const shut = { said: said(), expanded: button.getAttribute("aria-expanded") };
     act(() => button.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-    const opened = { said: said(), expanded: button.getAttribute("aria-expanded") };
+    const opened = {
+      said: said(),
+      expanded: button.getAttribute("aria-expanded"),
+      rows: Array.from(body.querySelectorAll("ol > li"), (row) =>
+        Array.from(row.children, (cell) => cell.textContent!.replaceAll("\u00a0", " ")),
+      ),
+    };
     act(() => root.unmount());
     vi.unstubAllGlobals();
     return { shut, opened };
   }
 
-  it("opens on a press and prints each line's facts and changes", async () => {
-    const { shut, opened } = await draw([LINE]);
+  it("leads with time and author and keeps the changed values with their own entry", async () => {
+    const { shut, opened } = await draw([LINE, { ...LINE, id: 2, what: "추가", changes: [] }]);
     expect(shut).toEqual({ said: "수정 기록", expanded: "false" });
     expect(opened.expanded).toBe("true");
-    for (const said of ["박막 · SiN", "2026-03-02 00:30 · 운영자 · 수정", ...LINE.changes]) {
-      expect(opened.said).toContain(said);
-    }
+    expect(opened.rows).toEqual([
+      [LINE.when, LINE.who, "박막 · SiN", "수정", LINE.changes.join("")],
+      [LINE.when, LINE.who, "박막 · SiN", "추가"],
+    ]);
     expect(opened.said).not.toContain("최근");
   });
 

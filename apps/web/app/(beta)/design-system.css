@@ -4627,6 +4627,9 @@
      designer, Korean      820px      admin, Korean     1017px
      designer, English     979px      admin, English    1182px
 
+   Process operator, six destinations, measured on 2027-01-01:
+     Korean 916px, English 1085px.
+
    When these were first taken a designer saw four destinations and the site
    admin seven, so one number was either too high for the four or too low for
    the seven. `:has()` asks which row this is: five or more destinations is the
@@ -7941,6 +7944,79 @@
 .beta-root .catalog-tabs > .text-link-nav[aria-current="page"] {
   border-block-end-color: var(--color-primary);
   color: var(--color-primary);
+}
+
+/* The catalog trail shares columns across edits. Keep the name and the
+   author bounded so one long value cannot push the other columns away.
+   On phones the first line answers when and who, the second what happened.
+   A field change starts under its entry until it fits beside the action. */
+.beta-root .catalog-history-note {
+  margin-block-start: var(--space-xs);
+  text-wrap: pretty;
+}
+
+.beta-root .catalog-history {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  column-gap: var(--space-sm);
+  margin-block-start: var(--space-xs);
+  list-style: none;
+}
+
+.beta-root .catalog-history > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  row-gap: var(--space-xxs);
+  padding-block: var(--space-xs);
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.beta-root .catalog-history-time {
+  color: var(--color-ink-muted-48);
+  font-variant-numeric: tabular-nums;
+}
+
+.beta-root .catalog-history-entry {
+  color: var(--color-body);
+}
+
+.beta-root .catalog-history-changes {
+  grid-column: 1 / -1;
+  border-inline-start: 1px solid var(--color-hairline);
+  padding-inline-start: var(--space-sm);
+}
+
+@media (width < 735px) {
+  .beta-root .catalog-history-time + span,
+  .beta-root .catalog-history-entry {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 735px) {
+  .beta-root .catalog-history {
+    /* A change spans the last two tracks here. With max-content on the
+       last one, a pair of 64-character names widened it to 1194px at 735.
+       Allow 7rem for “Uploaded image” (109px) and wrap the values below. */
+    grid-template-columns: max-content fit-content(10rem) fit-content(20rem) minmax(7rem, 1fr);
+    column-gap: var(--space-lg);
+  }
+
+  .beta-root .catalog-history-changes {
+    grid-column: 3 / -1;
+  }
+}
+
+@media (min-width: 1069px) {
+  .beta-root .catalog-history {
+    grid-template-columns: max-content fit-content(10rem) fit-content(20rem) max-content 1fr;
+  }
+
+  .beta-root .catalog-history-changes {
+    grid-column: 5;
+  }
 }
 
 /* Unit H, one group of an e-beam step's exposures: its dose and the layers that

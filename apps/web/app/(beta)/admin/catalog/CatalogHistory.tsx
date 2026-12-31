@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import type { CatalogHistoryLine } from "@/lib/beta/catalog-history";
-import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
-import { RECORD, RECORD_FACTS, RECORD_LIST, RECORD_NAME } from "@/lib/beta/record-shape";
+import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import { ChevronLeftIcon } from "../../glyphs";
 
 /**
@@ -40,25 +39,31 @@ export default function CatalogHistory({
         </button>
       </h2>
       {!open ? null : lines.length === 0 ? (
-        <p className="meta">{t("betaCatalogHistoryEmpty")}</p>
+        <p className="meta catalog-history-note">{t("betaCatalogHistoryEmpty")}</p>
       ) : (
         <>
           {lines.length < limit ? null : (
-            <p className="meta">{t("betaCatalogHistoryLimit").replace("{count}", String(limit))}</p>
+            <p className="meta catalog-history-note">
+              {t("betaCatalogHistoryLimit").replace("{count}", String(limit))}
+            </p>
           )}
-          <div className={RECORD_LIST}>
+          <ol className="catalog-history">
             {lines.map((line) => (
-              <div className={RECORD} key={line.id}>
-                <p className={RECORD_NAME}>{`${line.catalog}${FACT_SEPARATOR}${line.entry}`}</p>
-                <p className={`${RECORD_FACTS} meta`}>{factRun([line.when, line.who, line.what])}</p>
-                {line.changes.map((change) => (
-                  <p className="meta" key={change}>
-                    {change}
-                  </p>
-                ))}
-              </div>
+              <li className="meta" key={line.id}>
+                <span className="catalog-history-time">{line.when}</span>
+                <span>{line.who}</span>
+                <span className="catalog-history-entry">{`${line.catalog}${FACT_SEPARATOR}${line.entry}`}</span>
+                <span className="caption-strong">{line.what}</span>
+                {line.changes.length > 0 && (
+                  <div className="catalog-history-changes">
+                    {line.changes.map((change) => (
+                      <p key={change}>{change}</p>
+                    ))}
+                  </div>
+                )}
+              </li>
             ))}
-          </div>
+          </ol>
         </>
       )}
     </div>

@@ -562,7 +562,7 @@ export const dictionary = {
 
   betaErrCatalogEntryChanged: {
     ko: "그 사이 다른 사람이 이 항목을 고치거나 지워서 반영하지 않았습니다. 양식을 닫고 다시 열면 지금 내용이 보입니다.",
-    en: "Someone else edited or deleted this entry in the meantime, so nothing was changed. Close the form and open it again to see what it says now.",
+    en: "Someone else edited or deleted this entry. Your changes weren’t applied. Reopen the form to see the latest version.",
   },
   betaErrCatalogImageTooLarge: {
     ko: "이미지가 너무 큽니다. 4 MiB까지 올릴 수 있습니다.",
@@ -870,12 +870,12 @@ export const dictionary = {
     en: "No edits recorded yet. Changes made before recording started are not listed.",
   },
   betaCatalogHistoryLimit: { ko: "최근 {count}건만 보입니다.", en: "Only the latest {count} are listed." },
-  betaCatalogHistoryAdded: { ko: "등록", en: "Added" },
-  betaCatalogHistoryRevived: { ko: "되살림", en: "Restored" },
+  betaCatalogHistoryAdded: { ko: "추가", en: "Added" },
+  betaCatalogHistoryRevived: { ko: "복원", en: "Restored" },
   betaCatalogHistoryEdited: { ko: "수정", en: "Edited" },
   betaCatalogHistoryArchived: { ko: "보관", en: "Archived" },
   betaCatalogHistoryErased: { ko: "삭제", en: "Deleted" },
-  betaCatalogHistoryPictured: { ko: "그림", en: "Picture" },
+  betaCatalogHistoryPictured: { ko: "이미지 올림", en: "Uploaded image" },
   betaCatalogHistoryListChanged: { ko: "바뀜", en: "changed" },
   betaCatalogHistoryBlank: { ko: "비어 있음", en: "blank" },
   betaCatalogHistoryTicked: { ko: "체크함", en: "ticked" },
