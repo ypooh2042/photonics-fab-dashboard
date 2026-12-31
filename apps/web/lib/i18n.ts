@@ -560,6 +560,10 @@ export const dictionary = {
   // quantity.
   betaCatalogUnit: { ko: "단위", en: "Units" },
 
+  betaErrCatalogChoiceUnlisted: {
+    ko: "고른 항목이 그 사이 목록에서 빠져 저장하지 않았습니다. 적은 내용은 그대로 있으니, 항목을 다시 고른 뒤 저장해주세요.",
+    en: "Something you picked has left the list, so nothing was saved. What you typed is still here. Pick again, then save.",
+  },
   betaErrCatalogEntryChanged: {
     ko: "그 사이 다른 사람이 이 항목을 고치거나 지워서 반영하지 않았습니다. 양식을 닫고 다시 열면 지금 내용이 보입니다.",
     en: "Someone else edited or deleted this entry. Your changes weren’t applied. Reopen the form to see the latest version.",
@@ -792,6 +796,10 @@ export const dictionary = {
   },
   betaCatalogEdit: { ko: "항목 수정", en: "Edit entry" },
   betaCatalogImagePick: { ko: "이미지 선택", en: "Choose an image" },
+  betaCatalogImageOvertaken: {
+    ko: "항목은 저장했지만, 그 사이 다른 사람이 이 항목을 바꿔서 이미지는 올리지 않았습니다. 지금 내용을 확인한 뒤 다시 올려주세요.",
+    en: "The entry was saved, but somebody else changed it before the image went up, so the image was not added. Check what the entry says now, then upload again.",
+  },
   betaCatalogImageRefused: {
     ko: "항목은 저장했지만 이미지는 받지 못했습니다. 전에 올린 이미지는 그대로입니다.",
     en: "The entry was saved and the picture was not. The one already stored is untouched.",

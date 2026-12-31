@@ -591,12 +591,13 @@ describe("renaming an entry", () => {
    * adding it back, which is a different row whenever nothing had used it yet.
    */
   it("writes the fields the manager edited, and clears a box they emptied", () => {
+    const mask = mod.addCatalogOption(admin, mod.newCatalogOptionSchema.parse({ catalogKey: "resist", label: "AZ5214" })).option;
     const recipe = mod.addCatalogOption(
       admin,
       mod.newCatalogOptionSchema.parse({
         catalogKey: "etch_chemistry",
         label: "SiN_DH",
-        details: { etches: "SiN", selectivities: [{ resist: { kind: "listed", optionId: 1 } }], rfPowerW: 50 },
+        details: { etches: "SiN", selectivities: [{ resist: { kind: "listed", optionId: mask.id } }], rfPowerW: 50 },
       }),
     ).option;
 
@@ -683,7 +684,7 @@ describe("which resists a developer develops", () => {
     const chemistry = add("피라냐");
     const developer = addIn("developer", "ZED-N50");
 
-    expectRefusal(() => pair(developer.id, [chemistry.id]), "invalid_input");
+    expectRefusal(() => pair(developer.id, [chemistry.id]), "catalog_choice_unlisted");
     expect(pairedOf(developer.id)).toEqual([]);
   });
 
@@ -1104,7 +1105,7 @@ describe("the pen, which stores the whole entry at once", () => {
     const solvent = add("피라냐");
     const developer = addIn("developer", "ZED-N50");
 
-    expectRefusal(() => save(developer.id, { label: "틀린 이름", resistIds: [solvent.id] }), "invalid_input");
+    expectRefusal(() => save(developer.id, { label: "틀린 이름", resistIds: [solvent.id] }), "catalog_choice_unlisted");
 
     expect(mod.resolveOptions([developer.id]).get(developer.id)?.label).toBe("ZED-N50");
     expect(pairedOf(developer.id)).toEqual([]);
@@ -1207,7 +1208,7 @@ describe("the pen, which stores the whole entry at once", () => {
     recordNaming(zep.id);
     mod.deleteCatalogOption(admin, zep.id, "ZEP520A");
 
-    expectRefusal(() => save(developer.id, { label: "ZED-N50", resistIds: [zep.id] }), "invalid_input");
+    expectRefusal(() => save(developer.id, { label: "ZED-N50", resistIds: [zep.id] }), "catalog_choice_unlisted");
     expect(pairedOf(developer.id)).toEqual([]);
   });
 

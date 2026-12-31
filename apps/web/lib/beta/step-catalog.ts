@@ -10,6 +10,7 @@ import {
   recordEntryChange,
   type CatalogEntryVersion,
 } from "./catalog-entry-state";
+import { picksOf, refuseUnlistedPicks, type CatalogPick } from "./catalog-choices";
 import { catalogFileOf, removeCatalogFileBytes } from "./catalog-files";
 import { nextEntryId } from "./catalog-ids";
 import { choiceSchema, listedChoice, listedIdOf } from "./choice";
@@ -626,6 +627,8 @@ export function addCatalogOption(
 
     if (target !== null) {
       const before = readEntryState(db, target.id);
+      if (before === null) throw new Error("the archived row vanished inside its own transaction");
+      refuseUnlistedPicks(db, picksOf(input.catalogKey, input.details), picksOf(input.catalogKey, before.details));
       // The two names are taken literally and the measured curve is not. A
       // name is the identity the manager just typed, so a blank English box
       // means no English name exactly as it does on a fresh entry. A spin
@@ -649,6 +652,7 @@ export function addCatalogOption(
       return { option: readOption(db, target.id), revived: true };
     }
 
+    refuseUnlistedPicks(db, picksOf(input.catalogKey, input.details), []);
     const id = nextEntryId(db);
     db.prepare(
       `INSERT INTO step_catalog_options (id, catalog_key, label, label_en, details_json, spin_curve_json, created_by_user_id)
@@ -749,6 +753,8 @@ export function renameCatalogOption(
     if (input.resistIds !== undefined && before.catalogKey !== "developer") {
       throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
     }
+    const written = details.data as CatalogDetails;
+    refuseUnlistedPicks(db, picksOf(before.catalogKey, written), picksOf(before.catalogKey, before.details));
 
     try {
       // The whole object, not a patch. This form shows every box with what the
@@ -768,11 +774,11 @@ export function renameCatalogOption(
       ).run(
         input.label,
         input.labelEn,
-        JSON.stringify(details.data),
+        JSON.stringify(written),
         input.spinCurve === undefined || input.spinCurve === null ? null : JSON.stringify(input.spinCurve),
         id,
       );
-      // Inside this transaction, so a pairing naming an entry that is not a
+      // Inside this transaction, so a pairing naming an entry that is no longer a
       // listed resist takes the names back out with it. Half a saved pen is the
       // state the pen exists to make unreachable.
       if (input.resistIds !== undefined) setDeveloperResists(editor, id, { resistIds: input.resistIds });
@@ -1017,15 +1023,9 @@ export function setDeveloperResists(
       throw new AccountError("not_found");
     }
 
-    const held = new Set(developer.pairedResistIds);
     const wanted = [...new Set(input.resistIds)];
-    for (const resistId of wanted) {
-      const resist = readOption(db, resistId);
-      if (resist.catalogKey !== "resist") throw new AccountError("invalid_input", { optionId: resistId });
-      if (resist.retiredAt !== null && !held.has(resistId)) {
-        throw new AccountError("invalid_input", { optionId: resistId });
-      }
-    }
+    const asPick = (id: CatalogOptionId): CatalogPick => ({ takes: ["resist"], id });
+    refuseUnlistedPicks(db, wanted.map(asPick), developer.pairedResistIds.map(asPick));
 
     db.prepare("DELETE FROM developer_resists WHERE developer_option_id = ?").run(developerId);
     const insert = db.prepare(

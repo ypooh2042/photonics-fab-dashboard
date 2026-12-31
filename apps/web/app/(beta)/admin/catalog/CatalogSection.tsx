@@ -288,7 +288,14 @@ interface Draft {
 type Message =
   | { readonly kind: "revived" }
   /** The entry saved and its picture did not, which is the one way this form's save lands on half of what it held. */
-  | { readonly kind: "imageRefused" }
+  | { readonly kind: "imageRefused"; readonly reason: DictKey }
+  /**
+   * The same half save, refused because somebody else changed the entry in
+   * between. Its own sentence and no reason beside it: the server's says that
+   * nothing was applied and that the form should be closed, and here the entry
+   * is saved and the form already is.
+   */
+  | { readonly kind: "imageOvertaken" }
   /**
    * `unpaired` is D21 and `stranded` is D194, and one erase can produce both at
    * once on different developers. The two say opposite things, which is why
@@ -308,9 +315,14 @@ type Message =
       readonly stranded: readonly string[];
     };
 
-/** Whether two readings are of one entry. An erased entry's id goes to the next one registered, so the id alone does not say. */
-function isSameEntry(left: ManagedOption, right: ManagedOption): boolean {
-  return left.id === right.id && left.createdAt === right.createdAt;
+/**
+ * Why the last command did not happen, and which of the forms sent it. The add
+ * form, the pen and an armed delete can be on screen together, and a refusal
+ * under a button nobody pressed reads as an answer about that button.
+ */
+interface Refusal {
+  readonly from: "add" | "pen" | "delete";
+  readonly key: DictKey;
 }
 
 export default function CatalogSection({
@@ -403,8 +415,7 @@ export default function CatalogSection({
   // and starts tabbing from the top of the page again. One ref and not one per
   // row, because only one row is ever armed.
   const canRef = useRef<HTMLButtonElement>(null);
-  const [failure, setFailure] = useState<PostFailure | null>(null);
-  const [problem, setProblem] = useState<LocalProblem | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   // One triple and not one per row, because only one pen is ever open, and the
   // add form and the pen never draw the same box at the same time.
@@ -487,8 +498,7 @@ export default function CatalogSection({
   }
 
   function clearMessages() {
-    setFailure(null);
-    setProblem(null);
+    setRefusal(null);
     setMessage(null);
   }
 
@@ -576,10 +586,20 @@ export default function CatalogSection({
     startRefresh(() => router.refresh());
   }
 
-  /** Shows a refusal and, when somebody else moved the entry, reads the list again so that reopening shows what they did. */
-  function refuse(refusal: PostFailure) {
-    setFailure(refusal);
-    if (refusal.key === ACCOUNT_ERROR_KEYS.catalog_entry_changed) refreshList();
+  /**
+   * Shows a refusal in the form that asked. When somebody else moved the entry,
+   * or one it picked, the list is read again, so that reopening shows what they
+   * did and a box stops offering what has left.
+   */
+  function refuse(from: Refusal["from"], failure: PostFailure) {
+    setRefusal({ from, key: failure.key });
+    if (failure.key === ACCOUNT_ERROR_KEYS.catalog_entry_changed || failure.key === ACCOUNT_ERROR_KEYS.catalog_choice_unlisted) {
+      refreshList();
+    }
+  }
+
+  function refusalNotice(from: Refusal["from"]) {
+    return refusal?.from === from ? <p className="notice notice-error">{t(refusal.key)}</p> : null;
   }
 
   /** The catalog and the entry, which is what makes one control's name its own on this page. */
@@ -599,25 +619,25 @@ export default function CatalogSection({
 
     const reading = readSpinCurveText(spinCurveText);
     if (reading.kind === "unreadable") {
-      setProblem("spin_curve_unreadable");
+      setRefusal({ from: "add", key: problemKeys.spin_curve_unreadable });
       return;
     }
     if (gasFlowsIncomplete(gasFlowsOf(details.gases))) {
-      setProblem("gas_unnamed");
+      setRefusal({ from: "add", key: problemKeys.gas_unnamed });
       return;
     }
     const selectivity = selectivityProblemFor(details);
     if (selectivity !== null) {
-      setProblem(selectivity);
+      setRefusal({ from: "add", key: problemKeys[selectivity] });
       return;
     }
     if (stagesUnnamed(details)) {
-      setProblem("stage_unnamed");
+      setRefusal({ from: "add", key: problemKeys.stage_unnamed });
       return;
     }
     const choiceProblem = choiceProblemFor(detailFields, details);
     if (choiceProblem !== null) {
-      setProblem(choiceProblem);
+      setRefusal({ from: "add", key: problemKeys[choiceProblem] });
       return;
     }
 
@@ -632,7 +652,7 @@ export default function CatalogSection({
     setBusy(false);
 
     if (!result.ok) {
-      setFailure(result.failure);
+      refuse("add", result.failure);
       return;
     }
     // Cleared only on success, so a refused name is still in the box and the
@@ -676,28 +696,28 @@ export default function CatalogSection({
 
     const reading = readSpinCurveText(draft.spinCurveText);
     if (reading.kind === "unreadable") {
-      setProblem("spin_curve_unreadable");
+      setRefusal({ from: "pen", key: problemKeys.spin_curve_unreadable });
       return;
     }
     // Read here rather than left to the route, for the reason the curve is: the
     // server can only answer that the values are wrong and this box knows which
     // row is empty.
     if (gasFlowsIncomplete(gasFlowsOf(draft.details.gases))) {
-      setProblem("gas_unnamed");
+      setRefusal({ from: "pen", key: problemKeys.gas_unnamed });
       return;
     }
     const selectivity = selectivityProblemFor(draft.details);
     if (selectivity !== null) {
-      setProblem(selectivity);
+      setRefusal({ from: "pen", key: problemKeys[selectivity] });
       return;
     }
     if (stagesUnnamed(draft.details)) {
-      setProblem("stage_unnamed");
+      setRefusal({ from: "pen", key: problemKeys.stage_unnamed });
       return;
     }
     const choiceProblem = choiceProblemFor(detailFields, draft.details);
     if (choiceProblem !== null) {
-      setProblem(choiceProblem);
+      setRefusal({ from: "pen", key: problemKeys[choiceProblem] });
       return;
     }
 
@@ -713,12 +733,12 @@ export default function CatalogSection({
       ...(catalogKey === "resist"
         ? { spinCurve: reading.kind === "points" ? reading.points : null }
         : {}),
-      ...(catalogKey === "developer" ? { resistIds: draft.resistIds } : {}),
+      ...(catalogKey === "developer" ? { resistIds: pairingOf(draft) } : {}),
     });
 
     if (!result.ok) {
       setBusy(false);
-      refuse(result.failure);
+      refuse("pen", result.failure);
       return;
     }
 
@@ -735,11 +755,13 @@ export default function CatalogSection({
       if (!upload.ok) {
         setBusy(false);
         // The pen closes, because the entry is saved and reopening it would
-        // offer to save it again. What did not land is said out loud instead,
-        // beside the reason the server gave.
+        // offer to save it again. What did not land is said out loud instead.
         setRenaming(null);
-        setFailure(upload.failure);
-        setMessage({ kind: "imageRefused" });
+        setMessage(
+          upload.failure.key === ACCOUNT_ERROR_KEYS.catalog_entry_changed
+            ? { kind: "imageOvertaken" }
+            : { kind: "imageRefused", reason: upload.failure.key },
+        );
         refreshList();
         return;
       }
@@ -765,7 +787,7 @@ export default function CatalogSection({
     if (!result.ok) {
       // Left armed, so the message confirmBlock renders lands under the warning
       // that asked rather than at the foot of eight catalogs.
-      refuse(result.failure);
+      refuse("delete", result.failure);
       return;
     }
     const name = labelFor(option, lang);
@@ -794,6 +816,7 @@ export default function CatalogSection({
   function messageFor(said: Message) {
     if (said.kind === "revived") return t("betaCatalogRevived");
     if (said.kind === "imageRefused") return t("betaCatalogImageRefused");
+    if (said.kind === "imageOvertaken") return t("betaCatalogImageOvertaken");
     // D21. The second clause only when the erase actually reopened somebody,
     // which is a resist that was the whole of some developer's pairing. Every
     // other erase on this page says the one sentence it always said.
@@ -906,11 +929,10 @@ export default function CatalogSection({
           </>
         ) : null}
         {catalogKey === "developer" ? pairingBoxes(option, draft) : null}
-        {problem === null ? null : <p className="notice notice-error">{t(problemKeys[problem])}</p>}
         {/* In the form rather than at the foot of eight catalogs, because a
             refused file and a refused name are both answers about a box that
             is on screen right here. */}
-        {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
+        {refusalNotice("pen")}
         <div className="record-actions">
           <SaveButton
             subject={entryName(option)}
@@ -1289,7 +1311,7 @@ export default function CatalogSection({
             {t("cancel")}
           </button>
         </div>
-        {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
+        {refusalNotice("delete")}
       </>
     );
   }
@@ -1318,9 +1340,23 @@ export default function CatalogSection({
     });
   }
 
+  /**
+   * The pairing this pen saves: the ticks on screen, and what the developer
+   * already had that has no box.
+   *
+   * A resist ticked here that somebody then took off the list has no box to
+   * untick either, and the server refuses it every time, so it goes with its box
+   * once the list has been read again.
+   */
+  function pairingOf(draft: Draft): readonly CatalogOptionId[] {
+    return draft.resistIds.filter(
+      (id) => draft.opened.pairedResistIds.includes(id) || resists.some((resist) => resist.id === id),
+    );
+  }
+
   function pairingBoxes(option: CatalogOption, draft: Draft) {
     if (resists.length === 0) return <p className="meta">{t("betaCatalogPairNoResists")}</p>;
-    const carried = draft.resistIds.filter((id) => !resists.some((resist) => resist.id === id)).length;
+    const carried = pairingOf(draft).filter((id) => !resists.some((resist) => resist.id === id)).length;
     return (
       <>
         <p className="caption-strong">{t("betaCatalogPairHeading")}</p>
@@ -1396,8 +1432,8 @@ export default function CatalogSection({
   }
 
   function optionRow(option: ManagedOption) {
-    const draft = renaming !== null && isSameEntry(renaming.opened, option) ? renaming : null;
-    const armed = arming !== null && isSameEntry(arming, option);
+    const draft = renaming?.opened.id === option.id ? renaming : null;
+    const armed = arming?.id === option.id;
 
     // Keep the stored values distinct from defaults implied by missing settings.
     const values = describeDetails(catalogKey, option.details as CatalogDetails, t, nameEntryChoice);
@@ -1437,7 +1473,7 @@ export default function CatalogSection({
     return (
       <div
         className={NESTED_RECORD}
-        key={`${option.id} ${option.createdAt}`}
+        key={option.id}
         /* On the row and not on the two runs of buttons separately, because
            the row is the one element both halves of the question live in. */
         onKeyDown={(event) => {
@@ -1510,7 +1546,7 @@ export default function CatalogSection({
   // The entry a form is open on stays drawn after somebody else takes it off the
   // list, because what was typed and the refusal are both in that form.
   const open = renaming?.opened ?? arming;
-  const rows = open === null || options.some((option) => isSameEntry(option, open)) ? options : [...options, open];
+  const rows = open === null || options.some((option) => option.id === open.id) ? options : [...options, open];
 
   return (
     <div className={RECORD}>
@@ -1622,8 +1658,7 @@ export default function CatalogSection({
             </>
           ) : null}
           {catalogKey === "resist" ? spinCurveBox(spinCurveText, setSpinCurveText) : null}
-          {problem === null ? null : <p className="notice notice-error">{t(problemKeys[problem])}</p>}
-          {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
+          {refusalNotice("add")}
           <div className="record-actions">
             <button
               className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
@@ -1646,12 +1681,9 @@ export default function CatalogSection({
         </form>
       ) : null}
 
-      {/* Not while a row is armed or a pen is open: both render the refusal
-          beside the control that asked for it, and the foot of eight catalogs
-          is too far from the row to read against. */}
-      {failure && !adding && arming === null && renaming === null ? (
-        <p className="notice notice-error">{t(failure.key)}</p>
-      ) : null}
+      {/* The one refusal with no form left to say it in: the pen closed on the
+          entry it saved. */}
+      {message?.kind === "imageRefused" ? <p className="notice notice-error">{t(message.reason)}</p> : null}
       {message === null ? null : <p className="notice">{messageFor(message)}</p>}
     </div>
   );

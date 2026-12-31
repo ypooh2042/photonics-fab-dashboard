@@ -210,7 +210,7 @@ describe("what leaves nothing", () => {
     const before = trail();
     expect(() => add("developer", "D1")).toThrow("catalog_option_exists");
     expect(() => edit(other.id, { label: "D1" })).toThrow("catalog_option_exists");
-    expect(() => edit(kept.id, { label: "D9", resistIds: [metal.id] })).toThrow("invalid_input");
+    expect(() => edit(kept.id, { label: "D9", resistIds: [metal.id] })).toThrow("catalog_choice_unlisted");
     expect(() => mod.deleteCatalogOption(operator, kept.id, "nope")).toThrow("confirmation_name_mismatch");
     expect(() => mod.storeCatalogImage(operator, metal.id, "curve.png", png(1))).toThrow("invalid_input");
     expect(trail()).toEqual(before);

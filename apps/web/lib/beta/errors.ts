@@ -29,6 +29,7 @@ export type AccountErrorCode =
   // Its own code beside stale_state, because the remedy differs: the list on
   // screen is refreshed for them, and what they have to do is reopen the form.
   | "catalog_entry_changed"
+  | "catalog_choice_unlisted"
   | "catalog_image_unreadable"
   | "catalog_image_too_large"
   // Unit 6, the booking. Appended as one block for the same reason.
@@ -220,6 +221,7 @@ export const STATUS_FOR: Readonly<Record<AccountErrorCode, number>> = {
   internal: 500,
   catalog_option_exists: 409,
   catalog_entry_changed: 409,
+  catalog_choice_unlisted: 409,
   catalog_image_unreadable: 400,
   catalog_image_too_large: 413,
   booking_refused: 409,
@@ -294,6 +296,7 @@ export const ACCOUNT_ERROR_KEYS: Readonly<Record<AccountErrorCode, DictKey>> = {
   internal: "betaErrInternal",
   catalog_option_exists: "betaErrCatalogOptionExists",
   catalog_entry_changed: "betaErrCatalogEntryChanged",
+  catalog_choice_unlisted: "betaErrCatalogChoiceUnlisted",
   catalog_image_unreadable: "betaErrCatalogImageUnreadable",
   catalog_image_too_large: "betaErrCatalogImageTooLarge",
   booking_refused: "betaErrBookingRefused",

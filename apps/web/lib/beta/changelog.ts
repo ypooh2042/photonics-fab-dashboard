@@ -57,8 +57,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "changed",
         date: "2027-01-01",
-        ko: "공정 항목 관리: 양식을 열어 둔 사이에 다른 사람이 같은 항목을 고쳤으면 저장, 삭제, 이미지 올리기를 막고 알려 줍니다. 적어 둔 내용은 양식에 그대로 남습니다.",
-        en: "Process items: if someone else edits an entry while you have its form open, saving, deleting and uploading an image are stopped and you are told. What you typed stays in the form.",
+        ko: "공정 항목 관리: 양식을 열어 둔 사이에 다른 사람이 같은 항목을 고쳤거나 고른 재료가 목록에서 빠졌으면 저장하지 않고 알려 줍니다. 삭제도 마찬가지입니다. 적어 둔 내용은 양식에 그대로 남습니다.",
+        en: "Process items: if someone else edits an entry while you have its form open, or takes a material you picked off the list, the save is stopped and you are told. A delete is stopped the same way. What you typed stays in the form.",
       },
       {
         kind: "fixed",

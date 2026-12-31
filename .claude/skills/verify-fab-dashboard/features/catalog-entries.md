@@ -143,7 +143,17 @@ probe asks for it the same way, through `execFileSync(CF, ["catalog-version", id
 - **Without it** the answer is `409 stale_state`, which is what a window opened
   before the site was updated gets.
 - **With an overtaken one** it is `409 catalog_entry_changed`. To drive that,
-  take the version, change the entry, then send the version you took.
+  take the version, change the entry, then send the version you took. Changing
+  the entry and then changing it back overtakes it too, and so does taking it
+  off the list and registering its name again. Only a save that changes nothing
+  leaves the version as it was.
+
+Two things beside it. **An erased entry's id is never given to the next one**,
+nor a replaced picture's `fileId`, so read an id back and do not count from the
+one before. And **an entry may only be pointed at what is on the list**: a
+resist, a stage's material, a selectivity's mask or a developer's pairing that
+is gone, archived or from another catalog answers `409
+catalog_choice_unlisted`, unless this entry held it already.
 
 ## Driving it with control-fab
 

@@ -889,17 +889,10 @@ const WRITE = {
    * holds every one of them against the step's own, so the two cannot drift
    * silently.
    *
-   * A CHOICE IS CHECKED AGAINST NOTHING BUT ITS SHAPE, AND THAT IS THE STATE
-   * EVERY RECIPE ON THIS SURFACE IS ALREADY IN. `choiceSchema` proves a positive
-   * integer and nothing about whether it names a row, which is exactly what a
-   * cleaning recipe's stage solution and an etch recipe's selectivity resist get
-   * through this same door; `readStackedChoices` in step-catalog.ts closed the
-   * hole for a STEP's stages and says so, and nothing validates a catalog
-   * entry's own details against the rows. The form offers only the live
-   * narrowed list, so reaching it means posting by hand, and the cost is bounded
-   * by what the designer's pane does with such an answer: `readStepMaterials`
-   * refuses a seeded id that names no live row of that catalog, so the step
-   * cannot store it. Closing it for the manager's door is its own unit.
+   * A CHOICE IS CHECKED HERE AGAINST NOTHING BUT ITS SHAPE, because a schema
+   * reads no rows. `choiceSchema` proves a positive integer; whether it names an
+   * entry on the list its box draws on is `refuseUnlistedPicks`' question in
+   * catalog-choices.ts, asked inside the transaction that stores the details.
    */
   ebeam_recipe: z
     .strictObject({
@@ -1940,6 +1933,9 @@ export function hardMasksForStep<T extends { readonly details: CatalogDetails }>
 ): readonly T[] {
   return stepType === "etch" ? films.filter((option) => isHardMask(option.details)) : films;
 }
+
+/** The two catalogs `maskMaterialsOf` below draws on, for a reader that holds an id and no lists. */
+export const SELECTIVITY_CATALOGS: readonly CatalogKey[] = ["resist", "film"];
 
 /**
  * Every entry an etch recipe may state a selectivity against, which is every
