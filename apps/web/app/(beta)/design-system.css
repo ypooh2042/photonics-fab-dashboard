@@ -2762,9 +2762,9 @@
 
 .beta-root .flow-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
+  gap: var(--space-xs) var(--space-sm);
   flex-wrap: wrap;
   padding: var(--space-xs) var(--space-lg);
   border-bottom: 1px solid var(--color-hairline);
@@ -2780,7 +2780,7 @@
 
    `white-space: nowrap` is the whole reason this is a class rather than a span
    of fine print. It shares a line with a chip name that can be 64 characters,
-   and .flow-head wraps, so the name takes the line and the badge drops whole
+   and the facts wrap, so the name takes the line and the badge drops whole
    rather than breaking into two lines of its own.
 
    `.state-badge` IS THE SAME MARK FOR A DIFFERENT FACT, and shares the rule
@@ -5611,7 +5611,7 @@
    against the list's name and not in the column of things that act on rows.
 
    `center` and not `baseline`, which is the one number here that is not
-   obvious. `.flow-head` aligns its pen on the baseline against `.body-strong`,
+   obvious. `.flow-head` centres its pen against `.body-strong`,
    where glyph and text are within a few pixels of each other. This pairs a 20px
    cell with `display-md`, and on the baseline the glyph hangs off the bottom of
    a line box far taller than itself.
@@ -6398,11 +6398,7 @@
 
    The nav tray's popover and the tray's panel, at a menu's size. Everything is
    on the open state for the tray's reason, that an author `display` beats the UA
-   rule hiding a closed popover. `inset: auto` and `margin` undo the UA's centred
-   card, and the anchor hangs it under the ⁝ with its right edge on the ⁝'s, so
-   a menu opened at the right of a card grows into the card and not off it; with
-   no room below it goes above. Pearl and a hairline, the tray's surface, so it
-   reads as a panel over the shelf in both themes. */
+   rule hiding a closed popover. Pearl and a hairline match the tray. */
 .beta-root .layout-tools-menu:popover-open {
   display: grid;
   inset: auto;
@@ -6415,6 +6411,15 @@
   border-radius: var(--rounded-sm);
   background-color: var(--color-surface-pearl);
   color: var(--color-body);
+}
+
+/* Without the anchor both menus landed at the top left. Explicit auto
+   margins restore the centred popover even with the site's margin reset. */
+@supports not (position-area: block-end span-inline-start) {
+  .beta-root .layout-tools-menu:popover-open {
+    inset: 0;
+    margin: auto;
+  }
 }
 
 /* A row at the touch-target minimum the tray's rows keep, in the voice of the
@@ -11300,23 +11305,45 @@
   accent-color: var(--color-primary);
 }
 
-/* Keep the ⁝ at the far edge, away from the pen and tag controls. Reserve
-   the width of both format names so that a download never wraps the head. */
-.beta-root .flow-head {
-  align-items: center;
-  row-gap: var(--space-xs);
+/* Only a completion action can take the tools onto a second line. With
+   just the ⁝, let the name and badges wrap to its left, even at 400px. */
+.beta-root .flow-head:has(.flow-tools > button:only-of-type) {
+  flex-wrap: nowrap;
+}
+
+/* The ⁝ stays at the top. Stretch its column so progress starts below the
+   last line of a long name without covering the name or the badges. */
+.beta-root .flow-tools:has(> button:only-of-type) {
+  align-self: stretch;
+  align-items: flex-start;
 }
 
 .beta-root .flow-tools {
+  position: relative;
+  flex: none;
+  flex-wrap: nowrap;
   margin-inline-start: auto;
   /* Include the glyph's extended hit area in this row. */
   padding-inline-end: var(--space-xxs);
 }
 
+/* Keep the live region mounted and out of the line even when empty.
+   Its painted box sits under the ⁝ where the menu just closed. */
 .beta-root .flow-tools > [role="status"] {
-  inline-size: 9rem;
-  text-align: end;
-  white-space: nowrap;
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-xxs));
+  inset-inline-end: var(--space-xxs);
+  z-index: 1;
+  inline-size: max-content;
+  pointer-events: none;
+}
+
+.beta-root .flow-tools > [role="status"]:not(:empty) {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--rounded-sm);
+  background-color: var(--color-surface-pearl);
+  color: var(--color-body);
 }
 
 /* After a check the heading takes focus. Scroll padding also keeps the last

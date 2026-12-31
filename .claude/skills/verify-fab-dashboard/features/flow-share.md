@@ -5,7 +5,7 @@ A designer chooses ⁝ → 링크 공유 at the head of a flow's page and makes 
 ## Sub-features
 
 - `share-make` makes the link, with the end of its thirty days beside it. What was typed and not yet saved is saved first.
-- `share-again` shows the link the flow already has, with the same end. Every opening reads it from the server, and shows no address while it does or when it cannot.
+- `share-again` shows the link the flow already has, with the same end. Every opening reads it from the server, and shows no address while it does or when it cannot. `useFlowShare.tsx` stays mounted as the menu closes and reopens.
 - `share-copy` copies the address, and leaves it selected when the browser blocks the copy.
 - `share-stop` shuts the link. Making another gives a new address and the old one stays shut. It stops only the link the popup shows.
 - `share-stale` is a tab left open. Its stop does not reach a link made since, and says so; its presses do not reach a flow that took a deleted one's number.

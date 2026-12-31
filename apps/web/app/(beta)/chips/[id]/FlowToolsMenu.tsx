@@ -4,9 +4,9 @@ import { useRef } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { FACT_SEPARATOR } from "@/lib/beta/fact-run";
 import ToolsMenu from "../../ToolsMenu";
-import useFlowFileDownload from "./FlowFileDownload";
-import useFlowPdf from "./FlowPdfButton";
-import useFlowShare from "./FlowShare";
+import useFlowFileDownload from "./useFlowFileDownload";
+import useFlowPdf from "./useFlowPdf";
+import useFlowShare from "./useFlowShare";
 
 /** Keyed by the flow, never by whether the menu or one of its dialogs is open.
  * A share command can still be in flight when its dialog is opened again. */

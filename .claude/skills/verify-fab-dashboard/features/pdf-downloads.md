@@ -4,7 +4,7 @@ Three actions that each save one PDF the server makes. The owner of a flow saves
 
 ## Sub-features
 
-- `flow-pdf` is `GET /api/beta/flows/<id>/pdf?jobs=0|1`, for the flow's owner. The editor sends its unsaved edits first, because the document is made from the stored flow.
+- `flow-pdf` is `GET /api/beta/flows/<id>/pdf?jobs=0|1`, for the flow's owner. The editor sends its unsaved edits first, because the document is made from the stored flow. `useFlowPdf.tsx` shares the status box below ⁝ with JSON. Start both downloads and check that the head and both buttons stay put.
 - `flow-pdf-jobs` is the question whether to put the saved Jobs in, asked only where an e-beam step of the flow is in a saved Batch, with yes already chosen.
 - `slot-jobs-pdf` is `GET /api/beta/slots/<id>/jobs-pdf`, for whoever may see the slot's requests. A slot with no Batch gives no document: the page has a sentence in the button's place, and the route answers `404`.
 - `slot-checks` is the top of the first page, above the requests: how many things there are to check, by kind, and a list naming whose each is. `lib/beta/pdf/slot-checks.ts` says the kinds. Where the list runs over, the sentence ends with `목록은 다음 쪽으로 이어집니다.` `의뢰한 노광이 모두 아래 Batch에 놓여 있습니다.` is printed only where `lib/beta/pdf/unplaced-exposures.ts` finds nothing at all, so `확인 필요` also takes it away. A layer that lands wholly outside its window, or off every chip in it, answers no request, however much empty margin its loaded region has over them (`lib/beta/pdf/off-target.ts`); where the request is placed elsewhere too, only that Batch's own page warns of it.

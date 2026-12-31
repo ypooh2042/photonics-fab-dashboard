@@ -22,7 +22,7 @@ const MENU_ITEM = '[role="menuitem"]';
  * HUNG OFF THE ⁝ BY CSS ANCHOR POSITIONING, downward and right-aligned to it,
  * because the ⁝ stands at the right of a card and a menu growing rightward would
  * leave it. The anchor's name carries the record's id since every record on the
- * shelf has one.
+ * shelf has one. Without anchor positioning the browser centres the popover.
  */
 export default function ToolsMenu({
   name,

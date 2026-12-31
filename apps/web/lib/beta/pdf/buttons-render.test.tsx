@@ -147,10 +147,12 @@ describe("the flow's menu", () => {
     expect([...menu.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent))
       .toEqual(["플로우 PDF", "링크 공유", "JSON 받기"]);
     expect(menu.textContent).not.toContain("공정 최종 완료");
-    await press(item);
-    expect(menu.querySelector('[aria-busy="true"]')?.textContent).toBe(item);
     const status = host.querySelector('[role="status"]')!;
     expect(menu.contains(status)).toBe(false);
+    expect(status.textContent).toBe("");
+    await press(item);
+    expect(menu.querySelector('[aria-busy="true"]')?.textContent).toBe(item);
+    expect(host.querySelector('[role="status"]')).toBe(status);
     expect(status.textContent).toContain(item.includes("PDF") ? "PDF" : "JSON");
     await press(item);
     expect(asked).toHaveLength(1);
