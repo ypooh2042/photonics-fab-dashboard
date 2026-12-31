@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps } from "react";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
 import { postBeta, type PostFailure } from "@/lib/beta/client";
@@ -32,35 +32,18 @@ type Answer = (
  *
  * It only ever makes a new flow. Nothing here writes over one.
  */
-export default function FlowFileImport() {
-  const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        {t("betaFlowFileImport")}
-      </button>
-      <FlowFileImportDialog open={open} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
-function holdsFile(event: DragEvent): boolean {
-  return event.dataTransfer.types.includes("Files");
-}
-
-/** FlowCompletionDialog's mechanics, down to the class and the `aria-disabled` its buttons take. */
-export function FlowFileImportDialog({
-  open,
-  onClose,
+export default function FlowFileImport({
+  headingId,
+  onReturn,
+  creating,
+  onCreate,
+  cancel,
 }: {
-  readonly open: boolean;
-  readonly onClose: () => void;
+  readonly headingId: string;
+  readonly onReturn: () => void;
+  readonly creating: boolean;
+  readonly onCreate: ComponentProps<typeof FlowFilePreviewForm>["onCreate"];
+  readonly cancel: React.ReactNode;
 }) {
   const { t, lang } = useLanguage();
   const [text, setText] = useState("");
@@ -68,35 +51,51 @@ export function FlowFileImportDialog({
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [failure, setFailure] = useState<PostFailure | null>(null);
   const [dropping, setDropping] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   /** Counts the checks, so an answer to a text that has since been replaced is dropped. */
   const asked = useRef(0);
-  const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
 
   // A check can replace hundreds of lines while focus is still on the bottom
   // action. Start reading at the new result, including after a stale preview.
-  useEffect(() => {
-    if (!open || (!answer && !failure)) return;
+  const focusHeading = useEffectEvent(() => {
     heading.current?.focus({ preventScroll: true });
-    if (dialog.current) dialog.current.scrollTop = 0;
-  }, [open, answer, failure]);
+    const dialog = heading.current?.closest("dialog");
+    if (dialog) dialog.scrollTop = 0;
+  });
+  useEffect(() => {
+    if (answer || failure) focusHeading();
+  }, [answer, failure]);
   const fileId = useId();
   const textBox = fieldMarkup({ base: useId(), caption: t("betaFlowFileText"), width: "prose", drawn: { hint: true } });
 
+  // The whole dialog accepts drops only while this pane is mounted.
+  const drop = useEffectEvent((file: File | undefined) => {
+    if (!creating) void take(file);
+  });
   useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    if (open && !element.open) {
-      asked.current += 1;
-      setText("");
-      setAnswer(null);
-      setFailure(null);
-      setBusy(false);
-      element.showModal();
+    const dialog = heading.current?.closest("dialog");
+    if (!dialog) return;
+    focusHeading();
+    function over(event: DragEvent) {
+      if (event.dataTransfer?.types.includes("Files")) setDropping(true);
     }
-    if (!open && element.open) element.close();
-  }, [open]);
+    function leave() {
+      setDropping(false);
+    }
+    function accept(event: DragEvent) {
+      leave();
+      drop(event.dataTransfer?.files[0]);
+    }
+    dialog.addEventListener("dragover", over);
+    dialog.addEventListener("dragleave", leave);
+    dialog.addEventListener("drop", accept);
+    return () => {
+      asked.current += 1;
+      dialog.removeEventListener("dragover", over);
+      dialog.removeEventListener("dragleave", leave);
+      dialog.removeEventListener("drop", accept);
+    };
+  }, []);
 
   function rewrite(next: string) {
     asked.current += 1;
@@ -151,109 +150,98 @@ export function FlowFileImportDialog({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="slot-pick-dialog flow-file-dialog"
-      aria-labelledby={headingId}
-      onClose={onClose}
-      onDragOver={(event) => {
-        if (!holdsFile(event)) return;
-        event.preventDefault();
-        setDropping(true);
-      }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={(event) => {
-        if (!holdsFile(event)) return;
-        event.preventDefault();
-        setDropping(false);
-        void take(event.dataTransfer.files[0]);
-      }}
-    >
-      {open ? (
-        <>
-          <h2 ref={heading} tabIndex={-1} className="tagline" id={headingId}>
-            {t(answer?.ok ? "betaFlowFilePreview" : "betaFlowFileImport")}
-          </h2>
-          {answer?.changed ? (
-            <p className="notice notice-warn" role="alert">
-              {t("betaFlowFileChanged")}
-            </p>
-          ) : null}
-          {answer?.ok ? (
-            <FlowFilePreviewForm
-              answer={answer}
-              recheckFailure={failure}
-              onChanged={() => check(answer.text, true)}
-              onBack={() => rewrite("")}
-            />
-          ) : (
-            <>
-              {answer && <FlowFileProblems problems={answer.problems} more={answer.more} />}
-              {failure && <p className="notice notice-error" role="alert">{t(failure.key)}</p>}
-              {answer ? null : <p className="body">{t("betaFlowFileImportSays")}</p>}
-              <span className="file-field">
-                <a className="text-link" href="/api/beta/flows/file/guide" download>
-                  {t("betaFlowFileGetGuide")}
-                </a>
-                <a className="text-link" href="/api/beta/flows/file/example" download>
-                  {t("betaFlowFileGetExample")}
-                </a>
-              </span>
-              <span className="file-field">
-                <input
-                  className="file-input"
-                  id={fileId}
-                  type="file"
-                  accept=".json,.txt,.md,application/json"
-                  aria-label={t("betaFlowFilePick")}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void take(file);
-                  }}
-                />
-                <label
-                  className={`file-pick ${actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}`}
-                  htmlFor={fileId}
-                >
-                  {t("betaFlowFilePick")}
-                </label>
-                <span className="file-chosen">{t(dropping ? "betaFlowFileDropNow" : "betaFlowFileDrop")}</span>
-              </span>
-              <label className={textBox.className}>
-                <span>{t("betaFlowFileText")}</span>
-                <textarea
-                  {...textBox.control}
-                  rows={answer ? 4 : 6}
-                  spellCheck={false}
-                  value={text}
-                  onChange={(event) => rewrite(event.target.value)}
-                />
-                <small id={textBox.id.hint}>{t("betaFlowFileTextHint")}</small>
-              </label>
-              <div className="record-actions">
-                <button
-                  type="button"
-                  className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
-                  aria-disabled={busy || text.trim() === "" || undefined}
-                  onClick={() => {
-                    if (!busy && text.trim() !== "") void check(text);
-                  }}
-                >
-                  {t(busy ? "betaFlowFileChecking" : "betaFlowFileCheck")}
-                </button>
-                <button
-                  type="button"
-                  className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
-                  onClick={() => dialog.current?.close()}
-                >
-                  {t("cancel")}
-                </button>
-              </div>
-            </>
-          )}
-        </>
+    <>
+      <div className="dialog-heading">
+        <h2 ref={heading} tabIndex={-1} className="tagline" id={headingId}>
+          {t(answer?.ok ? "betaFlowFilePreview" : "betaFlowFileImport")}
+        </h2>
+        <button
+          type="button"
+          className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
+          disabled={creating}
+          onClick={onReturn}
+        >
+          {t("betaFlowFileReturn")}
+        </button>
+      </div>
+      {answer?.changed ? (
+        <p className="notice notice-warn" role="alert">
+          {t("betaFlowFileChanged")}
+        </p>
       ) : null}
-    </dialog>
+      {answer?.ok ? (
+        <FlowFilePreviewForm
+          answer={answer}
+          busy={creating}
+          onCreate={onCreate}
+          cancel={cancel}
+          recheckFailure={failure}
+          onChanged={() => check(answer.text, true)}
+          onBack={() => {
+            rewrite("");
+            heading.current?.focus();
+          }}
+        />
+      ) : (
+        <>
+          {answer && <FlowFileProblems problems={answer.problems} more={answer.more} />}
+          {failure && <p className="notice notice-error" role="alert">{t(failure.key)}</p>}
+          {answer ? null : <p className="body">{t("betaFlowFileImportSays")}</p>}
+          <span className="file-field">
+            <a className="text-link" href="/api/beta/flows/file/guide" download>
+              {t("betaFlowFileGetGuide")}
+            </a>
+            <a className="text-link" href="/api/beta/flows/file/example" download>
+              {t("betaFlowFileGetExample")}
+            </a>
+          </span>
+          <span className="file-field">
+            <input
+              className="file-input"
+              id={fileId}
+              type="file"
+              accept=".json,.txt,.md,application/json"
+              aria-label={t("betaFlowFilePick")}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void take(file);
+              }}
+            />
+            <label
+              className={`file-pick ${actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}`}
+              htmlFor={fileId}
+            >
+              {t("betaFlowFilePick")}
+            </label>
+            <span className="file-chosen">{t(dropping ? "betaFlowFileDropNow" : "betaFlowFileDrop")}</span>
+          </span>
+          <label className={textBox.className}>
+            <span>{t("betaFlowFileText")}</span>
+            <textarea
+              {...textBox.control}
+              rows={answer ? 4 : 6}
+              spellCheck={false}
+              value={text}
+              onChange={(event) => rewrite(event.target.value)}
+            />
+            <small id={textBox.id.hint}>{t("betaFlowFileTextHint")}</small>
+          </label>
+          <div className="record-actions">
+            <button
+              type="button"
+              className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
+              aria-disabled={busy || text.trim() === "" || undefined}
+              onClick={() => {
+                if (!busy && text.trim() !== "") void check(text);
+              }}
+            >
+              {t(busy ? "betaFlowFileChecking" : "betaFlowFileCheck")}
+            </button>
+            {cancel}
+          </div>
+        </>
+      )}
+    </>
   );
 }

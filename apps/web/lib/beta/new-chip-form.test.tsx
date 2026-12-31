@@ -11,6 +11,11 @@ vi.mock("./client", () => ({ postBeta: async () => ({ ok: true, data: { chip: { 
 
 it("moves focus both ways, waits for explicit choices and opens the created flow", async () => {
   const view = new JSDOM("<!doctype html><body></body>").window;
+  view.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  view.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new view.Event("close"));
+  };
   vi.stubGlobal("window", view);
   vi.stubGlobal("document", view.document);
   vi.stubGlobal("HTMLElement", view.HTMLElement);
@@ -26,7 +31,12 @@ it("moves focus both ways, waits for explicit choices and opens the created flow
         <NewChipForm layouts={[]} substrates={[{ id: 1, label: "Si", labelEn: "Si" }]} />
       </LanguageProvider>,
     ));
+    // Rendered without GuideContext, so only + belongs in the heading.
+    expect(host.querySelectorAll(".list-head button")).toHaveLength(1);
+    expect(host.querySelector("form, dialog[open]")).toBeNull();
     await act(async () => add().click());
+    expect(host.querySelector(".list-head")?.textContent).not.toContain("파일 입력");
+    expect(host.querySelector("dialog[open] h2")?.textContent).toBe("새 공정 플로우");
     const name = host.querySelector<HTMLInputElement>('[name="name"]')!;
     expect(document.activeElement).toBe(name);
     expect(host.querySelector(".notice-warn, input:checked")).toBeNull();

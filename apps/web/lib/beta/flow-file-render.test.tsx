@@ -2,8 +2,8 @@ import { JSDOM } from "jsdom";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
-import FlowFileImport from "@/app/(beta)/chips/FlowFileImport";
-import FlowFileDownload from "@/app/(beta)/chips/[id]/FlowFileDownload";
+import NewChipForm from "@/app/(beta)/chips/NewChipForm";
+import FlowToolsMenu from "@/app/(beta)/chips/[id]/FlowToolsMenu";
 import type { FlowFileAnswer } from "./flow-file-preview";
 
 const push = vi.fn();
@@ -98,11 +98,75 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("파일로 만들기", () => {
+const add = () => act(async () => host.querySelector<HTMLButtonElement>(".list-head button")!.click());
+
+async function openFile() {
+  await show(<NewChipForm layouts={[]} substrates={[]} />);
+  await add();
+  await press("파일 입력");
+}
+
+describe("파일 입력", () => {
+  it("keeps the manual draft in one dialog, even after closing the file pane", async () => {
+    await show(<NewChipForm layouts={LAYOUTS} substrates={[]} />);
+    expect(host.textContent).not.toContain("파일 입력");
+    await add();
+    const dialog = host.querySelector("dialog[open]");
+    const name = () => host.querySelector<HTMLInputElement>('[name="name"]')!;
+    await write(name(), "초안");
+    await act(async () => host.querySelector<HTMLInputElement>('[type="radio"]')!.click());
+    await press("파일 입력");
+    expect(host.querySelectorAll("dialog[open]")).toHaveLength(1);
+    expect(host.querySelector("dialog[open]")).toBe(dialog);
+    await write(host.querySelector("textarea")!, "draft");
+    await press("양식으로 돌아가기");
+    expect(name().value).toBe("초안");
+    expect(host.querySelector("input:checked")).not.toBeNull();
+    expect(document.activeElement).toBe(name());
+    await press("파일 입력");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    await press("취소");
+    await add();
+    expect(name().value).toBe("초안");
+    expect(host.querySelector("textarea")).toBeNull();
+  });
+
+  it("prevents a file drop from replacing the form and only checks it in the file pane", async () => {
+    await show(<NewChipForm layouts={[]} substrates={[]} />);
+    await add();
+    const drop = async () => {
+      const event = new view.Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [new Blob(["{}"])] } });
+      await act(async () => { host.querySelector("dialog[open]")!.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
+    };
+    await drop();
+    expect(post).not.toHaveBeenCalled();
+    await press("파일 입력");
+    post.mockResolvedValueOnce({ ok: true, data: BAD });
+    await drop();
+    expect(post).toHaveBeenCalledWith("/api/beta/flows/file/check", { text: "{}" });
+    expect(host.textContent).toContain("오류 4건");
+  });
+
+  it("keeps a pending creation across close and never follows a late success", async () => {
+    await checked(GOOD);
+    let finish!: (value: unknown) => void;
+    post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await press("공정 플로우 추가");
+    await press("취소");
+    await add();
+    expect(button("파일 입력").disabled).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
+    await act(async () => finish({ ok: true, data: { chip: { id: 42 } } }));
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(button("파일 입력").disabled).toBe(false);
+  });
+
   it("checks a pasted text, shows what it makes and creates it under the name and layout chosen here", async () => {
     post.mockResolvedValueOnce({ ok: true, data: GOOD });
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     expect(button("검사").getAttribute("aria-disabled")).toBe("true");
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
@@ -133,8 +197,7 @@ describe("파일로 만들기", () => {
 
   async function checked(answer: FlowFileAnswer) {
     post.mockResolvedValueOnce({ ok: true, data: answer });
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
   }
@@ -204,8 +267,7 @@ describe("파일로 만들기", () => {
     const written: string[] = [];
     vi.stubGlobal("navigator", { clipboard: { writeText: async (text: string) => void written.push(text) } });
     post.mockResolvedValueOnce({ ok: true, data: BAD });
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
 
@@ -227,8 +289,7 @@ describe("파일로 만들기", () => {
   it("gives the problems to copy by hand where the browser refuses the clipboard", async () => {
     vi.stubGlobal("navigator", {});
     post.mockResolvedValueOnce({ ok: true, data: BAD });
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
     await press("오류 복사");
@@ -237,8 +298,7 @@ describe("파일로 만들기", () => {
 
   it("checks a picked file at once and does not read one past the limit", async () => {
     post.mockResolvedValueOnce({ ok: true, data: GOOD });
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     const pick = async (file: unknown) => {
       const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
       Object.defineProperty(input, "files", { configurable: true, value: [file] });
@@ -264,8 +324,7 @@ describe("파일로 만들기", () => {
   it("drops the answer to a text that was replaced while it was out", async () => {
     let answer: (value: unknown) => void = () => undefined;
     post.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    await show(<FlowFileImport />);
-    await press("파일로 만들기");
+    await openFile();
     await write(host.querySelector("textarea")!, "{}");
     await press("검사");
     await write(host.querySelector("textarea")!, "다른 글");
@@ -281,10 +340,10 @@ describe("JSON 받기", () => {
     let unsaved: readonly unknown[] = [{ id: 1 }];
     const order: string[] = [];
     await show(
-      <FlowFileDownload
+      <FlowToolsMenu
         chipId={7}
         name="보기"
-        onBeforeDownload={async () => {
+        createdAt="" hasJobs={false} flush={async () => {
           order.push(`flush, ${fetched.mock.calls.length} fetched`);
           return unsaved;
         }}
@@ -311,9 +370,9 @@ describe("JSON 받기", () => {
     const saved: Blob[] = [];
     vi.stubGlobal("URL", { createObjectURL: (blob: Blob) => (saved.push(blob), "blob:x"), revokeObjectURL: () => undefined });
     view.HTMLAnchorElement.prototype.click = () => undefined;
-    await show(<FlowFileDownload chipId={7} name="보기" onBeforeDownload={async () => []} />);
+    await show(<FlowToolsMenu chipId={7} name="보기" createdAt="" hasJobs={false} flush={async () => []} />);
     await press("JSON 받기");
     expect(await saved[0].text()).toBe("{}\n");
-    expect(host.querySelector('[role="status"]')?.textContent).toContain('1번째 스텝(식각) · 장비: "식각기"');
+    expect(host.querySelector('dialog[open] [role="status"]')?.textContent).toContain('1번째 스텝(식각) · 장비: "식각기"');
   });
 });

@@ -61,12 +61,16 @@ const overflow = () =>
 
 await page.goto(`${BASE}/chips`, { waitUntil: "networkidle" });
 await button("새 공정 플로우 · 추가").click();
-await page.fill('input[name="name"]', chipName);
-await page.check('input[name="ebeamMode"][value="self_run"]');
-await page.selectOption('select[name="substrate"]', "other");
-await page.fill('input[name="substrate_typed"]', "SiN300");
-await button("공정 플로우 추가").click();
-await page.waitForLoadState("networkidle");
+const newFlow = page.getByRole("dialog", { name: "새 공정 플로우" });
+await newFlow.locator('input[name="name"]').fill(chipName);
+await newFlow.locator('input[name="ebeamMode"][value="self_run"]').check();
+await newFlow.locator('select[name="substrate"]').selectOption("other");
+await newFlow.locator('input[name="substrate_typed"]').fill("SiN300");
+await newFlow.getByRole("button", { name: "공정 플로우 추가" }).click();
+// Creation opens the editor directly. Check that Back finds its new row
+// before following the same pen as before.
+await page.waitForURL(/\/chips\/\d+$/);
+await page.goBack({ waitUntil: "networkidle" });
 await page.getByRole("link", { name: `${chipName} · 공정 편집`, exact: true }).click();
 await page.waitForURL(/\/chips\/\d+/);
 await page.waitForLoadState("networkidle");

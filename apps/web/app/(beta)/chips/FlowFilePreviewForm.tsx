@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import type { FlowFileAnswer } from "@/lib/beta/flow-file-preview";
 import { actionClass } from "@/lib/beta/action-weight";
-import { postBeta, type PostFailure } from "@/lib/beta/client";
+import type { z } from "zod";
+import type { flowCommandSchema } from "@/lib/beta/flows";
+import type { PostFailure } from "@/lib/beta/client";
 import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { factRun } from "@/lib/beta/fact-run";
 import { fieldMarkup } from "@/lib/beta/field-markup";
@@ -41,6 +42,9 @@ export default function FlowFilePreviewForm({
   recheckFailure,
   onChanged,
   onBack,
+  busy,
+  onCreate,
+  cancel,
 }: {
   readonly answer: Extract<FlowFileAnswer, { ok: true }> & { readonly text: string };
   /** Why the check could not be asked again, when it could not. */
@@ -49,13 +53,17 @@ export default function FlowFilePreviewForm({
   readonly onChanged: () => Promise<void>;
   /** Back to the first pane with nothing in it, for another file. */
   readonly onBack: () => void;
+  readonly busy: boolean;
+  readonly onCreate: (
+    command: Extract<z.input<typeof flowCommandSchema>, { type: "create_chip_from_file" }>,
+    refused: (error: PostFailure) => Promise<void>,
+  ) => Promise<void>;
+  readonly cancel: React.ReactNode;
 }) {
   const { t, lang } = useLanguage();
-  const router = useRouter();
   const { preview, notices, more, layouts, fingerprint, text } = answer;
   const [name, setName] = useState(preview.name);
   const [pending, setPending] = useState<LayoutPick>(preview.layoutId);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PostFailure | null>(null);
   const layoutHeading = useId();
   const nameBox = fieldMarkup({ base: useId(), caption: t("betaFlowFileKeyName"), width: "name", drawn: {} });
@@ -70,24 +78,17 @@ export default function FlowFilePreviewForm({
 
   async function create() {
     if (busy || blank) return;
-    setBusy(true);
     setFailure(null);
-    const result = await postBeta<{ chip: { id: number } }>("/api/beta/flows", {
+    await onCreate({
       type: "create_chip_from_file",
       text,
       name,
       layoutId: chosen?.id ?? null,
       fingerprint,
+    }, async (failure) => {
+      if (MOVED.includes(failure.key)) await onChanged();
+      else setFailure(failure);
     });
-    if (!result.ok) {
-      if (MOVED.includes(result.failure.key)) await onChanged();
-      else setFailure(result.failure);
-      setBusy(false);
-      return;
-    }
-    // NewChipForm's order: the listing a designer comes back to has the new row.
-    router.refresh();
-    router.push(`/chips/${result.data.chip.id}`);
   }
 
   return (
@@ -182,6 +183,7 @@ export default function FlowFilePreviewForm({
         >
           {t("betaFlowFileOther")}
         </button>
+        {cancel}
       </div>
     </>
   );

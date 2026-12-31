@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
-import FlowShare from "@/app/(beta)/chips/[id]/FlowShare";
+import FlowToolsMenu from "@/app/(beta)/chips/[id]/FlowToolsMenu";
 import type { FlowShareView } from "./flow-shares-link";
 
 /**
@@ -45,7 +45,7 @@ const show = () =>
   act(async () =>
     root.render(
       <LanguageProvider initialLang="ko">
-        <FlowShare {...SEEN} onBeforeAsk={() => before()} />
+        <FlowToolsMenu {...SEEN} name="보기" hasJobs={false} flush={() => before()} />
       </LanguageProvider>,
     ),
   );
@@ -53,7 +53,7 @@ const asked = () => posts.map((sent) => sent.type);
 
 const button = (label: string) => [...view.document.querySelectorAll("button")].find((one) => one.textContent === label);
 const press = (label: string) => act(async () => button(label)?.click());
-const said = () => view.document.querySelector("dialog")?.textContent ?? "";
+const said = () => view.document.querySelector("dialog[open]")?.textContent ?? "";
 const address = () => view.document.querySelector("input");
 const alert = () => view.document.querySelector("[role=alert]")?.textContent;
 /** A promise the test settles when it wants to. */

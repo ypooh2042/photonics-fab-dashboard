@@ -41,12 +41,18 @@ export const RELEASES: readonly Release[] = [
     version: "1.2",
     date: "2026-12-30",
     lines: [
+      {
+        kind: "changed",
+        date: "2026-12-31",
+        ko: "내 공정에서 +를 누르면 새 공정 플로우 창이 열립니다. 직접 입력하거나 ‘파일 입력’을 선택하세요. 편집기에서는 ⁝ 메뉴에 ‘플로우 PDF’, ‘링크 공유’, ‘JSON 받기’를 모았습니다.",
+        en: "Press + in My process to open the new flow dialog. Fill in the form or choose From file. In the editor, open the ⁝ menu for Flow PDF, Share link and Get JSON.",
+      },
       // ── 플로우 파일 ──
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "공정 플로우 파일: 내 공정의 ‘파일로 만들기’에 JSON 파일을 넣어 새 플로우를 만들 수 있습니다. 같은 창에서 받은 설명서를 AI에 주면 원하는 플로우를 파일로 써 줍니다. 만들기 전에 오류와 스텝을 미리 봅니다. 있는 플로우는 편집기의 ‘JSON 받기’로 받습니다.",
-        en: "Flow files: put a JSON file into From file in My process to make a new flow. Give the guide from that window to your AI assistant and it can write the file for you. You see any errors and the steps before anything is made. Get JSON in the editor saves a flow you already have.",
+        ko: "공정 플로우 파일: 내 공정에서 +를 누르고 ‘파일 입력’으로 JSON 파일을 넣어 새 플로우를 만들 수 있습니다. 같은 창에서 받은 설명서를 AI에 주면 원하는 플로우를 파일로 써 줍니다. 만들기 전에 오류와 스텝을 미리 봅니다. 있는 플로우는 편집기의 ⁝ 메뉴에서 ‘JSON 받기’로 받습니다.",
+        en: "Flow files: in My process, press + and choose From file to create a flow from JSON. Give the guide from that window to your AI assistant and it can write the file for you. You see any errors and the steps before anything is made. Get JSON in the editor’s ⁝ menu saves a flow you already have.",
       },
       // The flow summaries and the recommended Jobs read a step as its editor shows it.
       {
@@ -59,8 +65,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "공정 플로우 PDF: 편집기의 ‘플로우 PDF’로 스텝별 파라미터와 실측값을 정리한 문서를 받을 수 있습니다. 저장된 전자빔 Job도 함께 넣을 수 있습니다.",
-        en: "Flow PDF: Flow PDF in the editor saves a document of each step’s parameters and measurements. You can include saved e-beam Jobs.",
+        ko: "공정 플로우 PDF: 편집기의 ⁝ 메뉴에서 ‘플로우 PDF’로 스텝별 파라미터와 실측값을 정리한 문서를 받을 수 있습니다. 저장된 전자빔 Job도 함께 넣을 수 있습니다.",
+        en: "Flow PDF: Flow PDF in the editor’s ⁝ menu saves a document of each step’s parameters and measurements. You can include saved e-beam Jobs.",
       },
       {
         kind: "added",
@@ -72,8 +78,8 @@ export const RELEASES: readonly Release[] = [
       {
         kind: "added",
         date: "2026-12-30",
-        ko: "공정 플로우 공유: 편집기의 ‘링크 공유’로 읽기 전용 링크를 만들 수 있습니다. 공용 비밀번호와 승인된 계정이 있으면 30일 동안 최신 내용을 볼 수 있고, GDS 원본은 받을 수 없습니다. ‘공유 중단’을 누르면 바로 닫힙니다.",
-        en: "Flow sharing: Share link in the editor makes a read-only link. With the shared password and an approved account, others can see the latest version for 30 days. They cannot download the GDS file. Stop sharing closes the link at once.",
+        ko: "공정 플로우 공유: 편집기의 ⁝ 메뉴에서 ‘링크 공유’로 읽기 전용 링크를 만들 수 있습니다. 공용 비밀번호와 승인된 계정이 있으면 30일 동안 최신 내용을 볼 수 있고, GDS 원본은 받을 수 없습니다. ‘공유 중단’을 누르면 바로 닫힙니다.",
+        en: "Flow sharing: Share link in the editor’s ⁝ menu makes a read-only link. With the shared password and an approved account, others can see the latest version for 30 days. They cannot download the GDS file. Stop sharing closes the link at once.",
       },
     ],
   },

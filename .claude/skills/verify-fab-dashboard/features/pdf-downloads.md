@@ -1,6 +1,6 @@
 # The PDF downloads
 
-Three buttons that each save one PDF the server makes. The owner of a flow saves the whole flow: a list of its steps, then each step's parameters, measured values and memo, then its saved e-beam Jobs. The 담당자 of an e-beam slot saves every Batch saved for that slot, opening with what has to be checked before anything is exposed and then the requests. Anybody in 모의 JobMaker saves the one Batch on the screen. New surface, both cookies.
+Three actions that each save one PDF the server makes. The owner of a flow saves the whole flow: a list of its steps, then each step's parameters, measured values and memo, then its saved e-beam Jobs. The 담당자 of an e-beam slot saves every Batch saved for that slot, opening with what has to be checked before anything is exposed and then the requests. Anybody in 모의 JobMaker saves the one Batch on the screen. New surface, both cookies.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ Three buttons that each save one PDF the server makes. The owner of a flow saves
 
 ## How to get to it (user POV)
 
-`내 공정` → a flow → `플로우 PDF` in the head, then `PDF 받기` if asked about Jobs. `공정 슬롯` → a slot the person runs → `슬롯 Job PDF` under the requests, beside `모의 JobMaker`. `모의 JobMaker` → `Batch PDF` on the Batch's own line.
+`내 공정` → a flow → ⁝ → `플로우 PDF` in the head, then `PDF 받기` if asked about Jobs. `공정 슬롯` → a slot the person runs → `슬롯 Job PDF` under the requests, beside `모의 JobMaker`. `모의 JobMaker` → `Batch PDF` on the Batch's own line.
 
 ## Driving it with control-fab
 

@@ -33,7 +33,7 @@ import FlowCompletionDialog from "../FlowCompletionDialog";
  * is the condition on the control; lib/beta/flows.ts refuses the write as well,
  * because a client-side rule is the one kind an out-of-date page can break.
  *
- * The one primary action beside the three quiet export controls. Undo stays
+ * The one primary action beside the flow tools menu. Undo stays
  * outlined because the marks remain and the reader can close the flow again.
  *
  * A FLOW WITH SOMETHING STILL EMPTY ASKS FIRST, in the popup the listing opens:

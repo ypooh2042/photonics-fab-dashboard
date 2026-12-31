@@ -37,7 +37,7 @@ const NOTE_KEYS = { stopped: "betaShareStopped", changed: "betaShareChanged" } a
  * flow. A box holding something the server will not store stays unsaved, and the
  * popup says the link does not show it.
  */
-export default function FlowShare({
+export default function useFlowShare({
   chipId,
   createdAt,
   onBeforeAsk,
@@ -125,16 +125,9 @@ export default function FlowShare({
     setOpen(false);
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
-        aria-haspopup="dialog"
-        onClick={() => void ask()}
-      >
-        {t("betaShareOpen")}
-      </button>
+  return {
+    onSelect: ask,
+    dialog: (
       <DismissDialog closeInHeading open={open} heading={t("betaShareHeading")} onClose={close}>
         <p className="meta">{t("betaShareScope")}</p>
         {unsaved ? <p className="notice notice-warn">{t("betaShareUnsaved")}</p> : null}
@@ -159,8 +152,8 @@ export default function FlowShare({
           </p>
         ) : null}
       </DismissDialog>
-    </>
-  );
+    ),
+  };
 }
 
 /* Each part takes the focus as it arrives, because the press that brought it is

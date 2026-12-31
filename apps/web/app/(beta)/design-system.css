@@ -6394,7 +6394,7 @@
   flex-shrink: 0;
 }
 
-/* The ⁝'s menu: 노광 시간 계산, 레지스트 타입 변환 and 정렬 마크 추가 as text rows.
+/* The ⁝ menu shared by layout cards and the flow editor.
 
    The nav tray's popover and the tray's panel, at a menu's size. Everything is
    on the open state for the tray's reason, that an author `display` beats the UA
@@ -11300,31 +11300,23 @@
   accent-color: var(--color-primary);
 }
 
-/* The completion pill and the three quieter exports share one row at 400px.
-   Keep the familiar shapes, spending the space on words instead of end caps. */
+/* Keep the ⁝ at the far edge, away from the pen and tag controls. Reserve
+   the width of both format names so that a download never wraps the head. */
 .beta-root .flow-head {
   align-items: center;
   row-gap: var(--space-xs);
 }
 
 .beta-root .flow-tools {
-  gap: var(--space-xxs);
+  margin-inline-start: auto;
+  /* Include the glyph's extended hit area in this row. */
+  padding-inline-end: var(--space-xxs);
 }
 
-.beta-root .flow-tools > .button-primary,
-.beta-root .flow-tools > .button-secondary-pill {
-  padding-inline: var(--space-sm);
-  margin-inline-end: var(--space-xxs);
-}
-
-.beta-root .flow-tools > .button-pearl-capsule {
-  padding-inline: var(--space-xs);
-}
-
-@media (max-width: 480px) {
-  .beta-root .flow-tools > .button-pearl-capsule {
-    padding-inline: var(--space-xxs);
-  }
+.beta-root .flow-tools > [role="status"] {
+  inline-size: 9rem;
+  text-align: end;
+  white-space: nowrap;
 }
 
 /* After a check the heading takes focus. Scroll padding also keeps the last
@@ -11334,7 +11326,7 @@
   scroll-padding-block-end: 5rem;
 }
 
-.beta-root .flow-file-dialog > :is(h2, [role="alert"][tabindex]):focus-visible {
+.beta-root .flow-file-dialog :is(h2, [role="alert"][tabindex]):focus-visible {
   justify-self: start;
   outline: 2px solid var(--color-primary-focus);
   outline-offset: var(--space-xxs);
@@ -11345,6 +11337,16 @@
    as wide as its buttons and the line would lie on top of them. */
 .beta-root .flow-file-dialog[open]:has(.completion-owed, .completion-step) > .record-actions {
   border-block-start: 1px solid var(--color-hairline);
+}
+
+/* With Cancel available on the preview too, keep all three actions on
+   one line at 400px so the sticky footer leaves room for the last step. */
+.beta-root .flow-file-dialog:has(.completion-step) > .record-actions > button {
+  padding-inline: var(--space-sm);
+}
+
+.beta-root .flow-file-dialog > .body {
+  word-break: keep-all;
 }
 
 .beta-root .flow-file-dialog .text-link {

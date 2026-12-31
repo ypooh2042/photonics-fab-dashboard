@@ -3,7 +3,7 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/LanguageContext";
-import FlowPdfButton from "@/app/(beta)/chips/[id]/FlowPdfButton";
+import FlowToolsMenu from "@/app/(beta)/chips/[id]/FlowToolsMenu";
 import PdfDownloadButton from "@/app/(beta)/PdfDownloadButton";
 import BatchBar from "@/app/(beta)/loadings/BatchBar";
 import SlotHoldings from "@/app/(beta)/slots/SlotHoldings";
@@ -137,7 +137,28 @@ describe("the button of a Batch that is being saved", () => {
   });
 });
 
-describe("the flow's button", () => {
+describe("the flow's menu", () => {
+  it.each(["플로우 PDF", "JSON 받기"])("keeps %s progress outside the three menu rows and ignores a second press", async (item) => {
+    let finish!: (response: Response) => void;
+    answer = () => new Promise((resolve) => (finish = resolve));
+    show(<FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs={false} flush={async () => []} />);
+    expect(host.querySelector('[aria-haspopup="menu"]')?.getAttribute("aria-label")).toBe("보기 · 플로우 도구");
+    const menu = host.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent))
+      .toEqual(["플로우 PDF", "링크 공유", "JSON 받기"]);
+    expect(menu.textContent).not.toContain("공정 최종 완료");
+    await press(item);
+    expect(menu.querySelector('[aria-busy="true"]')?.textContent).toBe(item);
+    const status = host.querySelector('[role="status"]')!;
+    expect(menu.contains(status)).toBe(false);
+    expect(status.textContent).toContain(item.includes("PDF") ? "PDF" : "JSON");
+    await press(item);
+    expect(asked).toHaveLength(1);
+    await act(async () => finish(new Response("", { status: 500 })));
+    expect(status.textContent).toBe("");
+    expect(alert()).toBeTruthy();
+  });
+
   it("asks nothing where there is no saved Job, and sends the unsaved edits first", async () => {
     const order: string[] = [];
     answer = async () => {
@@ -148,7 +169,7 @@ describe("the flow's button", () => {
       order.push("flush");
       return [];
     };
-    show(<FlowPdfButton chipId={7} hasJobs={false} flush={flush} />);
+    show(<FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs={false} flush={flush} />);
     await press("플로우 PDF");
     expect(order).toEqual(["flush", "pdf"]);
     expect(host.querySelector('input[type="checkbox"]')).toBeNull();
@@ -156,7 +177,7 @@ describe("the flow's button", () => {
   });
 
   it("asks whether to put the Jobs in, with yes already chosen", async () => {
-    show(<FlowPdfButton chipId={7} hasJobs flush={async () => []} />);
+    show(<FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs flush={async () => []} />);
     await press("플로우 PDF");
     expect(asked).toEqual([]);
     expect(host.querySelector<HTMLInputElement>('input[name="pdfIncludeJobs"]')?.checked).toBe(true);
@@ -165,7 +186,7 @@ describe("the flow's button", () => {
   });
 
   it("leaves the Jobs out where the box is cleared", async () => {
-    show(<FlowPdfButton chipId={7} hasJobs flush={async () => []} />);
+    show(<FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs flush={async () => []} />);
     await press("플로우 PDF");
     await act(async () => host.querySelector<HTMLInputElement>('input[name="pdfIncludeJobs"]')?.click());
     await press("PDF 받기");
@@ -173,7 +194,7 @@ describe("the flow's button", () => {
   });
 
   it("downloads nothing while an edit could not be saved, and says so", async () => {
-    show(<FlowPdfButton chipId={7} hasJobs={false} flush={async () => [{ id: 1 }]} />);
+    show(<FlowToolsMenu chipId={7} createdAt="" name="보기" hasJobs={false} flush={async () => [{ id: 1 }]} />);
     await press("플로우 PDF");
     expect(asked).toEqual([]);
     expect(alert()).toBe("아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.");

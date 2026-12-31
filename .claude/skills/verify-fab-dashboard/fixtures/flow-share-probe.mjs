@@ -50,6 +50,10 @@ async function visitor(options = {}) {
   return { context, page };
 }
 const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
+async function openShare(page) {
+  await page.getByRole("button", { name: / · 플로우 도구$/ }).click();
+  await page.getByRole("menuitem", { name: "링크 공유", exact: true }).click();
+}
 async function throughBothDoors(page, username) {
   await page.locator('input[type="password"]').fill(SITE_PW);
   await page.locator('button[type="submit"]').click();
@@ -76,7 +80,7 @@ await shoot(owner.page, "editor-head-1440");
 // Typed and shared inside the 800 ms the editor waits before it saves.
 const memo = owner.page.getByRole("textbox", { name: "이 스텝 메모" });
 await memo.fill("공유 직전에 적은 메모");
-await press(owner.page, "링크 공유");
+await openShare(owner.page);
 const dialog = owner.page.locator("dialog[open]");
 await dialog.waitFor();
 check("a memo typed right before 공유 is stored when the popup opens", sql("SELECT COUNT(*) FROM flow_steps WHERE note = '공유 직전에 적은 메모'") === "1");
@@ -144,7 +148,7 @@ await shoot(owner.page, "chips-1440");
 
 await owner.page.goto(`${BASE}/chips/1`, { waitUntil: "networkidle" });
 await owner.page.setViewportSize({ width: 400, height: 860 });
-await press(owner.page, "링크 공유");
+await openShare(owner.page);
 await box.waitFor();
 check("a second press shows the same link", (await box.inputValue()) === link);
 check("the popup fits 400", await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -199,12 +203,12 @@ const old = await owner.context.newPage();
 const oldDialog = old.locator("dialog[open]");
 const oldBox = oldDialog.getByRole("textbox", { name: "공유 링크" });
 await old.goto(`${BASE}/chips/1`, { waitUntil: "networkidle" });
-await press(old, "링크 공유");
+await openShare(old);
 await oldBox.waitFor();
 const before = await oldBox.inputValue();
 await owner.page.setViewportSize({ width: 1440, height: 900 });
 await owner.page.goto(`${BASE}/chips/1`, { waitUntil: "networkidle" });
-await press(owner.page, "링크 공유");
+await openShare(owner.page);
 await press(owner.page, "공유 중단");
 await press(owner.page, "링크 만들기");
 await box.waitFor();
@@ -217,7 +221,7 @@ await shoot(old, "dialog-changed-1440");
 await press(old, "닫기");
 await press(owner.page, "공유 중단");
 await dialog.getByText("공유를 중단했습니다.").waitFor();
-await press(old, "링크 공유");
+await openShare(old);
 await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
 check("opening the popup again shows no link stopped elsewhere", (await oldBox.count()) === 0);
 await press(old, "닫기");
@@ -231,7 +235,7 @@ await old.route("**/api/beta/flow-shares", async (route) => {
   await route.abort();
 });
 await old.setViewportSize({ width: 400, height: 860 });
-await press(old, "링크 공유");
+await openShare(old);
 await oldDialog.getByText("확인하는 중").waitFor();
 check("no address is shown while it is being read", (await oldBox.count()) === 0);
 await shoot(old, "dialog-reading-400");
@@ -270,7 +274,7 @@ await press(old, "닫기");
 await old.waitForTimeout(1200);
 check("a closed popup asks nothing more", sent.join() === "share", sent);
 await old.unroute("**/api/beta/flow-shares");
-await press(old, "링크 공유");
+await openShare(old);
 await oldBox.waitFor();
 check("and opening it again finds the link", (await oldBox.inputValue()).endsWith(sql("SELECT token FROM flow_shares")));
 
@@ -283,7 +287,7 @@ await make("지울 공정");
 const doomed = Number(sql("SELECT MAX(id) FROM chips"));
 await old.setViewportSize({ width: 1440, height: 900 });
 await old.goto(`${BASE}/chips/${doomed}`, { waitUntil: "networkidle" });
-await press(old, "링크 공유");
+await openShare(old);
 await oldDialog.getByRole("button", { name: "링크 만들기" }).waitFor();
 await old.waitForTimeout(1100);
 await send(owner.page, "/api/beta/flows", [{ type: "delete_chip", chipId: doomed, confirmName: "지울 공정" }]);

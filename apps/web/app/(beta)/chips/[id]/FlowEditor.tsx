@@ -85,11 +85,9 @@ import type { MeasuredLayerView } from "./ExposureLayersField";
 import type { RequestFileView } from "./RequestDocumentField";
 import ChipName from "./ChipName";
 import ChipTags from "./ChipTags";
-import FlowPdfButton from "./FlowPdfButton";
+import FlowToolsMenu from "./FlowToolsMenu";
 import ChipLayout, { type ChipLayoutView, type LayoutChoiceView } from "./ChipLayout";
 import ChipCompletion from "./ChipCompletion";
-import FlowShare from "./FlowShare";
-import FlowFileDownload from "./FlowFileDownload";
 import StepDetail, { type Draft } from "./StepDetail";
 
 /**
@@ -1889,7 +1887,6 @@ export default function FlowEditor({
               never both tinted, because this one takes no tone at all. */}
           {chip.closed ? <span className="state-badge">{t("betaChipsCompleted")}</span> : null}
         </div>
-        {/* Keep the three exports side by side even on a phone. */}
         <div className="record-actions flow-tools">
           <ChipCompletion
             chipId={chip.id}
@@ -1902,9 +1899,14 @@ export default function FlowEditor({
             }}
             onFilled={takeFills}
           />
-          <FlowPdfButton chipId={chip.id} hasJobs={steps.some((step) => (step.rehearsals?.length ?? 0) > 0)} flush={flush} />
-          <FlowShare key={`${chip.id} ${chip.createdAt}`} chipId={chip.id} createdAt={chip.createdAt ?? ""} onBeforeAsk={flush} />
-          <FlowFileDownload chipId={chip.id} name={chip.name} onBeforeDownload={flush} />
+          <FlowToolsMenu
+            key={`${chip.id} ${chip.createdAt}`}
+            chipId={chip.id}
+            name={chip.name}
+            createdAt={chip.createdAt ?? ""}
+            hasJobs={steps.some((step) => (step.rehearsals?.length ?? 0) > 0)}
+            flush={flush}
+          />
         </div>
       </div>
 

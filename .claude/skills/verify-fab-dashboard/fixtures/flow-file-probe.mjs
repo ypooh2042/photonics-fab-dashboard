@@ -62,7 +62,12 @@ async function shot(name) {
 }
 async function open() {
   await page.goto(`${BASE}/chips`, { waitUntil: "networkidle" });
-  await button("파일로 만들기").click();
+  await button("새 공정 플로우 · 추가").click();
+  await dialog.getByRole("button", { name: "파일 입력", exact: true }).click();
+}
+async function getJson() {
+  await page.getByRole("button", { name: / · 플로우 도구$/ }).click();
+  await page.getByRole("menuitem", { name: "JSON 받기", exact: true }).click();
 }
 const put = (file) =>
   dialog.locator('input[type="file"]').setInputFiles({
@@ -93,6 +98,7 @@ const spill = () =>
 await open();
 const guide = await saved(() => page.getByRole("link", { name: "설명서 받기", exact: true }).click());
 check("the guide says what leaving out the layers does", guide.includes("전체 패턴 레이어"));
+check("the guide gives both routes", guide.includes("‘내 공정’에서 +") && guide.includes("‘파일 입력’") && guide.includes("⁝ 메뉴에서 ‘JSON 받기’"));
 const example = await saved(() => page.getByRole("link", { name: "예시 받기", exact: true }).click());
 await put(example);
 await button("공정 플로우 추가").waitFor();
@@ -236,7 +242,7 @@ const etched = () => sql(`SELECT planned_params FROM flow_steps WHERE chip_id = 
 check("the etch the file emptied is made empty", etched() === "{}", etched());
 
 // 5. Down again, in again, down again.
-const once = await saved(() => button("JSON 받기").click());
+const once = await saved(getJson);
 check("a typed name goes out as one", JSON.parse(once).steps[3].materials.resist.typed === "새 레지스트");
 await open();
 await put(once);
@@ -244,7 +250,7 @@ await button("공정 플로우 추가").waitFor();
 await button("공정 플로우 추가").click();
 await page.waitForURL(/\/chips\/\d+$/);
 await page.waitForLoadState("networkidle");
-check("a download put back in downloads the same", (await saved(() => button("JSON 받기").click())) === once);
+check("a download put back in downloads the same", (await saved(getJson)) === once);
 
 // 5b. The editor fills the etch as the preview said it would, at a save of nothing but a note.
 await page.goto(`${BASE}/chips/${made}`, { waitUntil: "networkidle" });
@@ -261,7 +267,7 @@ await shot("editor-etch-defaults");
 
 // 6. A machine no name picks out.
 await page.goto(`${BASE}/chips/${sql("SELECT id FROM chips WHERE name = '쌍둥이 장비'")}`, { waitUntil: "networkidle" });
-const twin = await saved(() => button("JSON 받기").click());
+const twin = await saved(getJson);
 check("the file leaves the machine out", !twin.includes("Twin"));
 const told = page.getByRole("status").filter({ hasText: "Twin" });
 await told.waitFor();

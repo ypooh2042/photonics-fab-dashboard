@@ -61,14 +61,21 @@ async function save(page, press, what) {
 for (const width of [1440, 400]) {
   const designer = await pageAs("designer_u10", "DesignPass_123", width);
   await designer.goto(`${BASE}/chips/${scene.flow}`, { waitUntil: "networkidle" });
-  await button(designer, "플로우 PDF").scrollIntoViewIfNeeded();
+  const tools = designer.getByRole("button", { name: / · 플로우 도구$/ });
+  const flowPdf = designer.getByRole("menuitem", { name: "플로우 PDF", exact: true });
+  await tools.click();
+  await flowPdf.scrollIntoViewIfNeeded();
   await shot(designer, `flow-button-${width}`);
-  await button(designer, "플로우 PDF").click();
+  await flowPdf.click();
   const dialog = designer.locator("dialog[open]");
+  await dialog.waitFor();
   await shot(designer, `flow-dialog-${width}`);
   if (width === 1440) await save(designer, () => button(dialog, "PDF 받기").click(), "flow, Jobs in");
   await designer.goto(`${BASE}/chips/${scene.commissionedFlow}`, { waitUntil: "networkidle" });
-  if (width === 1440) await save(designer, () => button(designer, "플로우 PDF").click(), "flow without a Job, no question");
+  if (width === 1440) {
+    await tools.click();
+    await save(designer, () => flowPdf.click(), "flow without a Job, no question");
+  }
   await designer.goto(`${BASE}/slots/${scene.slot}`, { waitUntil: "networkidle" });
   say({ what: `buttons a designer sees on the slot at ${width}`, count: await button(designer, "슬롯 Job PDF").count() });
 

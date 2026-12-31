@@ -5164,8 +5164,8 @@ export const dictionary = {
     en: "Edit the flow file by the rules in the guide I uploaded with it. Make the etch 30 seconds longer and add a surface cleaning step after it. Give me the whole edited file as one JSON code block.",
   },
   betaFlowFileGuideAfter: {
-    ko: "받은 파일은 ‘내 공정’의 ‘파일로 만들기’에 넣습니다. 틀린 곳이 있으면 ‘오류 복사’를 눌러 AI에 그대로 붙여 넣으세요. 고칠 파일이 없으면 ‘예시 받기’로 받은 파일이나 내 플로우의 ‘JSON 받기’로 받은 파일에서 시작하면 됩니다.",
-    en: "Put the file you get back into “From file” on My process. If something in it is wrong, press “Copy errors” and paste them to the assistant as they are. With no file to start from, use “Download example”, or “Get JSON” on a flow of yours.",
+    ko: "‘내 공정’에서 +를 누른 뒤 ‘파일 입력’을 눌러 받은 파일을 넣습니다. 틀린 곳이 있으면 ‘오류 복사’를 눌러 AI에 그대로 붙여 넣으세요. 고칠 파일이 없으면 ‘예시 받기’로 받은 파일이나 내 플로우의 ⁝ 메뉴에서 ‘JSON 받기’로 받은 파일에서 시작하면 됩니다.",
+    en: "In My process, press +, then “From file” and choose the file you get back. If something in it is wrong, press “Copy errors” and paste them to the assistant as they are. With no file to start from, use “Download example”, or “Get JSON” in the ⁝ menu of a flow of yours.",
   },
   betaFlowFileGuideDate: {
     ko: "이름 목록은 {date} 기준입니다. 목록이 바뀌면 설명서를 다시 받으세요.",
@@ -5304,12 +5304,14 @@ export const dictionary = {
   betaFlowFileExampleQuantity: { ko: "배율", en: "Magnification" },
   // The two dialogs.
   betaFlowFileDownload: { ko: "JSON 받기", en: "Get JSON" },
-  betaFlowFileDownloading: { ko: "받는 중...", en: "Saving..." },
   betaFlowFileDownloadUnsaved: {
     ko: "아직 저장되지 않은 값이 있습니다. 저장된 뒤 다시 받아 주세요.",
     en: "Some values are not saved yet. Try again once they are.",
   },
-  betaFlowFileImport: { ko: "파일로 만들기", en: "From file" },
+  betaFlowFileImport: { ko: "파일 입력", en: "From file" },
+  betaFlowFileReturn: { ko: "양식으로 돌아가기", en: "Back to form" },
+  betaFlowTools: { ko: "플로우 도구", en: "Flow tools" },
+  betaFlowToolsMaking: { ko: "{formats} 만드는 중…", en: "Making {formats}…" },
   betaFlowFilePreview: { ko: "새 플로우 미리보기", en: "Preview new flow" },
   betaFlowFileImportSays: {
     ko: "설명서를 플로우 파일과 함께 AI에 주고, AI가 써 준 JSON을 여기에 넣으세요. 미리 본 뒤 새 플로우로 만들고, 기존 플로우는 바뀌지 않습니다.",

@@ -3,7 +3,6 @@
 import DismissDialog from "../../DismissDialog";
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageContext";
-import { actionClass } from "@/lib/beta/action-weight";
 import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { noticeGroups } from "@/lib/beta/flow-file-report";
 import type { Remark } from "@/lib/beta/flow-file-says";
@@ -23,11 +22,13 @@ import type { DictKey } from "@/lib/i18n";
  * here and does not take the designer off the page they were typing on, and so
  * a long list of omitted values can open without pushing the editor down.
  */
-export default function FlowFileDownload({
+export default function useFlowFileDownload({
   chipId,
+  restoreFocus,
   name,
   onBeforeDownload,
 }: {
+  readonly restoreFocus: () => void;
   readonly chipId: number;
   readonly name: string;
   /** The editor's `flush`: what is still unsaved after it. */
@@ -66,23 +67,17 @@ export default function FlowFileDownload({
     }
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
-        aria-disabled={busy || undefined}
-        aria-busy={busy || undefined}
-        onClick={() => void download()}
-      >
-        {t(busy ? "betaFlowFileDownloading" : "betaFlowFileDownload")}
-      </button>
+  return {
+    onSelect: download,
+    busy,
+    dialog: (
       <DismissDialog
         open={failure !== null || unwritten.length > 0}
         heading={t("betaFlowFileDownload")}
         onClose={() => {
           setFailure(null);
           setUnwritten([]);
+          restoreFocus();
         }}
       >
         {failure === null ? null : (
@@ -108,6 +103,6 @@ export default function FlowFileDownload({
           </div>
         )}
       </DismissDialog>
-    </>
-  );
+    ),
+  };
 }

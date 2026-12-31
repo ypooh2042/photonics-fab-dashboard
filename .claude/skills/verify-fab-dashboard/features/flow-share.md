@@ -1,6 +1,6 @@
 # Sharing a flow by link
 
-A designer presses 링크 공유 at the head of a flow's page and makes one read-only link to that flow. Whoever has the link passes the shared password and their own account, then reads the flow as it stands at that moment. The link works for thirty days and 공유 중단 shuts it at once. There is one link per flow, and a link that does not open says the same thing whatever the reason.
+A designer chooses ⁝ → 링크 공유 at the head of a flow's page and makes one read-only link to that flow. Whoever has the link passes the shared password and their own account, then reads the flow as it stands at that moment. The link works for thirty days and 공유 중단 shuts it at once. There is one link per flow, and a link that does not open says the same thing whatever the reason.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ A designer presses 링크 공유 at the head of a flow's page and makes one read
 
 ## How to get to it (user POV)
 
-- 내 공정, a flow, then `링크 공유` at the right of its head.
+- 내 공정, a flow, then ⁝ → `링크 공유` at the right of its head.
 - The link itself, `/share/<token>`.
 
 ## Driving it with control-fab

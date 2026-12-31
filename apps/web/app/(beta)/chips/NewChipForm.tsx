@@ -8,10 +8,11 @@ import { actionClass } from "@/lib/beta/action-weight";
 import { hasBlankTypedChoice, type Choice } from "@/lib/beta/choice";
 import { EBEAM_MODES, EBEAM_MODE_RULES, type EbeamMode } from "@/lib/beta/commissions";
 import { fieldMarkup } from "@/lib/beta/field-markup";
+import type { z } from "zod";
+import type { flowCommandSchema } from "@/lib/beta/flows";
 import { FIELD_PACK } from "@/lib/beta/field-width";
 import { pickableLabel, type LayoutAnalysisState } from "@/lib/beta/layout-analysis-state";
 import AddButton from "../AddButton";
-import CancelButton from "../CancelButton";
 import ChoiceField, { type ChoiceOption } from "../ChoiceField";
 import GuideButton from "../guide/GuideButton";
 import FlowFileImport from "./FlowFileImport";
@@ -74,15 +75,32 @@ export default function NewChipForm({
 }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
+  const [pane, setPane] = useState<"form" | "file" | null>(null);
   const heading = useRef<HTMLDivElement>(null);
-  const returning = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+  const nameInput = useRef<HTMLInputElement>(null);
+  const opening = useRef(0);
+  const posting = useRef(false);
+
   useLayoutEffect(() => {
-    if (!adding && returning.current) {
-      returning.current = false;
-      heading.current?.querySelector("button")?.focus();
+    const element = dialog.current;
+    if (!element || !pane) return;
+    if (!element.open) element.showModal();
+    element.scrollTop = 0;
+    nameInput.current?.focus();
+
+    // A file dropped over the form or the backdrop must never replace this page.
+    function preventOpen(event: DragEvent) {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     }
-  }, [adding]);
+    window.addEventListener("dragover", preventOpen);
+    window.addEventListener("drop", preventOpen);
+    return () => {
+      window.removeEventListener("dragover", preventOpen);
+      window.removeEventListener("drop", preventOpen);
+    };
+  }, [pane]);
   const [name, setName] = useState("");
   const [layoutId, setLayoutId] = useState("");
   /* The sentence under the layout box is a fact about the account rather than a
@@ -124,182 +142,231 @@ export default function NewChipForm({
   // server to answer invalid_input.
   const unanswered = substrate === undefined || hasBlankTypedChoice([substrate]);
 
+  // One request across both panes and across close/reopen. A closed dialog
+  // may still have created a row, but only its own opening may navigate.
+  async function create(
+    command: Extract<z.input<typeof flowCommandSchema>, { type: "create_chip" | "create_chip_from_file" }>,
+    refused: (error: PostFailure) => void | Promise<void>,
+  ) {
+    if (posting.current) return;
+    posting.current = true;
+    const mine = opening.current;
+    setBusy(true);
+    const result = await postBeta<{ chip: { id: number } }>("/api/beta/flows", command);
+    if (!dialog.current) return;
+    const active = dialog.current.open && mine === opening.current;
+    if (result.ok) {
+      router.refresh();
+      if (active) {
+        router.push(`/chips/${result.data.chip.id}`);
+        return;
+      }
+    } else if (active) {
+      await refused(result.failure);
+    } else {
+      setFailure(result.failure);
+    }
+    posting.current = false;
+    setBusy(false);
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (ebeamMode === null || substrate === undefined || unanswered) return;
-    setBusy(true);
     setFailure(null);
-
-    const result = await postBeta<{ chip: { id: number } }>("/api/beta/flows", {
+    await create({
       type: "create_chip",
       name,
       layoutId: layoutId === "" ? null : Number(layoutId),
       ebeamMode,
       substrate,
-    });
-
-    if (!result.ok) {
-      setBusy(false);
-      setFailure(result.failure);
-      return;
-    }
-    // Invalidate the list before leaving so Back includes the newly created flow.
-    router.refresh();
-    router.push(`/chips/${result.data.chip.id}`);
+    }, setFailure);
   }
+
+  const cancel = (
+    <button
+      type="button"
+      className={actionClass({ form: "labelled", prominence: "secondary", tone: "neutral" })}
+      onClick={() => dialog.current?.close()}
+    >
+      {t("cancel")}
+    </button>
+  );
 
   return (
     <>
       <div className="list-head" ref={heading}>
         <h1 className="display-md">{t("betaChipsHeading")}</h1>
-        {adding ? null : (
-          <AddButton
-            subject={t("betaChipsNewHeading")}
-            onPress={() => {
-              setFailure(null);
-              setAdding(true);
-            }}
-          />
-        )}
-        {/* The two creation paths stay together. The + remains the first button for focus return. */}
-        <FlowFileImport />
+        <AddButton
+          subject={t("betaChipsNewHeading")}
+          onPress={() => {
+            opening.current += 1;
+            setFailure(null);
+            setPane("form");
+          }}
+        />
         <GuideButton />
       </div>
-      {empty && !adding ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
-      {adding ? (
-        <form className={FIELD_PACK} onSubmit={submit}>
-          <label className={nameBox.className}>
-            <span>{t("betaChipsFieldName")}</span>
-            <input
-              name="name"
-              autoFocus
-              type="text"
-              maxLength={120}
-              required
-              disabled={busy}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              {...nameBox.control}
-            />
-          </label>
-
-          {/* ABOVE THE LAYOUT BOX AND NOT BELOW IT. The layout box carried the
-              consequence of this answer in a sentence under it, and under that
-              ordering the form stated the consequence forty pixels before it
-              asked the question that creates it. The sentence is gone and the
-              order it argued for is kept: the answer that decides what the
-              editor offers is asked before the box it decides for.
-
-              A fieldset and a legend rather than a label and a div, because this
-              is one question with two answers and that is what a screen reader
-              has to be told. The radios are real radios: one of them is
-              reachable by Tab, the pair by the arrow keys, and nothing here
-              reimplements either. */}
-          <fieldset className="mode-ask">
-            <legend className="body-strong">{t("betaChipsFieldEbeamMode")}</legend>
-            <div className="mode-choices">
-              {EBEAM_MODES.map((mode) => (
-                <label className="mode-choice" key={mode} data-chosen={ebeamMode === mode}>
-                  <input
-                    name="ebeamMode"
-                    type="radio"
-                    value={mode}
-                    required
-                    disabled={busy}
-                    checked={ebeamMode === mode}
-                    onChange={() => setEbeamMode(mode)}
-                  />
-                  <span className="mode-name">{t(EBEAM_MODE_RULES[mode].labelKey)}</span>
-                </label>
-              ))}
+      {empty && !pane ? <p className="notice">{t("betaChipsEmpty")}</p> : null}
+      {!pane && failure ? <p className="notice notice-error" role="alert">{t(failure.key)}</p> : null}
+      <dialog
+        ref={dialog}
+        className="slot-pick-dialog flow-file-dialog"
+        aria-labelledby={headingId}
+        onClose={() => {
+          setFailure(null);
+          setPane(null);
+          heading.current?.querySelector("button")?.focus();
+        }}
+      >
+        {pane === "file" ? (
+          <FlowFileImport
+            headingId={headingId}
+            creating={busy}
+            onCreate={create}
+            onReturn={() => setPane("form")}
+            cancel={cancel}
+          />
+        ) : pane === "form" ? (
+          <>
+            <div className="dialog-heading">
+              <h2 className="tagline" id={headingId}>{t("betaChipsNewHeading")}</h2>
+              <button
+                type="button"
+                className={actionClass({ form: "labelled", prominence: "quiet", tone: "neutral" })}
+                disabled={busy}
+                onClick={() => setPane("file")}
+              >
+                {t("betaFlowFileImport")}
+              </button>
             </div>
-            {ebeamMode === null ? <p className="meta">{t("betaChipsModeUnanswered")}</p> : null}
-          </fieldset>
+            <form className={FIELD_PACK} onSubmit={submit}>
+              <label className={nameBox.className}>
+                <span>{t("betaChipsFieldName")}</span>
+                <input
+                  name="name"
+                  ref={nameInput}
+                  type="text"
+                  maxLength={120}
+                  required
+                  readOnly={busy}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  {...nameBox.control}
+                />
+              </label>
 
-          <label className={layoutBox.className}>
-            <span>{t("betaChipsFieldLayout")}</span>
-            <select
-              name="layoutId"
-              value={layoutId}
-              disabled={busy}
-              onChange={(event) => setLayoutId(event.target.value)}
-              {...layoutBox.control}
-            >
-              <option value="">{t("betaChipsLayoutNone")}</option>
-              {layouts.map((layout) => (
-                <option key={layout.id} value={String(layout.id)} disabled={layout.analysis !== "ready"}>
-                  {pickableLabel(layout.name, layout.analysis, t)}
-                </option>
-              ))}
-            </select>
-            {/* Kept because its first clause is a fact about this account: it
-                says why the box has nothing in it. Its second clause is a
-                lesson of the same genre as the five that went, and it is the
-                owner's call whether it goes too. With no sentence at all for
-                the other case the element goes with it, rather than reserving
-                a line of nothing under the box. */}
-            {layouts.length === 0 ? (
-              <small id={layoutBox.id.hint}>{t("betaChipsNoLayoutAvailable")}</small>
-            ) : null}
-          </label>
+              {/* ABOVE THE LAYOUT BOX AND NOT BELOW IT. The layout box carried the
+                  consequence of this answer in a sentence under it, and under that
+                  ordering the form stated the consequence forty pixels before it
+                  asked the question that creates it. The sentence is gone and the
+                  order it argued for is kept: the answer that decides what the
+                  editor offers is asked before the box it decides for.
 
-          {/* THE SUBSTRATE IS ASKED HERE AND NOT IN THE PREP STEP, which is
-              unit 154 and 0046. It used to be a parameter of `chip_prep`, so a
-              flow with no prep step could not say what the chip was, and
-              deleting that step deleted it. It is what the piece of material
-              already is, every later judgement stands on it, and 기판 없는 칩은
-              없다, so it is asked once at the moment the chip starts existing
-              and `chipSubstrate` seeds the prep step's own box from it.
+                  A fieldset and a legend rather than a label and a div, because this
+                  is one question with two answers and that is what a screen reader
+                  has to be told. The radios are real radios: one of them is
+                  reachable by Tab, the pair by the arrow keys, and nothing here
+                  reimplements either. */}
+              <fieldset className="mode-ask">
+                <legend className="body-strong">{t("betaChipsFieldEbeamMode")}</legend>
+                <div className="mode-choices">
+                  {EBEAM_MODES.map((mode) => (
+                    <label className="mode-choice" key={mode} data-chosen={ebeamMode === mode}>
+                      <input
+                        name="ebeamMode"
+                        type="radio"
+                        value={mode}
+                        required
+                        disabled={busy}
+                        checked={ebeamMode === mode}
+                        onChange={() => setEbeamMode(mode)}
+                      />
+                      <span className="mode-name">{t(EBEAM_MODE_RULES[mode].labelKey)}</span>
+                    </label>
+                  ))}
+                </div>
+                {ebeamMode === null ? <p className="meta">{t("betaChipsModeUnanswered")}</p> : null}
+              </fieldset>
 
-              LAST AMONG THE BOXES AND NOT FIRST, although it is the one that
-              cannot be left blank. The order is what the designer knows in:
-              the name is theirs, the e-beam answer decides what the editor
-              offers, the layout is a file they may not have uploaded, and the
-              substrate is a fact about the piece in their hand. Putting the
-              required box first would also put the form's one hard block above
-              the answer that changes the form's shape.
+              <label className={layoutBox.className}>
+                <span>{t("betaChipsFieldLayout")}</span>
+                <select
+                  name="layoutId"
+                  value={layoutId}
+                  disabled={busy}
+                  onChange={(event) => setLayoutId(event.target.value)}
+                  {...layoutBox.control}
+                >
+                  <option value="">{t("betaChipsLayoutNone")}</option>
+                  {layouts.map((layout) => (
+                    <option key={layout.id} value={String(layout.id)} disabled={layout.analysis !== "ready"}>
+                      {pickableLabel(layout.name, layout.analysis, t)}
+                    </option>
+                  ))}
+                </select>
+                {/* Kept because its first clause is a fact about this account: it
+                    says why the box has nothing in it. Its second clause is a
+                    lesson of the same genre as the five that went, and it is the
+                    owner's call whether it goes too. With no sentence at all for
+                    the other case the element goes with it, rather than reserving
+                    a line of nothing under the box. */}
+                {layouts.length === 0 ? (
+                  <small id={layoutBox.id.hint}>{t("betaChipsNoLayoutAvailable")}</small>
+                ) : null}
+              </label>
 
-              `offersBlank={false}` is step-registry.ts's `offersBlankChoice`
-              for this catalog. It is not passed through that function here
-              because this box is not a step's materials box: this form holds no
-              step type and the catalog is written down one line above. */}
-          <div className="substrate-choice">
-            <ChoiceField
-              name="substrate"
-              label="betaCatalogSubstrate"
-              value={substrate}
-              options={substrates}
-              offersBlank={false}
-              editable
-              busy={busy}
-              onChange={setSubstrate}
-            />
-            {/* ChoiceField supplies its own hint when the typed answer is blank. */}
-            {substrate === undefined ? <p className="meta">{t("betaChipsSubstrateUnanswered")}</p> : null}
-          </div>
+              {/* THE SUBSTRATE IS ASKED HERE AND NOT IN THE PREP STEP, which is
+                  unit 154 and 0046. It used to be a parameter of `chip_prep`, so a
+                  flow with no prep step could not say what the chip was, and
+                  deleting that step deleted it. It is what the piece of material
+                  already is, every later judgement stands on it, and 기판 없는 칩은
+                  없다, so it is asked once at the moment the chip starts existing
+                  and `chipSubstrate` seeds the prep step's own box from it.
 
-          {failure ? <p className="notice notice-error">{t(failure.key)}</p> : null}
+                  LAST AMONG THE BOXES AND NOT FIRST, although it is the one that
+                  cannot be left blank. The order is what the designer knows in:
+                  the name is theirs, the e-beam answer decides what the editor
+                  offers, the layout is a file they may not have uploaded, and the
+                  substrate is a fact about the piece in their hand. Putting the
+                  required box first would also put the form's one hard block above
+                  the answer that changes the form's shape.
 
-          <div className="record-actions">
-            <button
-              className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
-              type="submit"
-              disabled={busy || ebeamMode === null || unanswered}
-            >
-              {t(busy ? "betaChipsCreating" : "betaChipsCreate")}
-            </button>
-            <CancelButton
-              subject={t("betaChipsNewHeading")}
-              disabled={busy}
-              onPress={() => {
-                setFailure(null);
-                returning.current = true;
-                setAdding(false);
-              }}
-            />
-          </div>
-        </form>
-      ) : null}
+                  `offersBlank={false}` is step-registry.ts's `offersBlankChoice`
+                  for this catalog. It is not passed through that function here
+                  because this box is not a step's materials box: this form holds no
+                  step type and the catalog is written down one line above. */}
+              <div className="substrate-choice">
+                <ChoiceField
+                  name="substrate"
+                  label="betaCatalogSubstrate"
+                  value={substrate}
+                  options={substrates}
+                  offersBlank={false}
+                  editable
+                  busy={busy}
+                  onChange={setSubstrate}
+                />
+                {/* ChoiceField supplies its own hint when the typed answer is blank. */}
+                {substrate === undefined ? <p className="meta">{t("betaChipsSubstrateUnanswered")}</p> : null}
+              </div>
+
+              {failure ? <p className="notice notice-error" role="alert">{t(failure.key)}</p> : null}
+
+              <div className="record-actions">
+                <button
+                  className={actionClass({ form: "labelled", prominence: "primary", tone: "neutral" })}
+                  type="submit"
+                  disabled={busy || ebeamMode === null || unanswered}
+                >
+                  {t(busy ? "betaChipsCreating" : "betaChipsCreate")}
+                </button>
+                {cancel}
+              </div>
+            </form>
+          </>
+        ) : null}
+      </dialog>
     </>
   );
 }
