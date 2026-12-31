@@ -13,6 +13,7 @@ import { OFFERED_ACTIONS, ROW_ACTION, type StatusCommandType } from "@/lib/beta/
 import { deleteConfirmPhrase } from "@/lib/beta/confirm-phrase";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
 import type { MachineDesignation, RosterEntry } from "@/lib/beta/equipment-designation";
+import { formatLabTime } from "@/lib/beta/lab-time";
 import { displayNameFor } from "@/lib/beta/person-name";
 import { STEP_TYPE_RULES, type SlotStepType } from "@/lib/beta/slot-step-types";
 import type { DictKey } from "@/lib/i18n";
@@ -379,7 +380,7 @@ export default function AccountRow({
               ]),
         ])}
         {FACT_SEPARATOR}
-        {`${t("betaAdminLastLogin")} ${account.lastLoginAt ?? t("betaAdminNever")}`}
+        {`${t("betaAdminLastLogin")} ${account.lastLoginAt === null ? t("betaAdminNever") : formatLabTime(account.lastLoginAt)}`}
       </p>
       {/* AFTER THE FACTS AND NOT BETWEEN THEM AND THE NAME, which is where it
           first went and which read as a control wedged into the record's own

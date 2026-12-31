@@ -134,6 +134,14 @@ function expectEachToAnswerOnce() {
   expect(all.filter((name, index) => name === "" || all.indexOf(name) !== index)).toEqual([]);
 }
 
+describe("the last login", () => {
+  it("is the lab's clock, on the lab's day", async () => {
+    await open(ADMIN, account(2, "hana_one", ["김하나", null], { lastLoginAt: "2026-02-28 15:07:41" }), OTHER);
+    const said = [...dom.window.document.querySelectorAll(".record > p:nth-last-of-type(1)")].map((facts) => facts.textContent!.match(/마지막 로그인 .*$/)?.[0]);
+    expect(said).toEqual(["마지막 로그인 없음", "마지막 로그인 2026-03-01 00:07", "마지막 로그인 없음"]);
+  });
+});
+
 describe("the roster's names", () => {
   it("tells two accounts of one display name apart by the login ID, at rest", async () => {
     await open(ADMIN, TWIN_A, TWIN_B, OTHER);

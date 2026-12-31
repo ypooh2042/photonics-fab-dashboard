@@ -60,6 +60,12 @@ export const RELEASES: readonly Release[] = [
         ko: "공정 항목 관리: 양식을 열어 둔 사이에 다른 사람이 같은 항목을 고쳤으면 저장, 삭제, 이미지 올리기를 막고 알려 줍니다. 적어 둔 내용은 양식에 그대로 남습니다.",
         en: "Process items: if someone else edits an entry while you have its form open, saving, deleting and uploading an image are stopped and you are told. What you typed stays in the form.",
       },
+      {
+        kind: "fixed",
+        date: "2027-01-01",
+        ko: "관리자 메뉴: 계정 관리의 마지막 로그인 시각을 한국 시간으로 보여 줍니다. 전에는 9시간 이르게 나왔습니다.",
+        en: "Admin menu: the last login time in Accounts is now shown in Korean time. It used to read nine hours early.",
+      },
       // The new-flow popup and the editor's ⁝ menu
       {
         kind: "changed",
