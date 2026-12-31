@@ -42,7 +42,7 @@ import { numberFrom } from "./FieldBoxes";
  * page at 1440 and 400 and decides whether the pen idiom is owed here too.
  *
  * THE UNIT IS A BOX AND NOT A SELECT, WHICH IS THE OWNER'S OWN WORD: 단위도 직접
- * 입력. The units the admin has published are offered through a `datalist`, so
+ * 입력. The units on the 단위 관리 tab are offered through a `datalist`, so
  * the published spelling is one keystroke away and a unit nobody registered is
  * still writable, which is what `ChoiceField`'s 기타(직접입력) buys everywhere
  * else without a select's refusal. step-registry.ts's `CustomQuantity` says why

@@ -5,7 +5,8 @@ import type { DictKey } from "@/lib/i18n";
  * What a unit means: which quantity it is a unit of, and the arithmetic that
  * takes a figure written in it to the SI base unit of that quantity.
  *
- * 단위 관리는 사이트 관리자가 함(각 단위별 SI 단위계 변환식을 관리함).
+ * The owner asked for 각 단위별 SI 단위계 변환식을 관리함, and the operators keep
+ * the list as well as the site admin: 아냐 단위 관리는 열어줘도 되긴할듯.
  *
  * NOT AN EXPRESSION, AND THAT IS THE ONE DECISION IN THIS FILE. 변환식 reads as
  * a formula, and storing one would mean an evaluator for strings a manager

@@ -191,7 +191,8 @@ export const CATALOG_KEYS = [
   /**
    * A unit a figure can be written in, with the arithmetic that takes it to SI.
    *
-   * 단위 관리는 사이트 관리자가 함(각 단위별 SI 단위계 변환식을 관리함).
+   * The owner asked for 각 단위별 SI 단위계 변환식을 관리함, and the operators keep
+   * the list as well as the site admin: 아냐 단위 관리는 열어줘도 되긴할듯.
    *
    * A CATALOG KIND AND NOT A TABLE OF ITS OWN, which is `cleaning_recipe`'s
    * reason word for word: a unit needs every single thing step_catalog_options
