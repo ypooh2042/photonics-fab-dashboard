@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageContext";
 import { actionClass } from "@/lib/beta/action-weight";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/beta/catalog-details";
 import { hasBlankTypedChoice, readDraftChoice, type Choice } from "@/lib/beta/choice";
 import type { DeleteOutcome } from "@/lib/beta/catalog-lifecycle";
+import { ACCOUNT_ERROR_KEYS } from "@/lib/beta/errors";
 import { FACT_SEPARATOR, factRun } from "@/lib/beta/fact-run";
 import {
   NESTED_RECORD,
@@ -39,6 +40,7 @@ import { narrowedOutNote, type RenderField } from "@/lib/beta/flow-fields";
 import { retiredMaterialLabel, type MaterialView } from "@/lib/beta/material-view";
 import { fieldMarkup } from "@/lib/beta/field-markup";
 import { FIELD_PACK } from "@/lib/beta/field-width";
+import type { ManagedOption } from "@/lib/beta/step-catalog";
 import type { DictKey } from "@/lib/i18n";
 import {
   CATALOG_LABELS,
@@ -251,7 +253,14 @@ function choiceProblemFor(
  * the save to get wrong.
  */
 interface Draft {
-  readonly id: CatalogOptionId;
+  /**
+   * The entry as it stood when the pen opened, and every request this form
+   * makes sends THIS one's version. Reading the version off the row instead
+   * would hand a refused form the other person's state on the next refresh, and
+   * its second 저장 would then write over what the refusal protected. Closing
+   * the pen and opening it again is the only way to a newer one.
+   */
+  readonly opened: ManagedOption;
   readonly label: string;
   readonly labelEn: string;
   readonly details: Readonly<Record<string, unknown>>;
@@ -299,6 +308,11 @@ type Message =
       readonly stranded: readonly string[];
     };
 
+/** Whether two readings are of one entry. An erased entry's id goes to the next one registered, so the id alone does not say. */
+function isSameEntry(left: ManagedOption, right: ManagedOption): boolean {
+  return left.id === right.id && left.createdAt === right.createdAt;
+}
+
 export default function CatalogSection({
   catalogKey,
   options,
@@ -308,7 +322,7 @@ export default function CatalogSection({
   named,
 }: {
   catalogKey: CatalogKey;
-  options: readonly CatalogOption[];
+  options: readonly ManagedOption[];
   /** Every resist on the list, which only the developer section reads: a pairing is stated against the resists a designer can pick today. */
   resists: readonly CatalogOption[];
   /**
@@ -369,12 +383,21 @@ export default function CatalogSection({
   /**
    * The entry whose delete is armed and waiting for its second press, or null.
    *
-   * One id rather than a flag per row, so two entries armed at once is not a
+   * One entry rather than a flag per row, so two entries armed at once is not a
    * state this section can hold: arming one disarms the other, and so does
    * starting any other command below. The third state, the write in flight, is
    * `busy` beside this, because every command on this section shares that one.
+   *
+   * The entry as it stood when the can was pressed, for Draft's reason: the
+   * second press answers for what the reader saw at the first.
    */
-  const [arming, setArming] = useState<CatalogOptionId | null>(null);
+  const [arming, setArming] = useState<ManagedOption | null>(null);
+  /**
+   * Whether the list is being read again after a command. The pen and the can
+   * wait for it, because a form opened over the old list would carry the version
+   * from before the reader's own save and be refused as if somebody else made it.
+   */
+  const [refreshing, startRefresh] = useTransition();
   // The armed row's can, which never unmounts, so disarming can hand focus back
   // to it. Without this a reader who presses 취소 loses focus to the document
   // and starts tabbing from the top of the page again. One ref and not one per
@@ -549,6 +572,16 @@ export default function CatalogSection({
     ]),
   );
 
+  function refreshList() {
+    startRefresh(() => router.refresh());
+  }
+
+  /** Shows a refusal and, when somebody else moved the entry, reads the list again so that reopening shows what they did. */
+  function refuse(refusal: PostFailure) {
+    setFailure(refusal);
+    if (refusal.key === ACCOUNT_ERROR_KEYS.catalog_entry_changed) refreshList();
+  }
+
   /** The catalog and the entry, which is what makes one control's name its own on this page. */
   function entryName(option: CatalogOption): string {
     return `${catalogName} · ${labelFor(option, lang)}`;
@@ -610,7 +643,7 @@ export default function CatalogSection({
     setDetails({});
     setAdding(false);
     if (result.data.revived) setMessage({ kind: "revived" });
-    router.refresh();
+    refreshList();
   }
 
   /**
@@ -669,7 +702,8 @@ export default function CatalogSection({
     }
 
     setBusy(true);
-    const result = await patchBeta<{ option: CatalogOption }>(`/api/beta/admin/catalog/${draft.id}`, {
+    const result = await patchBeta<{ option: ManagedOption }>(`/api/beta/admin/catalog/${draft.opened.id}`, {
+      version: draft.opened.version,
       label: draft.label,
       labelEn: draft.labelEn,
       details: draft.details,
@@ -684,15 +718,18 @@ export default function CatalogSection({
 
     if (!result.ok) {
       setBusy(false);
-      setFailure(result.failure);
+      refuse(result.failure);
       return;
     }
 
     if (draft.image !== null) {
       const form = new FormData();
       form.set("file", draft.image);
+      // The state this form's own save just left, so the picture is refused for
+      // somebody else's change and never for the reader's.
+      form.set("version", result.data.option.version);
       const upload = await postBetaForm<{ fileId: number }>(
-        `/api/beta/admin/catalog/${draft.id}/image`,
+        `/api/beta/admin/catalog/${draft.opened.id}/image`,
         form,
       );
       if (!upload.ok) {
@@ -703,38 +740,32 @@ export default function CatalogSection({
         setRenaming(null);
         setFailure(upload.failure);
         setMessage({ kind: "imageRefused" });
-        router.refresh();
+        refreshList();
         return;
       }
     }
 
     setBusy(false);
     setRenaming(null);
-    router.refresh();
+    refreshList();
   }
 
-  async function remove(option: CatalogOption) {
-    if (arming !== option.id) return;
+  async function remove(option: ManagedOption) {
     clearMessages();
 
     setBusy(true);
-    // The name this page rendered. The server takes either stored name, so this
-    // refuses only when both have moved since the page loaded, which is a row
-    // the manager is no longer looking at.
+    // The name and the version the can was pressed over, which are one reading
+    // of the entry: whoever renames it in the meantime makes this a refusal.
     const result = await deleteBeta<{ outcome: DeleteOutcome }>(
       `/api/beta/admin/catalog/${option.id}`,
-      { confirmName: labelFor(option, lang) },
+      { confirmName: labelFor(option, lang), version: option.version },
     );
     setBusy(false);
 
     if (!result.ok) {
       // Left armed, so the message confirmBlock renders lands under the warning
       // that asked rather than at the foot of eight catalogs.
-      setFailure(result.failure);
-      // labelFor reads a prop of the rendered page, so a name that moved under
-      // this row leaves every later press posting the same refused value and
-      // the row stuck until a reload. This is that reload.
-      if (result.failure.key === "betaErrConfirmationNameMismatch") router.refresh();
+      refuse(result.failure);
       return;
     }
     const name = labelFor(option, lang);
@@ -757,7 +788,7 @@ export default function CatalogSection({
             stranded: outcome.stranded.map((entry) => labelFor(entry, lang)),
           },
     );
-    router.refresh();
+    refreshList();
   }
 
   function messageFor(said: Message) {
@@ -796,7 +827,8 @@ export default function CatalogSection({
    * box holds what the row holds, and the save stores the whole of it, so
    * emptying a box clears that value.
    */
-  function renameForm(option: CatalogOption, draft: Draft) {
+  function renameForm(draft: Draft) {
+    const option = draft.opened;
     return (
       <form className="form-stack" onSubmit={rename}>
         <label className={nameBox("pen", "label").className}>
@@ -1233,7 +1265,7 @@ export default function CatalogSection({
    * column directly under the can that asked rather than at the far left. The
    * warning above keeps the full width, because a sentence is not a control.
    */
-  function confirmBlock(option: CatalogOption) {
+  function confirmBlock(option: ManagedOption) {
     return (
       <>
         <p className="notice notice-error">{t("betaCatalogDeleteWarning")}</p>
@@ -1363,9 +1395,9 @@ export default function CatalogSection({
     return [...(names.length === 0 ? [] : [`${t("betaCatalogPairHeading")} ${names.join(", ")}`]), ...kept].join(FACT_SEPARATOR);
   }
 
-  function optionRow(option: CatalogOption) {
-    const draft = renaming !== null && renaming.id === option.id ? renaming : null;
-    const armed = arming === option.id;
+  function optionRow(option: ManagedOption) {
+    const draft = renaming !== null && isSameEntry(renaming.opened, option) ? renaming : null;
+    const armed = arming !== null && isSameEntry(arming, option);
 
     // Keep the stored values distinct from defaults implied by missing settings.
     const values = describeDetails(catalogKey, option.details as CatalogDetails, t, nameEntryChoice);
@@ -1405,7 +1437,7 @@ export default function CatalogSection({
     return (
       <div
         className={NESTED_RECORD}
-        key={option.id}
+        key={`${option.id} ${option.createdAt}`}
         /* On the row and not on the two runs of buttons separately, because
            the row is the one element both halves of the question live in. */
         onKeyDown={(event) => {
@@ -1415,7 +1447,7 @@ export default function CatalogSection({
         }}
       >
         {draft !== null ? (
-          renameForm(option, draft)
+          renameForm(draft)
         ) : (
           <>
             <p className={RECORD_NAME}>{labelFor(option, lang)}</p>
@@ -1430,7 +1462,7 @@ export default function CatalogSection({
               <RenameButton
                 subject={entryName(option)}
                 action="betaCatalogEdit"
-                disabled={busy}
+                disabled={busy || refreshing}
                 onPress={() => {
                   clearMessages();
                   setArming(null);
@@ -1439,7 +1471,7 @@ export default function CatalogSection({
                   // wipe the measurement of every resist whose name was
                   // touched, because the save stores the whole of what it shows.
                   setRenaming({
-                    id: option.id,
+                    opened: option,
                     label: option.label,
                     labelEn: option.labelEn ?? "",
                     details: option.details,
@@ -1454,17 +1486,17 @@ export default function CatalogSection({
                 subject={entryName(option)}
                 action="betaCatalogDelete"
                 armed={armed}
-                disabled={busy}
+                disabled={busy || refreshing}
                 onPress={() => {
                   clearMessages();
                   setRenaming(null);
-                  setArming(armed ? null : option.id);
+                  setArming(armed ? null : option);
                 }}
               />
             </div>
           </>
         )}
-        {armed ? confirmBlock(option) : null}
+        {armed ? confirmBlock(arming) : null}
         <SpinCurveLinks
           subject={entryName(option)}
           name={labelFor(option, lang)}
@@ -1474,6 +1506,11 @@ export default function CatalogSection({
       </div>
     );
   }
+
+  // The entry a form is open on stays drawn after somebody else takes it off the
+  // list, because what was typed and the refusal are both in that form.
+  const open = renaming?.opened ?? arming;
+  const rows = open === null || options.some((option) => isSameEntry(option, open)) ? options : [...options, open];
 
   return (
     <div className={RECORD}>
@@ -1496,7 +1533,7 @@ export default function CatalogSection({
             }}
           />
         )}
-        {options.length === 0 ? <span className="meta">{t("betaCatalogEmpty")}</span> : null}
+        {rows.length === 0 ? <span className="meta">{t("betaCatalogEmpty")}</span> : null}
       </div>
       <p className={`${RECORD_FACTS} meta`}>
         {t("betaCatalogUsedBy")}{" "}
@@ -1524,8 +1561,8 @@ export default function CatalogSection({
             ? t("betaCatalogUsedByNone")
             : factRun(users.map((type) => t(STEP_REGISTRY[type].label)))}
       </p>
-      {options.length > 0 ? (
-        <div className={RECORD_LIST}>{options.map((option) => optionRow(option))}</div>
+      {rows.length > 0 ? (
+        <div className={RECORD_LIST}>{rows.map((option) => optionRow(option))}</div>
       ) : null}
 
       {adding ? (

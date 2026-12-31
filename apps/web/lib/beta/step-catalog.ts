@@ -2,7 +2,14 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { detailsWriteSchema, readStoredDetails } from "./catalog-details";
-import { readEntryState, recordEntryChange } from "./catalog-entry-state";
+import {
+  entryVersion,
+  listedEntryVersions,
+  readEntryState,
+  readSeenEntry,
+  recordEntryChange,
+  type CatalogEntryVersion,
+} from "./catalog-entry-state";
 import { catalogFileOf, removeCatalogFileBytes } from "./catalog-files";
 import { choiceSchema, listedChoice, listedIdOf } from "./choice";
 import {
@@ -135,6 +142,11 @@ function optionFrom(row: OptionRow): CatalogOption {
   };
 }
 
+/** An entry as the page that edits it holds it: with the version its form sends back. */
+export interface ManagedOption extends CatalogOption {
+  readonly version: CatalogEntryVersion;
+}
+
 function group(rows: readonly OptionRow[]): CatalogListing {
   const listing = Object.fromEntries(CATALOG_KEYS.map((key) => [key, [] as CatalogOption[]])) as Record<
     CatalogKey,
@@ -166,6 +178,28 @@ export function offeredOptions(caller: ActiveCaller): CatalogListing {
     )
     .all(...CATALOG_KEYS) as OptionRow[];
   return group(rows);
+}
+
+/**
+ * The same list for the page that edits it, each entry with its version. One
+ * transaction, so a version never belongs to a later state than the boxes the
+ * form opens with, which would let that form overwrite what it did not show.
+ */
+export function managedOptions(editor: CatalogEditorCaller): Readonly<Record<CatalogKey, readonly ManagedOption[]>> {
+  const db = getDb();
+  return db.transaction(() => {
+    const versions = listedEntryVersions(db);
+    const versioned = (option: CatalogOption): ManagedOption => {
+      const version = versions.get(option.id);
+      if (version === undefined) throw new Error(`catalog entry ${option.id} is listed and has no version`);
+      return { ...option, version };
+    };
+    const listing = offeredOptions(editor);
+    return Object.fromEntries(CATALOG_KEYS.map((key) => [key, listing[key].map(versioned)])) as Record<
+      CatalogKey,
+      ManagedOption[]
+    >;
+  })();
 }
 
 /**
@@ -636,6 +670,13 @@ export function addCatalogOption(
 }
 
 /**
+ * Optional so that leaving it out is answered by readSeenEntry, which tells the
+ * reader to refresh, and not by the schema, which could only say the input was
+ * wrong.
+ */
+export const catalogEntryVersionSchema = z.string().max(64).optional();
+
+/**
  * What an edit may say: everything the pen beside the entry holds open.
  *
  * The fields arrive unparsed, because which ones are legal is a property of the
@@ -667,6 +708,7 @@ export const renameCatalogOptionSchema = z.object({
   spinCurve: spinCurveSchema.nullish(),
   /** Absent for every catalog but a developer. The whole set, the way the PUT took it. */
   resistIds: z.array(catalogOptionIdSchema).max(64).optional(),
+  version: catalogEntryVersionSchema,
 });
 
 export type CatalogOptionRename = z.infer<typeof renameCatalogOptionSchema>;
@@ -691,11 +733,10 @@ export function renameCatalogOption(
   editor: CatalogEditorCaller,
   id: CatalogOptionId,
   input: CatalogOptionRename,
-): CatalogOption {
+): ManagedOption {
   const db = getDb();
   return db.transaction(() => {
-    const before = readEntryState(db, id);
-    if (before === null || before.retiredAt !== null) throw new AccountError("not_found");
+    const before = readSeenEntry(db, id, input.version);
 
     const details = detailsWriteSchema(before.catalogKey).safeParse(input.details ?? {});
     if (!details.success) throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
@@ -737,7 +778,10 @@ export function renameCatalogOption(
       // state the pen exists to make unreachable.
       if (input.resistIds !== undefined) setDeveloperResists(editor, id, { resistIds: input.resistIds });
       recordEntryChange(db, editor, id, "catalog_entry.edited", before, readEntryState(db, id));
-      return readOption(db, id);
+      // The version this save left, which the picture saved with it sends next.
+      const version = entryVersion(db, id);
+      if (version === null) throw new Error("the catalog row vanished inside its own transaction");
+      return { ...readOption(db, id), version };
     } catch (error) {
       if (isUniqueViolation(error)) throw new AccountError("catalog_option_exists", { optionId: id });
       throw error;
@@ -850,6 +894,9 @@ function developersLeftStranded(db: Database.Database, id: CatalogOptionId): rea
  * separate delete, a designer saving a step could name the option and have the
  * name erased out from under the row they just wrote.
  *
+ * Refused unless `version` is the state the reader armed the delete over, so
+ * nobody erases an edit they have not seen.
+ *
  * Throws confirmation_name_mismatch unless confirmName is one of this entry's
  * two stored names. lib/beta/confirm-phrase.ts says why the check cannot live in
  * the browser.
@@ -858,12 +905,12 @@ export function deleteCatalogOption(
   editor: CatalogEditorCaller,
   id: CatalogOptionId,
   confirmName: string,
+  version: CatalogEntryVersion | undefined,
 ): { readonly outcome: DeleteOutcome; readonly option: CatalogOption } {
   const db = getDb();
   const removed = db.transaction(() => {
-    const before = readEntryState(db, id);
+    const before = readSeenEntry(db, id, version);
     const option = readOption(db, id);
-    if (option.retiredAt !== null) throw new AccountError("not_found");
     if (!matchesDeleteConfirmName([option.label, option.labelEn], confirmName)) {
       throw new AccountError("confirmation_name_mismatch");
     }

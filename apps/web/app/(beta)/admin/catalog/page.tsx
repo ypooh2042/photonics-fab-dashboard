@@ -6,7 +6,7 @@ import {
   unofferedStageIds,
 } from "@/lib/beta/catalog-details";
 import { CATALOG_HISTORY_LIMIT, readCatalogHistory } from "@/lib/beta/catalog-history";
-import { offeredOptions, resolveOptions } from "@/lib/beta/step-catalog";
+import { managedOptions, resolveOptions } from "@/lib/beta/step-catalog";
 import { CATALOG_KEYS, catalogKeysOfRole } from "@/lib/beta/step-registry";
 import { CATALOG_TABS, catalogTabHref, catalogTabOf } from "@/lib/beta/admin-menu";
 import type { StageOption } from "../../RecipeStagesField";
@@ -36,7 +36,7 @@ import CatalogSection from "./CatalogSection";
  * routes did not need to become one.
  *
  * Every catalog of the asked-for tab is rendered, including the ones nobody has
- * filled in yet, which is why offeredOptions answers with a full record. A
+ * filled in yet, which is why the listing is a full record. A
  * catalog that only appeared once it had entries would be a catalog nobody
  * could add the first entry to.
  *
@@ -60,7 +60,7 @@ export default async function BetaAdminCatalogPage({
   readonly searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const editor = await requireCatalogEditor("/admin/catalog");
-  const listing = offeredOptions(editor);
+  const listing = managedOptions(editor);
   const lang = await getServerLang();
   const t = (key: DictKey) => translate(key, lang);
   const tab = catalogTabOf((await searchParams).tab);

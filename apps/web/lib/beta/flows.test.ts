@@ -7,6 +7,7 @@ import { COMMISSION_BODY } from "./commissions";
 import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { STEP_TYPES, carriesRequestDocument, type CatalogOptionId } from "./step-registry";
 import { frontierAfterPress, progressOf } from "./flow-progress";
+import { seenNow, type SeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 import { asChoices } from "./testing/choices";
 
@@ -29,7 +30,7 @@ type Modules = {
   MAX_FLOW_STEPS: typeof import("./flows").MAX_FLOW_STEPS;
   namedMaterials: typeof import("./flows").namedMaterials;
   addCatalogOption: typeof import("./step-catalog").addCatalogOption;
-  deleteCatalogOption: typeof import("./step-catalog").deleteCatalogOption;
+  deleteCatalogOption: SeenNow["deleteCatalogOption"];
   newCatalogOptionSchema: typeof import("./step-catalog").newCatalogOptionSchema;
   offeredOptions: typeof import("./step-catalog").offeredOptions;
   storeStepRequestDocument: typeof import("./step-files").storeStepRequestDocument;
@@ -303,7 +304,7 @@ beforeEach(async () => {
     MAX_FLOW_STEPS: flows.MAX_FLOW_STEPS,
     namedMaterials: flows.namedMaterials,
     addCatalogOption: catalog.addCatalogOption,
-    deleteCatalogOption: catalog.deleteCatalogOption,
+    deleteCatalogOption: seenNow(fixture.db, catalog).deleteCatalogOption,
     newCatalogOptionSchema: catalog.newCatalogOptionSchema,
     offeredOptions: catalog.offeredOptions,
   };

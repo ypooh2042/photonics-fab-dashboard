@@ -560,6 +560,10 @@ export const dictionary = {
   // quantity.
   betaCatalogUnit: { ko: "단위", en: "Units" },
 
+  betaErrCatalogEntryChanged: {
+    ko: "그 사이 다른 사람이 이 항목을 고치거나 지워서 반영하지 않았습니다. 양식을 닫고 다시 열면 지금 내용이 보입니다.",
+    en: "Someone else edited or deleted this entry in the meantime, so nothing was changed. Close the form and open it again to see what it says now.",
+  },
   betaErrCatalogImageTooLarge: {
     ko: "이미지가 너무 큽니다. 4 MiB까지 올릴 수 있습니다.",
     en: "That image is too large. Up to 4 MiB.",

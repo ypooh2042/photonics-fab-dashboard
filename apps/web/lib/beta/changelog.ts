@@ -54,6 +54,12 @@ export const RELEASES: readonly Release[] = [
         ko: "공정 항목 관리: 공정 운영 권한이 있는 사람도 공정 항목, 레시피, 단위를 등록하고 고칠 수 있습니다. 위쪽 메뉴에 ‘공정 항목 관리’가 보입니다.",
         en: "Process items: anyone with process operation rights can now add and edit process items, recipes and units. Process items appears in their top menu.",
       },
+      {
+        kind: "changed",
+        date: "2027-01-01",
+        ko: "공정 항목 관리: 양식을 열어 둔 사이에 다른 사람이 같은 항목을 고쳤으면 저장, 삭제, 이미지 올리기를 막고 알려 줍니다. 적어 둔 내용은 양식에 그대로 남습니다.",
+        en: "Process items: if someone else edits an entry while you have its form open, saving, deleting and uploading an image are stopped and you are told. What you typed stays in the form.",
+      },
       // The new-flow popup and the editor's ⁝ menu
       {
         kind: "changed",

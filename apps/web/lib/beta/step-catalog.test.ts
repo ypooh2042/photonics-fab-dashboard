@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountErrorCode } from "./errors";
 import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { CATALOG_KEYS, type CatalogOptionId } from "./step-registry";
+import { seenNow, type SeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -20,11 +21,11 @@ import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 type Modules = {
   addCatalogOption: typeof import("./step-catalog").addCatalogOption;
-  deleteCatalogOption: typeof import("./step-catalog").deleteCatalogOption;
-  renameCatalogOption: typeof import("./step-catalog").renameCatalogOption;
+  deleteCatalogOption: SeenNow["deleteCatalogOption"];
+  renameCatalogOption: SeenNow["renameCatalogOption"];
   countOptionReferences: typeof import("./step-catalog").countOptionReferences;
   setDeveloperResists: typeof import("./step-catalog").setDeveloperResists;
-  storeCatalogImage: typeof import("./catalog-files").storeCatalogImage;
+  storeCatalogImage: SeenNow["storeCatalogImage"];
   offeredOptions: typeof import("./step-catalog").offeredOptions;
   resolveOptions: typeof import("./step-catalog").resolveOptions;
   newCatalogOptionSchema: typeof import("./step-catalog").newCatalogOptionSchema;
@@ -161,11 +162,9 @@ beforeEach(async () => {
   const catalog = await import("./step-catalog");
   mod = {
     addCatalogOption: catalog.addCatalogOption,
-    deleteCatalogOption: catalog.deleteCatalogOption,
-    renameCatalogOption: catalog.renameCatalogOption,
+    ...seenNow(fixture.db, catalog, await import("./catalog-files")),
     countOptionReferences: catalog.countOptionReferences,
     setDeveloperResists: catalog.setDeveloperResists,
-    storeCatalogImage: (await import("./catalog-files")).storeCatalogImage,
     offeredOptions: catalog.offeredOptions,
     resolveOptions: catalog.resolveOptions,
     newCatalogOptionSchema: catalog.newCatalogOptionSchema,
@@ -407,10 +406,10 @@ describe("what a delete refuses", () => {
     expect(mod.deleteCatalogOption(admin, sentKorean.id, "피라냐").outcome).toEqual({ kind: "erased", unpaired: [], stranded: [] });
   });
 
-  it("answers not found for an id that was never an entry", () => {
+  it("answers an id that names no entry as an entry that moved", () => {
     expectRefusal(
       () => mod.deleteCatalogOption(admin, 9999 as CatalogOptionId, "x"),
-      "not_found",
+      "catalog_entry_changed",
     );
   });
 
@@ -969,7 +968,7 @@ describe("the picture an entry carries", () => {
    * the bytes, died on the foreign key, answered 500 and left the file behind.
    */
   it("writes nothing for an id that names no entry", () => {
-    expectRefusal(() => mod.storeCatalogImage(admin, 9999 as CatalogOptionId, "curve.png", png), "not_found");
+    expectRefusal(() => mod.storeCatalogImage(admin, 9999 as CatalogOptionId, "curve.png", png), "catalog_entry_changed");
     expect(existsSync(path.join(path.dirname(fixture.dbPath), "catalog"))).toBe(false);
   });
 

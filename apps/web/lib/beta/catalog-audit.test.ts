@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogEditorCaller } from "./session";
 import type { CatalogOptionId } from "./step-registry";
+import { seenNow, type WithSeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -9,7 +10,7 @@ import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
  * the promise and catalog-history.ts is only one reader of it.
  */
 
-type Modules = typeof import("./step-catalog") & Pick<typeof import("./catalog-files"), "storeCatalogImage">;
+type Modules = WithSeenNow<typeof import("./step-catalog")>;
 
 let fixture: MigratedDb;
 let mod: Modules;
@@ -61,7 +62,8 @@ beforeEach(async () => {
   fixture = await createMigratedDb();
   process.env.DB_PATH = fixture.dbPath;
   vi.resetModules();
-  mod = { ...(await import("./step-catalog")), storeCatalogImage: (await import("./catalog-files")).storeCatalogImage };
+  const catalog = await import("./step-catalog");
+  mod = { ...catalog, ...seenNow(fixture.db, catalog, await import("./catalog-files")) };
   const userId = fixture.db
     .prepare(
       `INSERT INTO users (username, display_name, email, password_hash, status)

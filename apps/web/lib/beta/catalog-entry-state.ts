@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { recordCatalogAudit, type CatalogAuditAction } from "./audit";
 import { readStoredDetails, type CatalogRowName } from "./catalog-details";
+import { AccountError } from "./errors";
 import type { CatalogEditorCaller } from "./session";
 import { isCatalogKey, type CatalogDetails, type CatalogKey, type CatalogOptionId } from "./step-registry";
 
@@ -32,12 +34,13 @@ interface StateRow {
   details_json: string;
   spin_curve_json: string | null;
   retired_at: string | null;
+  created_at: string;
   paired_json: string;
   picture: string | null;
 }
 
 const SELECT_STATE = `
-  SELECT o.id, o.catalog_key, o.label, o.label_en, o.details_json, o.spin_curve_json, o.retired_at,
+  SELECT o.id, o.catalog_key, o.label, o.label_en, o.details_json, o.spin_curve_json, o.retired_at, o.created_at,
          (SELECT json_group_array(resist_option_id)
             FROM developer_resists WHERE developer_option_id = o.id) AS paired_json,
          (SELECT sha256 FROM catalog_files WHERE option_id = o.id) AS picture
@@ -76,6 +79,63 @@ function canonical(value: unknown): string {
       ? Object.fromEntries([...Object.entries(held)].sort(([left], [right]) => (left < right ? -1 : 1)))
       : held,
   );
+}
+
+/**
+ * Which state of an entry a form was opened on, as the one value the page sends
+ * back with a save, a delete or a picture.
+ *
+ * A FINGERPRINT OF WHAT THE ENTRY SAYS AND NOT THE ID OF ITS LAST audit_log
+ * LINE, which was the other candidate. The trail has no line for every way an
+ * entry moves: erasing a resist takes it out of a developer's pairing by the
+ * cascade, and a migration or a script writes no line at all, so a form open
+ * over either would have passed. The content cannot miss one. `created_at` is
+ * in it because SQLite gives an erased entry's id to the next one registered,
+ * and two entries a form confuses that way were registered at different times.
+ * An entry changed and then changed back reads as unchanged, which is right:
+ * nobody's edit is lost by saving over it.
+ */
+export type CatalogEntryVersion = string;
+
+function versionOf(row: StateRow): CatalogEntryVersion {
+  const content = canonical({ id: row.id, createdAt: row.created_at, ...stateFrom(row) });
+  return createHash("sha256").update(content).digest("hex").slice(0, 32);
+}
+
+/** The version of every entry on the list, for the page that opens the forms. */
+export function listedEntryVersions(db: Database.Database): ReadonlyMap<number, CatalogEntryVersion> {
+  const rows = db.prepare(`${SELECT_STATE} WHERE o.retired_at IS NULL`).all() as StateRow[];
+  return new Map(rows.map((row) => [row.id, versionOf(row)]));
+}
+
+/** One entry's version, archived or not, or null when no row has this id. */
+export function entryVersion(db: Database.Database, id: CatalogOptionId): CatalogEntryVersion | null {
+  const row = db.prepare(`${SELECT_STATE} WHERE o.id = ?`).get(id) as StateRow | undefined;
+  return row === undefined ? null : versionOf(row);
+}
+
+/**
+ * The entry a command is about, once it is the one its form was opened on.
+ *
+ * Called inside the transaction that writes, so nothing can move between the
+ * comparison and the write. A request with no version came from a window opened
+ * before the site asked for one, and its page can only be refreshed; a version
+ * that no longer matches is somebody else's change, and a row that is gone is
+ * the same answer, because a delete is a change too.
+ */
+export function readSeenEntry(
+  db: Database.Database,
+  id: CatalogOptionId,
+  seen: CatalogEntryVersion | undefined,
+): CatalogEntryState {
+  if (seen === undefined) throw new AccountError("stale_state", { optionId: id });
+  const row = db.prepare(`${SELECT_STATE} WHERE o.id = ?`).get(id) as StateRow | undefined;
+  if (row === undefined || versionOf(row) !== seen) {
+    throw new AccountError("catalog_entry_changed", { optionId: id });
+  }
+  const state = stateFrom(row);
+  if (state.retiredAt !== null) throw new AccountError("not_found");
+  return state;
 }
 
 /** Every option id the entry points at: in a box, a stage, a selectivity row or the pairing. */

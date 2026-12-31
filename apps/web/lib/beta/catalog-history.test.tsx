@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogHistoryLine } from "./catalog-history";
 import type { CatalogEditorCaller } from "./session";
 import type { CatalogOptionId, CatalogRole } from "./step-registry";
+import { seenNow, type WithSeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /** What the trail reads as under each tab, over a real database. */
 
 let fixture: MigratedDb;
-let catalog: typeof import("./step-catalog");
-let files: typeof import("./catalog-files");
+let catalog: WithSeenNow<typeof import("./step-catalog")>;
 let history: typeof import("./catalog-history");
 let operator: CatalogEditorCaller;
 
@@ -37,8 +37,8 @@ beforeEach(async () => {
   fixture = await createMigratedDb();
   process.env.DB_PATH = fixture.dbPath;
   vi.resetModules();
-  catalog = await import("./step-catalog");
-  files = await import("./catalog-files");
+  const commands = await import("./step-catalog");
+  catalog = { ...commands, ...seenNow(fixture.db, commands, await import("./catalog-files")) };
   history = await import("./catalog-history");
   const userId = fixture.db
     .prepare(
@@ -57,7 +57,7 @@ afterEach(() => {
 describe("reading the catalog's trail", () => {
   it("says who did what to which entry, newest first, on the entry's own tab only", () => {
     const resist = add("resist", "R1", { labelEn: "Resist one" });
-    files.storeCatalogImage(operator, resist.id, "curve.png", PNG);
+    catalog.storeCatalogImage(operator, resist.id, "curve.png", PNG);
     add("unit", "mTorr");
     catalog.deleteCatalogOption(operator, resist.id, "R1");
 

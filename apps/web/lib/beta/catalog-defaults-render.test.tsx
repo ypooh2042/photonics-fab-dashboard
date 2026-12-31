@@ -3,14 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import CatalogSection from "@/app/(beta)/admin/catalog/CatalogSection";
 import { LanguageProvider } from "@/components/LanguageContext";
-import { catalogOptionIdSchema, type CatalogOption } from "./step-registry";
+import type { ManagedOption } from "./step-catalog";
+import { catalogOptionIdSchema } from "./step-registry";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 it("explains the fallback for each unspecified resist setting", () => {
-  const option: CatalogOption = {
+  const option: ManagedOption = {
     id: catalogOptionIdSchema.parse(1), catalogKey: "resist", label: "R", labelEn: null,
-    details: {}, pairedResistIds: [], spinCurve: null, imageFileId: null, retiredAt: null, createdAt: "",
+    details: {}, pairedResistIds: [], spinCurve: null, imageFileId: null, retiredAt: null, createdAt: "", version: "v1",
   };
   const html = renderToStaticMarkup(
     <LanguageProvider initialLang="ko">

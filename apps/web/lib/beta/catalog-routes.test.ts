@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { entryVersion } from "./catalog-entry-state";
+import type { CatalogOptionId } from "./step-registry";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -79,8 +81,9 @@ function json(method: string, body: unknown): Request {
   });
 }
 
-function pictureForm(): Request {
+function pictureForm(version: string): Request {
   const form = new FormData();
+  form.set("version", version);
   form.set("file", new File([new Uint8Array(PNG)], "curve.png", { type: "image/png" }));
   return new Request("http://localhost/api/beta/admin/catalog/1/image", { method: "POST", body: form });
 }
@@ -89,11 +92,12 @@ const at = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
 
 /** Every write the catalog has, each answering with its status. */
 async function writes(id: number): Promise<Record<string, number>> {
+  const seen = () => entryVersion(fixture.db, id as CatalogOptionId)!;
   return {
     add: (await routes.collection.POST(json("POST", { catalogKey: "unit", label: "mTorr" }), at(0))).status,
-    edit: (await routes.one.PATCH(json("PATCH", { label: "R2" }), at(id))).status,
-    picture: (await routes.image.POST(pictureForm(), at(id))).status,
-    remove: (await routes.one.DELETE(json("DELETE", { confirmName: "R2" }), at(id))).status,
+    edit: (await routes.one.PATCH(json("PATCH", { label: "R2", version: seen() }), at(id))).status,
+    picture: (await routes.image.POST(pictureForm(seen()), at(id))).status,
+    remove: (await routes.one.DELETE(json("DELETE", { confirmName: "R2", version: seen() }), at(id))).status,
   };
 }
 

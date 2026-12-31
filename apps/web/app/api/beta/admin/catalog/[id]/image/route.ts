@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AccountError } from "@/lib/beta/errors";
 import { MAX_CATALOG_IMAGE_BYTES, storeCatalogImage } from "@/lib/beta/catalog-files";
 import { defineFormRoute } from "@/lib/beta/route";
+import { catalogEntryVersionSchema } from "@/lib/beta/step-catalog";
 import { catalogOptionIdParamSchema } from "@/lib/beta/step-registry";
 
 /**
@@ -16,13 +17,13 @@ import { catalogOptionIdParamSchema } from "@/lib/beta/step-registry";
  * so the cap, the formats and the extension check are stated once and the route
  * is the door rather than the policy.
  */
-const uploadSchema = z.object({ file: z.file() });
+const uploadSchema = z.object({ file: z.file(), version: catalogEntryVersionSchema });
 
 export const POST = defineFormRoute({
   auth: "catalog_editor",
   params: catalogOptionIdParamSchema,
   input: uploadSchema,
-  handler: async ({ file }, params, editor) => {
+  handler: async ({ file, version }, params, editor) => {
     // Refused before the bytes are read, so an oversized upload is not
     // materialised in memory to be rejected afterwards.
     if (file.size > MAX_CATALOG_IMAGE_BYTES) {
@@ -31,7 +32,13 @@ export const POST = defineFormRoute({
         maxBytes: MAX_CATALOG_IMAGE_BYTES,
       });
     }
-    const stored = storeCatalogImage(editor, params.id, file.name, Buffer.from(await file.arrayBuffer()));
+    const stored = storeCatalogImage(
+      editor,
+      params.id,
+      file.name,
+      Buffer.from(await file.arrayBuffer()),
+      version,
+    );
     return { fileId: stored.id };
   },
 });

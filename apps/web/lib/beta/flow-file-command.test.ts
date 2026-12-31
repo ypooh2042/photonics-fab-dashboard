@@ -5,6 +5,7 @@ import { MAX_FLOW_NAME, MAX_STEP_NOTE, paramEntriesOf } from "./flow-file-format
 import { fullSteps } from "./flow-file-testing";
 import type { ActiveCaller, CatalogEditorCaller } from "./session";
 import { STEP_TYPES, type CatalogKey } from "./step-registry";
+import { seenNow, type WithSeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /**
@@ -14,7 +15,7 @@ import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
  */
 
 type Modules = typeof import("./flows") &
-  typeof import("./step-catalog") &
+  WithSeenNow<typeof import("./step-catalog")> &
   typeof import("./flow-file-store") &
   typeof import("./flow-file-read") &
   typeof import("./flow-file-fingerprint") &
@@ -155,9 +156,11 @@ beforeEach(async () => {
   fixture = await createMigratedDb();
   process.env.DB_PATH = fixture.dbPath;
   vi.resetModules();
+  const catalog = await import("./step-catalog");
   mod = {
     ...(await import("./flows")),
-    ...(await import("./step-catalog")),
+    ...catalog,
+    ...seenNow(fixture.db, catalog),
     ...(await import("./flow-file-store")),
     ...(await import("./flow-file-read")),
     ...(await import("./flow-file-fingerprint")),

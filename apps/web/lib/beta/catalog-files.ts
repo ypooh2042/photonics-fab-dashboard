@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
-import { readEntryState, recordEntryChange } from "./catalog-entry-state";
+import { readEntryState, readSeenEntry, recordEntryChange, type CatalogEntryVersion } from "./catalog-entry-state";
 import { AccountError } from "./errors";
 import type { CatalogEditorCaller } from "./session";
 import { catalogStorageRoot } from "./storage";
@@ -194,8 +194,8 @@ const CARRIES_A_PICTURE: readonly string[] = ["resist"];
  * THE ROW IS CHECKED BEFORE A BYTE IS WRITTEN. Without that, an id naming no
  * entry wrote four mebibytes to disk and then died on the foreign key, which
  * answers 500 and leaves a file nothing references. The three things the row
- * has to say are that it exists, that it is still on the list, and that it is a
- * catalog whose entries carry a picture at all.
+ * has to say are that it is still the entry the form was opened on, that it is
+ * on the list, and that it is a catalog whose entries carry a picture at all.
  *
  * The stored name is built here out of the entry's id and the digest of the
  * bytes, so nothing a caller sent ever reaches a path. The old file is unlinked
@@ -208,11 +208,11 @@ export function storeCatalogImage(
   optionId: CatalogOptionId,
   filename: string,
   bytes: Buffer,
+  version: CatalogEntryVersion | undefined,
 ): CatalogFile {
   const db = getDb();
   const { stored, previous } = db.transaction(() => {
-    const before = readEntryState(db, optionId);
-    if (before === null || before.retiredAt !== null) throw new AccountError("not_found");
+    const before = readSeenEntry(db, optionId, version);
     if (!CARRIES_A_PICTURE.includes(before.catalogKey)) {
       throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
     }

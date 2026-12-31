@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountErrorCode } from "./errors";
 import type { CatalogEditorCaller, EquipmentEditorCaller } from "./session";
+import { seenNow, type WithSeenNow } from "./testing/catalog-seen";
 import { createMigratedDb, type MigratedDb } from "./testing/migrated-db";
 
 /** What a machine can run (0064), written and read through the machine's own commands. */
 
-type Modules = typeof import("./equipment") & typeof import("./step-catalog");
+type Modules = typeof import("./equipment") & WithSeenNow<typeof import("./step-catalog")>;
 
 let fixture: MigratedDb;
 let mod: Modules;
@@ -79,7 +80,8 @@ beforeEach(async () => {
   fixture = await createMigratedDb();
   process.env.DB_PATH = fixture.dbPath;
   vi.resetModules();
-  mod = { ...(await import("./equipment")), ...(await import("./step-catalog")) };
+  const catalog = await import("./step-catalog");
+  mod = { ...(await import("./equipment")), ...catalog, ...seenNow(fixture.db, catalog) };
   operator = caller("operator_one", "none", true) as unknown as EquipmentEditorCaller;
   admin = caller("admin_one", "admin", false) as unknown as CatalogEditorCaller;
   creator = operator.userId;
