@@ -857,6 +857,26 @@ export const dictionary = {
     ko: "같은 이름으로 전에 쓰던 항목이 있어 그 항목을 다시 제공합니다. 지난 기록도 그대로 이어집니다.",
     en: "An entry under that name was here before, so it is being offered again and its past records carry on.",
   },
+  // The trail under each of the three tabs. Its lines are built in
+  // lib/beta/catalog-history.ts, which puts the form's own captions in front of
+  // the values.
+  betaCatalogHistoryHeading: { ko: "수정 기록", en: "Edit history" },
+  betaCatalogHistoryEmpty: {
+    ko: "아직 수정 기록이 없습니다. 기록을 남기기 전에 고친 것은 나오지 않습니다.",
+    en: "No edits recorded yet. Changes made before recording started are not listed.",
+  },
+  betaCatalogHistoryLimit: { ko: "최근 {count}건만 보입니다.", en: "Only the latest {count} are listed." },
+  betaCatalogHistoryAdded: { ko: "등록", en: "Added" },
+  betaCatalogHistoryRevived: { ko: "되살림", en: "Restored" },
+  betaCatalogHistoryEdited: { ko: "수정", en: "Edited" },
+  betaCatalogHistoryArchived: { ko: "보관", en: "Archived" },
+  betaCatalogHistoryErased: { ko: "삭제", en: "Deleted" },
+  betaCatalogHistoryPictured: { ko: "그림", en: "Picture" },
+  betaCatalogHistoryListChanged: { ko: "바뀜", en: "changed" },
+  betaCatalogHistoryBlank: { ko: "비어 있음", en: "blank" },
+  betaCatalogHistoryTicked: { ko: "체크함", en: "ticked" },
+  betaCatalogHistoryUnticked: { ko: "체크 안 함", en: "not ticked" },
+  betaCatalogHistoryNobody: { ko: "이름을 알 수 없음", en: "Name unknown" },
   betaCatalogSpinCurveHeading: { ko: "스핀 커브", en: "Spin curve" },
   betaCatalogColRpm: { ko: "rpm", en: "rpm" },
   betaCatalogColThickness: { ko: "두께", en: "Thickness" },

@@ -236,6 +236,51 @@ export function recordFlowShareAudit(
   );
 }
 
+/**
+ * Somebody changing the process catalog: an item, a recipe or a unit.
+ *
+ * Several people edit it since the operators were let in, and the row itself has
+ * no updated_at, so this is the only record of who wrote what is there now. Both
+ * sides are the whole entry with its catalog and its names, because entity_id is
+ * an id SQLite gives to another entry once this one is erased.
+ * catalog-entry-state.ts builds them.
+ */
+export type CatalogAuditAction =
+  | "catalog_entry.added"
+  | "catalog_entry.revived"
+  | "catalog_entry.edited"
+  | "catalog_entry.archived"
+  | "catalog_entry.erased"
+  | "catalog_entry.pictured";
+
+/** The entity_type those rows carry, named once for the writer and for catalog-history.ts. */
+export const CATALOG_AUDIT_ENTITY = "step_catalog_options";
+
+export interface CatalogAuditEvent {
+  readonly action: CatalogAuditAction;
+  readonly entryId: number;
+  readonly before: Readonly<Record<string, unknown>> | null;
+  readonly after: Readonly<Record<string, unknown>> | null;
+}
+
+export function recordCatalogAudit(
+  db: Database.Database,
+  actor: AuditActor,
+  event: CatalogAuditEvent,
+): void {
+  db.prepare(
+    `INSERT INTO audit_log (actor, action, entity_type, entity_id, before_json, after_json)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    actorString(actor),
+    event.action,
+    CATALOG_AUDIT_ENTITY,
+    event.entryId,
+    event.before === null ? null : JSON.stringify(event.before),
+    event.after === null ? null : JSON.stringify(event.after),
+  );
+}
+
 export function recordAudit(db: Database.Database, actor: AuditActor, event: AccountAuditEvent): void {
   const { action, ...payload } = event;
   db.prepare(

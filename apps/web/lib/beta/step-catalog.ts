@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { detailsWriteSchema, readStoredDetails } from "./catalog-details";
+import { readEntryState, recordEntryChange } from "./catalog-entry-state";
 import { catalogFileOf, removeCatalogFileBytes } from "./catalog-files";
 import { choiceSchema, listedChoice, listedIdOf } from "./choice";
 import {
@@ -589,6 +590,7 @@ export function addCatalogOption(
     const details = JSON.stringify(input.details);
 
     if (target !== null) {
+      const before = readEntryState(db, target.id);
       // The two names are taken literally and the measured curve is not. A
       // name is the identity the manager just typed, so a blank English box
       // means no English name exactly as it does on a fresh entry. A spin
@@ -608,6 +610,7 @@ export function addCatalogOption(
                 retired_by_user_id = NULL
           WHERE id = ?`,
       ).run(input.label, input.labelEn, details, curve, target.id);
+      recordEntryChange(db, editor, target.id, "catalog_entry.revived", before, readEntryState(db, target.id));
       return { option: readOption(db, target.id), revived: true };
     }
 
@@ -617,7 +620,9 @@ export function addCatalogOption(
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(input.catalogKey, input.label, input.labelEn, details, curve, editor.userId);
-    return { option: readOption(db, Number(result.lastInsertRowid) as CatalogOptionId), revived: false };
+    const id = Number(result.lastInsertRowid) as CatalogOptionId;
+    recordEntryChange(db, editor, id, "catalog_entry.added", null, readEntryState(db, id));
+    return { option: readOption(db, id), revived: false };
   });
 
   try {
@@ -689,8 +694,8 @@ export function renameCatalogOption(
 ): CatalogOption {
   const db = getDb();
   return db.transaction(() => {
-    const before = readOption(db, id);
-    if (before.retiredAt !== null) throw new AccountError("not_found");
+    const before = readEntryState(db, id);
+    if (before === null || before.retiredAt !== null) throw new AccountError("not_found");
 
     const details = detailsWriteSchema(before.catalogKey).safeParse(input.details ?? {});
     if (!details.success) throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
@@ -731,6 +736,7 @@ export function renameCatalogOption(
       // listed resist takes the names back out with it. Half a saved pen is the
       // state the pen exists to make unreachable.
       if (input.resistIds !== undefined) setDeveloperResists(editor, id, { resistIds: input.resistIds });
+      recordEntryChange(db, editor, id, "catalog_entry.edited", before, readEntryState(db, id));
       return readOption(db, id);
     } catch (error) {
       if (isUniqueViolation(error)) throw new AccountError("catalog_option_exists", { optionId: id });
@@ -854,7 +860,8 @@ export function deleteCatalogOption(
   confirmName: string,
 ): { readonly outcome: DeleteOutcome; readonly option: CatalogOption } {
   const db = getDb();
-  return db.transaction(() => {
+  const removed = db.transaction(() => {
+    const before = readEntryState(db, id);
     const option = readOption(db, id);
     if (option.retiredAt !== null) throw new AccountError("not_found");
     if (!matchesDeleteConfirmName([option.label, option.labelEn], confirmName)) {
@@ -872,7 +879,8 @@ export function deleteCatalogOption(
             SET retired_at = datetime('now'), retired_by_user_id = ?
           WHERE id = ? AND retired_at IS NULL`,
       ).run(editor.userId, id);
-      return { outcome, option: readOption(db, id) };
+      recordEntryChange(db, editor, id, "catalog_entry.archived", before, readEntryState(db, id));
+      return { outcome, option: readOption(db, id), picture: null };
     }
 
     // Read before the row goes, because the catalog_files row cascades with it
@@ -880,9 +888,13 @@ export function deleteCatalogOption(
     // under its own id and its curve comes back with it.
     const picture = catalogFileOf(db, id);
     db.prepare("DELETE FROM step_catalog_options WHERE id = ?").run(id);
-    if (picture !== null) removeCatalogFileBytes(picture);
-    return { outcome, option };
+    recordEntryChange(db, editor, id, "catalog_entry.erased", before, null);
+    return { outcome, option, picture };
   })();
+
+  // After the commit, because the bytes do not come back with a rollback.
+  if (removed.picture !== null) removeCatalogFileBytes(removed.picture);
+  return { outcome: removed.outcome, option: removed.option };
 }
 
 /** What a pairing write says. renameCatalogOptionSchema is where it is parsed, because the pen is the only door it has. */

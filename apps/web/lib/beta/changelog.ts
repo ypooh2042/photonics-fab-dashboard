@@ -43,6 +43,12 @@ export const RELEASES: readonly Release[] = [
     lines: [
       // Process items, recipes and units, open to the operators
       {
+        kind: "added",
+        date: "2027-01-01",
+        ko: "공정 항목 관리: 공정 항목, 레시피, 단위 탭 맨 아래의 ‘수정 기록’에서 누가 언제 무엇을 바꿨는지 볼 수 있습니다.",
+        en: "Process items: Edit history at the bottom of the items, recipes and units tabs shows who changed what and when.",
+      },
+      {
         kind: "changed",
         date: "2027-01-01",
         ko: "공정 항목 관리: 공정 운영 권한이 있는 사람도 공정 항목, 레시피, 단위를 등록하고 고칠 수 있습니다. 위쪽 메뉴에 ‘공정 항목 관리’가 보입니다.",

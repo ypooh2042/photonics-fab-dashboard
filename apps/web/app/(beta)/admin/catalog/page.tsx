@@ -5,6 +5,7 @@ import {
   unofferedChoiceIds,
   unofferedStageIds,
 } from "@/lib/beta/catalog-details";
+import { CATALOG_HISTORY_LIMIT, readCatalogHistory } from "@/lib/beta/catalog-history";
 import { offeredOptions, resolveOptions } from "@/lib/beta/step-catalog";
 import { CATALOG_KEYS, catalogKeysOfRole } from "@/lib/beta/step-registry";
 import { CATALOG_TABS, catalogTabHref, catalogTabOf } from "@/lib/beta/admin-menu";
@@ -13,6 +14,7 @@ import { requireCatalogEditor } from "@/lib/beta/session";
 import { frameClass } from "@/lib/beta/page-frame";
 import { RECORD_LIST } from "@/lib/beta/record-shape";
 import AdminMenu from "../../AdminMenu";
+import CatalogHistory from "./CatalogHistory";
 import CatalogSection from "./CatalogSection";
 
 /**
@@ -164,6 +166,9 @@ export default async function BetaAdminCatalogPage({
           />
         ))}
       </div>
+
+      {/* Keyed by the tab, so an opened history does not stay open over another tab's lines. */}
+      <CatalogHistory key={tab} lines={readCatalogHistory(editor, tab, lang)} limit={CATALOG_HISTORY_LIMIT} />
     </section>
   );
 }

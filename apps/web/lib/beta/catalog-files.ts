@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
+import { readEntryState, recordEntryChange } from "./catalog-entry-state";
 import { AccountError } from "./errors";
 import type { CatalogEditorCaller } from "./session";
 import { catalogStorageRoot } from "./storage";
@@ -209,42 +210,45 @@ export function storeCatalogImage(
   bytes: Buffer,
 ): CatalogFile {
   const db = getDb();
-  const option = db
-    .prepare("SELECT catalog_key, retired_at FROM step_catalog_options WHERE id = ?")
-    .get(optionId) as { catalog_key: string; retired_at: string | null } | undefined;
-  if (option === undefined || option.retired_at !== null) throw new AccountError("not_found");
-  if (!CARRIES_A_PICTURE.includes(option.catalog_key)) {
-    throw new AccountError("invalid_input", { catalogKey: option.catalog_key });
-  }
+  const { stored, previous } = db.transaction(() => {
+    const before = readEntryState(db, optionId);
+    if (before === null || before.retiredAt !== null) throw new AccountError("not_found");
+    if (!CARRIES_A_PICTURE.includes(before.catalogKey)) {
+      throw new AccountError("invalid_input", { catalogKey: before.catalogKey });
+    }
 
-  const reading = readImage(filename, bytes);
-  if (reading.kind === "refused") {
-    throw new AccountError(IMAGE_REFUSALS[reading.reason], {
-      byteSize: bytes.byteLength,
-      maxBytes: MAX_CATALOG_IMAGE_BYTES,
-    });
-  }
+    const reading = readImage(filename, bytes);
+    if (reading.kind === "refused") {
+      throw new AccountError(IMAGE_REFUSALS[reading.reason], {
+        byteSize: bytes.byteLength,
+        maxBytes: MAX_CATALOG_IMAGE_BYTES,
+      });
+    }
 
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const extension = imageExtensionOf(reading.contentType);
-  const relativePath = `o${optionId}-${sha256.slice(0, 16)}${extension}`;
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const extension = imageExtensionOf(reading.contentType);
+    const relativePath = `o${optionId}-${sha256.slice(0, 16)}${extension}`;
 
-  mkdirSync(catalogStorageRoot(), { recursive: true });
-  writeFileSync(path.join(catalogStorageRoot(), relativePath), bytes);
+    mkdirSync(catalogStorageRoot(), { recursive: true });
+    writeFileSync(path.join(catalogStorageRoot(), relativePath), bytes);
 
-  const previous = catalogFileOf(db, optionId);
-  const stored = db.transaction(() => {
+    const held = catalogFileOf(db, optionId);
+    // The picture already there, sent again. The row and the trail stay as they
+    // are, and the bytes were still written, which mends a file lost off the disk.
+    if (held !== null && before.picture === sha256) return { stored: held, previous: null };
+
     db.prepare("DELETE FROM catalog_files WHERE option_id = ?").run(optionId);
     db.prepare(
       `INSERT INTO catalog_files (option_id, relative_path, byte_size, sha256, content_type, uploaded_by_user_id)
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(optionId, relativePath, bytes.byteLength, sha256, reading.contentType, editor.userId);
+    recordEntryChange(db, editor, optionId, "catalog_entry.pictured", before, readEntryState(db, optionId));
     const row = catalogFileOf(db, optionId);
     if (row === null) throw new Error("the catalog file row vanished inside its own transaction");
-    return row;
+    return { stored: row, previous: held };
   })();
 
-  if (previous !== null && previous.relativePath !== relativePath) removeCatalogFileBytes(previous);
+  if (previous !== null && previous.relativePath !== stored.relativePath) removeCatalogFileBytes(previous);
   return stored;
 }
 
